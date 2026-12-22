@@ -7,7 +7,8 @@
 pub mod demo;
 #[cfg(target_os = "linux")]
 pub mod linux;
-#[cfg(windows)]
+// 其中不调用系统接口的部分在任何系统上都一并测试
+#[cfg(any(windows, test))]
 pub mod windows;
 
 use crate::contract::{GlassBlock, MainPage, Millis, NotifyState, PressureLevel, ProcessKey, Tool, TrayKind};
