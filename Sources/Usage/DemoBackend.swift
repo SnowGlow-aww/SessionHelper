@@ -51,6 +51,16 @@ final class DemoBackend: UsageBackend, @unchecked Sendable {
                 if !p.effort.isEmpty { row["reasoningEffort"] = p.effort }
                 return row
             }
+        case "get_usage_timing":
+            let hourly = a["hourly"] as? Bool ?? false, all = cells(a)
+            func row(_ level: String, _ key: [String], _ items: [Cell]) -> [String: Any] {
+                let output = summary(items)["totalOutputTokens"] as? Int ?? 0, seed = key.joined().unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 997 }
+                return ["level": level, "key": key, "speedOutputTokens": output, "speedDurationMs": output * (13 + seed % 5), "firstTokenMs": 1500 + seed % 9 * 130, "firstTokenSamples": max(1, output / 900),
+                        "durationMs": 9000 + seed % 7 * 900, "durationSamples": max(1, output / 700), "estimated": true]
+            }
+            func grouped(_ level: String, _ key: (Cell) -> [String]) -> [[String: Any]] { Dictionary(grouping: all, by: key).map { row(level, $0.key, $0.value) } }
+            value = [row("total", [], all)] + grouped("bucket") { [(hourly ? Self.hour : Self.day).string(from: $0.date)] } + grouped("app") { [$0.profile.app] }
+                + grouped("model") { [$0.profile.app, $0.profile.model] } + grouped("session") { [$0.session] } + grouped("effort") { [$0.profile.app, $0.profile.model, $0.profile.effort] }
         case "get_request_logs": value = logs(a)
         case "get_request_detail": value = log(Int((a["requestId"] as? String)?.split(separator: "-").last ?? "0") ?? 0)
         case "get_model_pricing": value = pricing

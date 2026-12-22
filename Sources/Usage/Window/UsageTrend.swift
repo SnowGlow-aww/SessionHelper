@@ -1,9 +1,10 @@
 import Charts
 import SwiftUI
 
-/// 四个指标等宽排列，点选其一即切换走势图；下方为 Token 的四个组成部分。
+/// 各项指标等宽排列，点选其一即切换走势图：用量、Token 的组成，以及速度与等待时间。
 struct UsageTiles: View {
     var totals: UsageModel.Totals
+    var timing: UsageTiming?
     @Binding var metric: UsageMetric
     var money: MoneyFormat
     /// 数值比设定的字号再大多少
@@ -13,8 +14,7 @@ struct UsageTiles: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 2) { ForEach(UsageMetric.allCases, id: \.self) { tile($0) } }
-                .slideHighlight(metric, among: UsageMetric.allCases, in: space, corner: max(3, tones.corner - 2)).padding(4)
+            HStack(spacing: 2) { ForEach([UsageMetric.tokens, .cost, .requests, .hitRate], id: \.self) { tile($0) } }.padding(4)
             Rule().padding(.horizontal, 12)
             HStack(spacing: 2) {
                 part("新增输入", totals.fresh)
@@ -23,8 +23,35 @@ struct UsageTiles: View {
                 part("缓存命中", totals.cached)
             }
             .padding(.horizontal, 4).padding(.vertical, 8)
+            Rule().padding(.horizontal, 12)
+            HStack(spacing: 2) {
+                ForEach([UsageMetric.speed, .firstToken, .duration], id: \.self) { tile($0, small: true) }
+                small("平均每次", totals.requests > 0 ? money.full(totals.cost / Double(totals.requests), digits: 3) : "—").help("平均每次请求的费用")
+            }
+            .padding(4)
         }
+        .slideHighlight(metric, among: UsageMetric.allCases, in: space, corner: max(3, tones.corner - 2))
         .card(tones)
+    }
+
+    private func small(_ name: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(Layout.font(11)).foregroundStyle(.muted)
+            Text(value).font(Layout.font(12)).monospacedDigit().minimumScaleFactor(0.7)
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func tile(_ item: UsageMetric, small: Bool) -> some View {
+        Button { metric = item } label: { self.small(item.title, value(item)).slideAnchor(item, in: space).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .help(exact(item))
+            .accessibilityLabel("\(item.title) \(value(item))")
+            .accessibilityAddTraits(metric == item ? .isSelected : [])
     }
 
     private func tile(_ item: UsageMetric) -> some View {
@@ -57,6 +84,7 @@ struct UsageTiles: View {
         case .cost: return money.full(totals.cost, digits: totals.cost * money.rate >= 10_000 ? 0 : 2)
         case .requests: return UsageFormat.integer(totals.requests)
         case .hitRate: return totals.hitRate.map(UsageFormat.percent) ?? "—"
+        case .speed, .firstToken, .duration: return item.value(timing).map { (timing?.estimated == true ? "约 " : "") + item.text($0, money) } ?? "—"
         }
     }
 
@@ -66,7 +94,15 @@ struct UsageTiles: View {
         case .cost: return money.full(totals.cost, digits: 2) + (totals.requests > 0 ? "\n平均每次 \(money.full(totals.cost / Double(totals.requests), digits: 4))" : "") + "\n按各模型的 API 单价估算"
         case .requests: return "发往模型的请求数"
         case .hitRate: return "命中缓存的输入占全部输入的比例"
+        case .speed: return "每秒输出的 Token：总输出 ÷ 总耗时，只计输出较多的请求" + basis
+        case .firstToken: return "从发出请求到收到首个 Token 的时间，取中位数" + basis
+        case .duration: return "单次请求从发出到结束的时间，取中位数" + basis
         }
+    }
+
+    private var basis: String {
+        guard let timing else { return "" }
+        return "\n依据 \(UsageFormat.integer(timing.durationSamples)) 次请求" + (timing.estimated ? "，由会话日志的时间戳推算，与实际略有出入" : "") + "。只含仍保留明细的请求"
     }
 
     private func part(_ name: String, _ value: Int) -> some View {
@@ -104,7 +140,7 @@ struct UsageTrend: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { box in chart(box.size.width) }.frame(height: height)
-            if showsLegend, metric != .hitRate { legend }
+            if showsLegend, metric.isAdditive { legend }
         }
     }
 
@@ -155,14 +191,14 @@ struct UsageTrend: View {
     }
 
     /// 以显示的币种与单位计的高度；没有数据时为 nil
-    private func top(_ bar: UsageModel.Bar) -> Double? { metric == .hitRate ? bar.hitRate : bar.total * scale }
+    private func top(_ bar: UsageModel.Bar) -> Double? { metric.isAdditive ? bar.total * scale : bar.ratio(metric) }
     private var scale: Double { metric == .cost ? money.rate : 1 }
 
     private func marks(_ floor: Double) -> [Mark] {
-        if metric == .hitRate {
+        if !metric.isAdditive {
             var segment = 0
             return bars.enumerated().compactMap { index, bar in
-                guard let rate = bar.hitRate else { segment += 1; return nil }
+                guard let rate = bar.ratio(metric) else { segment += 1; return nil }
                 return Mark(x: index, layer: 0, series: segment, from: floor, to: max(rate, floor))
             }
         }
@@ -246,7 +282,7 @@ private struct TrendHover: View {
     }
 
     private func detail(_ bar: UsageModel.Bar) -> some View {
-        let parts = metric == .hitRate ? [] : groups.indices.filter { bar.values[$0] > 0 }.sorted { bar.values[$0] > bar.values[$1] }
+        let parts = !metric.isAdditive ? [] : groups.indices.filter { bar.values[$0] > 0 }.sorted { bar.values[$0] > bar.values[$1] }
         return VStack(alignment: .leading, spacing: 4) {
             Text(bar.title).fontWeight(.semibold)
             row(metric.title, metric.describe(bar, money), nil)
@@ -288,7 +324,7 @@ enum UsageAxis {
         guard largest > 0 else { return [0] }
         let half = largest / 2, unit = pow(10, Foundation.floor(log10(half)))
         var step = ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].first { $0 * unit >= half * (1 - 1e-9) } ?? 10) * unit
-        if metric != .cost { step = max(1, step.rounded(.up)) }
+        if metric == .tokens || metric == .requests { step = max(1, step.rounded(.up)) }
         return [0, step, step * 2]
     }
 
@@ -301,7 +337,8 @@ enum UsageAxis {
         switch metric {
         case .cost: return value >= 10_000 ? money.currency.symbol + quantity(value) : money.tick(value)
         case .hitRate: return MoneyFormat.trimmed(value * 100, digits: 1) + "%"
-        case .tokens, .requests: return quantity(value)
+        case .tokens, .requests, .speed: return quantity(value)
+        case .firstToken, .duration: return value >= 60 ? MoneyFormat.trimmed(value / 60, digits: 1) + " 分" : MoneyFormat.trimmed(value, digits: 1) + " 秒"
         }
     }
 }

@@ -103,6 +103,11 @@ enum UsageFormat {
         tokensPerSecond.map { $0 >= 1 ? String(Int($0.rounded())) : String(format: "%.1f", $0) }
     }
 
+    /// 1.9 秒、2 分 5 秒
+    static func seconds(_ value: Double) -> String {
+        value < 60 ? String(format: value < 10 ? "%.1f 秒" : "%.0f 秒", value) : "\(Int(value) / 60) 分 \(Int(value) % 60) 秒"
+    }
+
     static func firstToken(_ milliseconds: Double?) -> String? {
         guard let milliseconds, milliseconds >= 0 else { return nil }
         return String(format: "%.1fs", milliseconds / 1000)

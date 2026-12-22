@@ -36,6 +36,36 @@ pub struct UsageSlice {
     pub total_cost: String,
 }
 
+/// 一组请求的速度与等待时间。每日合计没有逐条计时，不含在内。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageTiming {
+    /// 分组方式：`total`、`bucket`、`app`、`model`、`effort`、`session`
+    pub level: &'static str,
+    /// 分组的值：时段；工具；工具与模型；工具、模型与思考强度；会话标识
+    pub key: Vec<String>,
+    /// 速度的分子与分母，可以相加；速度 = 输出 Token ÷ 毫秒 × 1000
+    pub speed_output_tokens: u64,
+    pub speed_duration_ms: u64,
+    /// 首字延迟与单次耗时的中位数（毫秒）
+    pub first_token_ms: Option<u64>,
+    pub first_token_samples: u64,
+    pub duration_ms: Option<u64>,
+    pub duration_samples: u64,
+    /// 由会话日志的时间戳推算，而非实际计时
+    pub estimated: bool,
+}
+
+/// 实际计时与推算的口径不同，分开累计；有实际计时的以它为准。
+#[derive(Default)]
+struct TimingSamples {
+    exact_speed: (u64, u64),
+    estimated_speed: (u64, u64),
+    exact_first: Vec<u64>,
+    estimated_first: Vec<u64>,
+    durations: Vec<u64>,
+}
+
 /// Antigravity 把思考强度写在模型名末尾（`gemini-4-neon-high`）。名称归并会去掉它，因此先取出来。
 fn split_effort(model: String, effort: Option<String>) -> (String, Option<String>) {
     if effort.is_none() && model.starts_with("gemini-") {
@@ -208,6 +238,116 @@ impl Database {
     }
 }
 
+impl Database {
+    /// 速度、首字延迟与耗时，按合计、时段、工具、模型、思考强度与会话分组。口径与模型统计相同。
+    pub fn get_usage_timing(
+        &self,
+        start_date: Option<i64>,
+        end_date: Option<i64>,
+        app_type: Option<&str>,
+        session_id: Option<&str>,
+        hourly: bool,
+    ) -> Result<Vec<UsageTiming>, AppError> {
+        let conn = self.read_conn()?;
+        let filter = UsageFilter {
+            app_type,
+            provider_name: None,
+            model: None,
+            pricing: OnceCell::new(),
+        };
+        let mut conditions = filter.detail_where(&conn, start_date, end_date)?;
+        if let Some(session) = session_id {
+            conditions.push("l.session_id = ?", session.to_string());
+        }
+        conditions.push_condition("l.latency_ms > 0 AND l.status_code >= 200 AND l.status_code < 300");
+        let (where_clause, params) = conditions.into_where();
+        let join = filter.join("l", "p");
+        let app = folded_app_type_sql("l.app_type");
+        let model = effective_model_sql("l");
+        let format = if hourly { "%Y-%m-%dT%H" } else { "%Y-%m-%d" };
+        let (speed, est_speed) = (speed_eligible_sql("l"), speed_estimate_eligible_sql("l"));
+        let (first, est_first) = (first_token_eligible_sql("l"), est_first_token_eligible_sql("l"));
+        let sql = format!(
+            "SELECT strftime('{format}', l.created_at, 'unixepoch', 'localtime'), {app}, {model},
+                    NULLIF(l.reasoning_effort, ''), COALESCE(l.session_id, ''), l.output_tokens, l.latency_ms,
+                    l.first_token_ms, ({speed}), ({est_speed}), ({first}), ({est_first})
+             FROM proxy_request_logs l {join} {where_clause}"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let params: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+        let mut rows = stmt.query(params.as_slice())?;
+        let mut names: HashMap<String, String> = HashMap::new();
+        let mut groups: std::collections::BTreeMap<(&'static str, Vec<String>), TimingSamples> =
+            Default::default();
+        while let Some(row) = rows.next()? {
+            let (raw, effort) = split_effort(row.get(2)?, row.get(3)?);
+            let name = match names.get(&raw) {
+                Some(name) => name.clone(),
+                None => {
+                    let name = statistics_model_with(filter.pricing(&conn)?, &raw)?;
+                    names.insert(raw, name.clone());
+                    name
+                }
+            };
+            let (bucket, app, session): (String, String, String) =
+                (row.get(0)?, row.get(1)?, row.get(4)?);
+            let (output, latency) = (count(row, 5)?, count(row, 6)?);
+            let first_token = row.get::<_, Option<i64>>(7)?.map(|ms| ms.max(0) as u64);
+            let flag = |index: usize| -> rusqlite::Result<bool> {
+                Ok(row.get::<_, Option<bool>>(index)?.unwrap_or(false))
+            };
+            let (speed, est_speed, first, est_first) = (flag(8)?, flag(9)?, flag(10)?, flag(11)?);
+            let keys = [
+                ("total", vec![]),
+                ("bucket", vec![bucket]),
+                ("app", vec![app.clone()]),
+                ("model", vec![app.clone(), name.clone()]),
+                ("effort", vec![app, name, effort.unwrap_or_default()]),
+                ("session", vec![session]),
+            ];
+            for key in keys {
+                let samples = groups.entry(key).or_default();
+                samples.durations.push(latency);
+                if speed {
+                    samples.exact_speed.0 += output;
+                    samples.exact_speed.1 += latency.saturating_sub(first_token.unwrap_or(0));
+                } else if est_speed {
+                    samples.estimated_speed.0 += output;
+                    samples.estimated_speed.1 += latency;
+                }
+                match first_token {
+                    Some(ms) if first => samples.exact_first.push(ms),
+                    Some(ms) if est_first => samples.estimated_first.push(ms),
+                    _ => {}
+                }
+            }
+        }
+        let median = |values: &mut Vec<u64>| (!values.is_empty()).then(|| select_median(values));
+        Ok(groups
+            .into_iter()
+            .map(|((level, key), mut samples)| {
+                let exact = samples.exact_speed.1 > 0 || !samples.exact_first.is_empty();
+                let (speed, mut first) = if exact {
+                    (samples.exact_speed, samples.exact_first)
+                } else {
+                    (samples.estimated_speed, samples.estimated_first)
+                };
+                UsageTiming {
+                    level,
+                    key,
+                    speed_output_tokens: speed.0,
+                    speed_duration_ms: speed.1,
+                    first_token_samples: first.len() as u64,
+                    first_token_ms: median(&mut first),
+                    duration_samples: samples.durations.len() as u64,
+                    duration_ms: median(&mut samples.durations),
+                    estimated: !exact,
+                }
+            })
+            .collect())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +360,40 @@ mod tests {
              VALUES (?1, '_session', 'claude', 'claude-opus-5-6', NULL, 10, 20, 70, 0, ?2, 100, 200, ?3, 'session_log', ?4, ?5)",
             rusqlite::params![id, cost, at, session, effort],
         )?;
+        Ok(())
+    }
+
+    #[test]
+    fn timing_uses_totals_for_speed_and_medians_for_waiting() -> Result<(), AppError> {
+        let db = Database::memory()?;
+        for (id, session, effort) in [("a", "s1", "high"), ("b", "s1", "high"), ("c", "s2", "xhigh"), ("d", "s2", "xhigh")] {
+            insert(&db, id, session, effort, 1_700_000_000, "1")?;
+        }
+        {
+            let conn = lock_conn!(db.conn);
+            // 输出不足 200 的不计速度；没有首字的不计首字延迟
+            for (id, output, latency, first) in [("a", 1000, 10_000, Some(1000)), ("b", 500, 20_000, Some(3000)), ("c", 100, 2_000, Some(500)), ("d", 3000, 30_000, None)] {
+                conn.execute(
+                    "UPDATE proxy_request_logs SET output_tokens = ?2, latency_ms = ?3, first_token_ms = ?4 WHERE request_id = ?1",
+                    rusqlite::params![id, output, latency, first],
+                )?;
+            }
+        }
+        let timing = db.get_usage_timing(None, None, None, None, false)?;
+        let find = |level: &str, last: &str| {
+            timing
+                .iter()
+                .find(|t| t.level == level && t.key.last().map_or("", String::as_str) == last)
+                .unwrap()
+        };
+        let total = find("total", "");
+        assert_eq!((total.speed_output_tokens, total.speed_duration_ms), (4500, 60_000));
+        assert_eq!((total.first_token_ms, total.first_token_samples), (Some(1000), 3));
+        assert_eq!((total.duration_ms, total.duration_samples), (Some(15_000), 4));
+        assert!(total.estimated);
+        assert_eq!(find("effort", "high").first_token_ms, Some(2000));
+        assert_eq!(find("session", "s2").speed_output_tokens, 3000);
+        assert_eq!(db.get_usage_timing(None, None, None, Some("s1"), false)?.iter().find(|t| t.level == "total").unwrap().duration_samples, 2);
         Ok(())
     }
 

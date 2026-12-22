@@ -274,6 +274,41 @@ struct SessionStats: Codable, Hashable {
     var lastAt: Int
 }
 
+/// 一组请求的速度与等待时间；分组方式见核心库的 get_usage_timing。
+struct UsageTiming: Codable, Hashable {
+    var level: String
+    var key: [String]
+    var speedOutputTokens: Int
+    var speedDurationMs: Int
+    var firstTokenMs: Int?
+    var firstTokenSamples: Int
+    var durationMs: Int?
+    var durationSamples: Int
+    /// 由会话日志的时间戳推算，而非实际计时
+    var estimated: Bool
+
+    /// 每秒输出的 Token
+    var speed: Double? { speedDurationMs > 0 && speedOutputTokens > 0 ? Double(speedOutputTokens) / Double(speedDurationMs) * 1000 : nil }
+
+    /// 相邻时段合并。中位数不能相加，以样本数加权近似。
+    func merged(_ other: UsageTiming) -> UsageTiming {
+        func middle(_ a: Int?, _ n: Int, _ b: Int?, _ m: Int) -> Int? {
+            guard let a else { return b }
+            guard let b, n + m > 0 else { return a }
+            return Int((Double(a) * Double(n) + Double(b) * Double(m)) / Double(n + m))
+        }
+        var sum = self
+        sum.speedOutputTokens += other.speedOutputTokens
+        sum.speedDurationMs += other.speedDurationMs
+        sum.firstTokenMs = middle(firstTokenMs, firstTokenSamples, other.firstTokenMs, other.firstTokenSamples)
+        sum.firstTokenSamples += other.firstTokenSamples
+        sum.durationMs = middle(durationMs, durationSamples, other.durationMs, other.durationSamples)
+        sum.durationSamples += other.durationSamples
+        sum.estimated = estimated || other.estimated
+        return sum
+    }
+}
+
 /// 一个时段内，同一工具、模型与 effort 的用量。
 struct UsageSlice: Codable, Hashable {
     /// 本地时间：2026-12-22，或按小时的 2026-12-22T21

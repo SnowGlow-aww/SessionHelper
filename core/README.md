@@ -33,6 +33,7 @@ Claude Code、Codex、Gemini CLI、OpenCode、Grok Build、Pi、Oh My Pi、MiniM
 | `import_cc_switch` | `path` | 从 cc-switch.db 导入历史用量，只读打开。返回新增的 `requests`、`dailyRollups`、`pricing`、`syncedFiles`；重复导入不会重复计数，规则见 `src/import.rs` |
 | `get_session_stats` | `startDate`、`endDate`、`appType`（均可省略） | 各会话的费用、请求数、Token 与最近使用时间 |
 | `get_usage_slices` | 同上，另有 `sessionId`、`hourly` | 按时段、工具、模型与 effort 细分的用量 |
+| `get_usage_timing` | 同上 | 速度、首字延迟与耗时，按合计、时段、工具、模型、effort 与会话分组 |
 | `get_session_usage_summary` | `appType`、`sessionId` | 一个会话的用量，上游用于会话阅读页 |
 
 ## 编译与测试

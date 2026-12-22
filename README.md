@@ -51,7 +51,7 @@ macOS 菜单栏上的编程代理看板：现在开着几个会话，跑着多�
 
 ![用量](docs/usage.png)
 
-Token、费用、请求数与缓存命中率的合计与走势，按模型与 effort、工具或会话列出明细，并可查看逐条请求。统计核心移植自 [cc-switch](https://github.com/farion1231/cc-switch)，覆盖 16 种工具的会话日志；可设置币种、汇率与模型定价，也可从 CC Switch 导入历史数据。费用按各模型的 API 单价估算，不等于订阅的实际扣费。
+Token、费用、请求数、缓存命中率、TPS、TTFT 与单次耗时的合计与走势，按模型与 effort、工具或会话列出明细，并可查看逐条请求。统计核心移植自 [cc-switch](https://github.com/farion1231/cc-switch)，覆盖 16 种工具的会话日志；可设置币种、汇率与模型定价，也可从 CC Switch 导入历史数据。费用按各模型的 API 单价估算，不等于订阅的实际扣费。
 
 ### 主题与备份
 

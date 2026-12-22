@@ -76,6 +76,9 @@ struct UsageClient: Sendable {
     func slices(start: Int, end: Int, app: String?, session: String?, hourly: Bool) async throws -> [UsageSlice] {
         try await run("get_usage_slices", ["startDate": start, "endDate": end, "appType": app, "sessionId": session, "hourly": hourly])
     }
+    func timing(start: Int, end: Int, app: String?, session: String?, hourly: Bool) async throws -> [UsageTiming] {
+        try await run("get_usage_timing", ["startDate": start, "endDate": end, "appType": app, "sessionId": session, "hourly": hourly])
+    }
     func summary(start: Int, end: Int, app: String?) async throws -> UsageSummary {
         try await run("get_usage_summary", ["startDate": start, "endDate": end, "appType": app])
     }

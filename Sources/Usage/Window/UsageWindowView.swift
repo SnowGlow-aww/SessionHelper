@@ -101,7 +101,7 @@ struct UsageWindowView: View {
                 if let problem = model.problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(tones.waiting) }
                 if let problem = store.problem, problem != model.problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(tones.waiting) }
                 if let totals = model.detailTotals {
-                    UsageTiles(totals: totals, metric: $model.metric, money: store.settings.money, extra: 3)
+                    UsageTiles(totals: totals, timing: model.timing("total"), metric: $model.metric, money: store.settings.money, extra: 3)
                     if totals.requests == 0 {
                         Text(store.syncing && store.lastSync == nil ? "正在首次扫描会话日志，可能需要一两分钟…" : "所选范围内暂无用量")
                             .foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 70).card(tones)
@@ -110,7 +110,7 @@ struct UsageWindowView: View {
                             HStack {
                                 Text("\(model.metric.title) · \(model.unit)").fontWeight(.semibold)
                                 Spacer()
-                                if chosen == nil, let comparison { Text(comparison).foregroundStyle(.muted).monospacedDigit() }
+                                if chosen == nil, model.metric.isAdditive, let comparison { Text(comparison).foregroundStyle(.muted).monospacedDigit() }
                             }
                             .font(Layout.font(12))
                             UsageTrend(bars: model.bars, groups: model.groups, metric: model.metric, money: store.settings.money, style: store.settings.trendChart, height: 212)

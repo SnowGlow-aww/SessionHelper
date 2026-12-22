@@ -20,11 +20,18 @@ func testUsageBuckets() {
     let years = make([slice("2024-01-15", "a", "1"), slice("2026-12-22", "a", "3")], 0, at(2026, 12, 22, 12))
     check(years.count == 36 && years.first?.title == "2024 年 1 月", "更长按月")
     check(make([], 0, 10).isEmpty, "没有用量时没有柱")
-    check(day[9].hitRate == 16.0 / 18 && day[8].hitRate == nil && day[9].label == "09:00", "各时段的缓存命中率由该时段合计得出；没有输入的时段为空")
+    check(day[9].ratio(.hitRate) == 16.0 / 18 && day[8].ratio(.hitRate) == nil && day[9].label == "09:00", "各时段的缓存命中率由该时段合计得出；没有输入的时段为空")
 
     check(UsageAxis.ticks(.tokens, values: [374_137_612, 520_000_000]) == [0, 300_000_000, 600_000_000], "刻度取整数")
     check(UsageAxis.ticks(.hitRate, values: [0.955, nil, 0.98]) == [0.9, 0.95, 1] && UsageAxis.ticks(.cost, values: [nil, 0]) == [0], "命中率从最低值之下开始；没有数据时只有零")
+    func timing(_ day: String, _ output: Int, _ ms: Int, _ first: Int?, _ samples: Int) -> UsageTiming {
+        UsageTiming(level: "bucket", key: [day], speedOutputTokens: output, speedDurationMs: ms, firstTokenMs: first, firstTokenSamples: first == nil ? 0 : samples, durationMs: 10_000, durationSamples: samples, estimated: true)
+    }
+    let timed = UsageBuckets.make([slice("2026-10-05", "a", "1"), slice("2026-12-22", "a", "1")], groups: ["a"], metric: .speed, start: at(2026, 10, 5), end: at(2026, 12, 22, 12),
+                                  timings: [timing("2026-10-05", 1000, 20_000, 1000, 1), timing("2026-10-07", 3000, 20_000, 3000, 3)], calendar: calendar)
+    check(timed[0].ratio(.speed) == 100 && timed[0].ratio(.firstToken) == 2.5 && timed[0].ratio(.duration) == 10 && timed[1].ratio(.speed) == nil, "按周合并时，速度由总量得出，等待时间按次数加权")
     let money = MoneyFormat()
+    check(UsageMetric.speed.text(62.4, money) == "62 tok/s" && UsageMetric.firstToken.text(1.94, money) == "1.9 秒" && UsageMetric.duration.text(125, money) == "2 分 5 秒", "速度与时间的写法")
     check([600_000_000, 1_500_000_000, 20_000, 0].map { UsageAxis.label($0, .tokens, money) } == ["600M", "1.5B", "20K", "0"], "刻度的单位与指标一致：\([600_000_000, 1_500_000_000, 20_000, 0].map { UsageAxis.label($0, .tokens, money) })")
     check(PricingRules.isFree("glm-5.3-flash-free") && PricingRules.isFree("opencode/Mimo-V2.5-Free") && !PricingRules.isFree("freeform-1"), "免费渠道不算没有价格")
 

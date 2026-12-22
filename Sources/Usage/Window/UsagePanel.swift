@@ -36,7 +36,7 @@ struct UsagePanelTab: View {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(2).padding(.horizontal, Layout.inset)
             }
             if let totals = model.totals {
-                UsageTiles(totals: totals, metric: $model.metric, money: store.settings.money)
+                UsageTiles(totals: totals, timing: model.timing("total"), metric: $model.metric, money: store.settings.money)
                 if totals.requests > 0 {
                     UsageTrend(bars: model.bars, groups: model.groups, metric: model.metric, money: store.settings.money, style: store.settings.trendChart, showsLegend: false)
                         .padding(.horizontal, 12).padding(.vertical, 12).card(tones)

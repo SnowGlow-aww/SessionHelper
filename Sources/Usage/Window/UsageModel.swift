@@ -1,10 +1,23 @@
 import SwiftUI
 
 enum UsageMetric: String, CaseIterable {
-    case tokens, cost, requests, hitRate
-    var title: String { self == .cost ? "费用" : self == .tokens ? "Tokens" : self == .requests ? "请求" : "缓存命中率" }
-    /// 命中率不能相加，用于排序与占比时以 Token 代替
-    var additive: UsageMetric { self == .hitRate ? .tokens : self }
+    case tokens, cost, requests, hitRate, speed, firstToken, duration
+
+    var title: String {
+        switch self {
+        case .tokens: return "Tokens"
+        case .cost: return "费用"
+        case .requests: return "请求"
+        case .hitRate: return "缓存命中率"
+        case .speed: return "TPS"
+        case .firstToken: return "TTFT"
+        case .duration: return "单次耗时"
+        }
+    }
+
+    /// 可以相加的指标。比率与时间不能相加，走势图只画一条线，排序与占比以 Token 代替
+    var isAdditive: Bool { self == .tokens || self == .cost || self == .requests }
+    var additive: UsageMetric { isAdditive ? self : .tokens }
 }
 
 /// 用量窗口与面板用量页共用的数据：所选范围内各会话的用量，以及选中会话（或全部）按时段、模型与 effort 的拆分。
@@ -19,7 +32,12 @@ final class UsageModel: ObservableObject {
         var values: [Double]
         var cached = 0, cacheable = 0
         var total: Double { values.reduce(0, +) }
-        var hitRate: Double? { cacheable > 0 ? Double(cached) / Double(cacheable) : nil }
+        var timing: UsageTiming?
+
+        /// 不能相加的指标在该时段的取值；没有数据时为 nil
+        func ratio(_ metric: UsageMetric) -> Double? {
+            metric == .hitRate ? cacheable > 0 ? Double(cached) / Double(cacheable) : nil : metric.value(timing)
+        }
     }
 
     /// 模型与 effort 的一个组合
@@ -66,6 +84,7 @@ final class UsageModel: ObservableObject {
     private var slices: [UsageSlice] = []
     /// 价格表中的模型
     private var priced: Set<String> = []
+    private var timings: [String: UsageTiming] = [:]
     private var bounds = (start: 0, end: 0)
     private var listTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
@@ -142,10 +161,12 @@ final class UsageModel: ObservableObject {
             do {
                 let (start, end) = range.resolve()
                 async let prices = client.pricing()
+                async let timing = client.timing(start: start, end: end, app: app, session: session, hourly: end - start <= 86400)
                 let slices = try await client.slices(start: start, end: end, app: app, session: session, hourly: end - start <= 86400)
                 let priced = Set(((try? await prices) ?? []).map { ModelCatalog.normalizedID($0.modelId) })
+                let timings = Dictionary(((try? await timing) ?? []).map { (Self.key($0.level, $0.key), $0) }, uniquingKeysWith: { a, _ in a })
                 guard let self, !Task.isCancelled else { return }
-                (self.slices, self.priced) = (slices, priced)
+                (self.slices, self.priced, self.timings) = (slices, priced, timings)
                 self.bounds = (start, end)
                 self.rebuild()
             } catch {
@@ -192,8 +213,13 @@ final class UsageModel: ObservableObject {
         }
         let ranked = weight.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map(\.key)
         groups = ranked.count > Self.shownModels ? Array(ranked.prefix(Self.shownModels - 1)) + [Self.others] : ranked
-        bars = UsageBuckets.make(slices, groups: groups, metric: metric, start: bounds.start, end: bounds.end)
+        bars = UsageBuckets.make(slices, groups: groups, metric: metric, start: bounds.start, end: bounds.end, timings: timings.values.filter { $0.level == "bucket" })
     }
+
+    private static func key(_ level: String, _ parts: [String]) -> String { ([level] + parts).joined(separator: "\u{1f}") }
+
+    /// 某一分组的速度与等待时间：total、app、model、effort、session
+    func timing(_ level: String, _ parts: String...) -> UsageTiming? { timings[Self.key(level, parts)] }
 
     /// 图中每一段的长短
     var unit: String {
@@ -244,6 +270,18 @@ extension UsageMetric {
         case .tokens: return UsageFormat.tokens(Int(value))
         case .requests: return UsageFormat.integer(Int(value))
         case .hitRate: return UsageFormat.percent(value)
+        case .speed: return "\(UsageFormat.speed(value) ?? "—") tok/s"
+        case .firstToken, .duration: return UsageFormat.seconds(value)
+        }
+    }
+
+    /// 速度为每秒 Token，等待时间为秒
+    func value(_ timing: UsageTiming?) -> Double? {
+        switch self {
+        case .speed: return timing?.speed
+        case .firstToken: return timing?.firstTokenMs.map { Double($0) / 1000 }
+        case .duration: return timing?.durationMs.map { Double($0) / 1000 }
+        default: return nil
         }
     }
 
@@ -252,7 +290,7 @@ extension UsageMetric {
         switch self {
         case .tokens, .requests: return UsageFormat.integer(Int(bar.total))
         case .cost: return money.full(bar.total, digits: 2)
-        case .hitRate: return bar.hitRate.map(UsageFormat.percent) ?? "—"
+        default: return bar.ratio(self).map { text($0, money) } ?? "—"
         }
     }
 
@@ -322,7 +360,7 @@ enum UsageBuckets {
         return days <= 1 ? .hour : days <= 62 ? .day : days <= 370 ? .week : .month
     }
 
-    static func make(_ slices: [UsageSlice], groups: [String], metric: UsageMetric, start: Int, end: Int, calendar: Calendar = .current) -> [UsageModel.Bar] {
+    static func make(_ slices: [UsageSlice], groups: [String], metric: UsageMetric, start: Int, end: Int, timings: [UsageTiming] = [], calendar: Calendar = .current) -> [UsageModel.Bar] {
         guard !slices.isEmpty else { return [] }
         let dated = slices.compactMap { slice in UsageDates.parse(slice.bucket, calendar).map { (slice, $0) } }
         guard let first = dated.map(\.1).min() else { return [] }
@@ -352,6 +390,10 @@ enum UsageBuckets {
             bars[bar].values[groups.firstIndex(of: slice.model) ?? groups.count - 1] += slice.value(metric)
             bars[bar].cached += slice.cacheReadTokens
             bars[bar].cacheable += slice.freshInputTokens + slice.cacheReadTokens + slice.cacheCreationTokens
+        }
+        for timing in timings {
+            guard let date = timing.key.first.flatMap({ UsageDates.parse($0, calendar) }), let bar = index[floor(date)] else { continue }
+            bars[bar].timing = bars[bar].timing?.merged(timing) ?? timing
         }
         return bars
     }

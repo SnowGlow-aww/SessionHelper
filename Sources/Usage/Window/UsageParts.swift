@@ -25,6 +25,7 @@ struct UsageTable: View {
         var name: String
         var detail = ""
         var tokens = 0, requests = 0, cost = 0.0
+        var timing: UsageTiming?
         var unpriced = false, running = false, opens = false
         /// 模型只有一种 effort 时写在名称之后
         var note: String?
@@ -42,7 +43,7 @@ struct UsageTable: View {
                     TextField("搜索会话", text: $search).textFieldStyle(.plain).padding(.horizontal, 8).padding(.vertical, 3)
                         .background(tones.track, in: RoundedRectangle(cornerRadius: max(3, tones.corner - 3), style: .continuous)).frame(maxWidth: Layout.size(150))
                 }
-            }, Text(listing == .sessions ? "最近使用" : ""), Color.clear.frame(height: 1), Text("Tokens"), Text("请求"), Text("费用"))
+            }, Text(listing == .sessions ? "最近使用" : ""), Color.clear.frame(height: 1), Text("Tokens"), Text("请求"), Text("TPS").help("每秒输出的 Token"), Text("TTFT").help("首字延迟的中位数"), Text("费用"))
                 .font(Layout.font(11)).foregroundStyle(.muted).padding(.vertical, 8)
             ForEach(rows.prefix(limit)) { row in
                 Rule()
@@ -82,7 +83,8 @@ struct UsageTable: View {
             GeometryReader { box in
                 if let peak { Capsule().fill(color.opacity(row.isChild ? 0.5 : 1)).frame(width: max(2, box.size.width * row.value(model.metric) / peak), height: row.isChild ? 4 : 6).frame(maxHeight: .infinity) }
             }.frame(height: Layout.size(14)),
-            Text(UsageFormat.tokens(row.tokens)).fontWeight(row.isChild ? .regular : .medium).help(UsageFormat.integer(row.tokens)), Text(UsageFormat.integer(row.requests)), cost(row, money))
+            Text(UsageFormat.tokens(row.tokens)).fontWeight(row.isChild ? .regular : .medium).help(UsageFormat.integer(row.tokens)), Text(UsageFormat.integer(row.requests)),
+            Text(row.timing?.speed.flatMap { UsageFormat.speed($0) } ?? "—"), Text(UsageFormat.firstToken(row.timing?.firstTokenMs.map(Double.init)) ?? "—"), cost(row, money))
             .padding(.vertical, row.isChild ? 4 : 8)
             .foregroundStyle(row.isChild ? AnyShapeStyle(.muted) : AnyShapeStyle(.primary))
     }
@@ -95,20 +97,20 @@ struct UsageTable: View {
             return groups.map { group in
                 let app = mixed ? group.app : nil, layer = model.color(of: group.model)
                 let children = group.efforts.map { item in
-                    Row(id: item.id, app: app, layer: layer, name: item.effort ?? "未记录 effort", tokens: item.tokens, requests: item.requests, cost: item.cost, unpriced: item.unpriced, isChild: true)
+                    Row(id: item.id, app: app, layer: layer, name: item.effort ?? "未记录 effort", tokens: item.tokens, requests: item.requests, cost: item.cost, timing: model.timing("effort", item.app, item.model, item.effort ?? ""), unpriced: item.unpriced, isChild: true)
                 }
-                return Row(id: group.id, app: app, layer: layer, name: ModelName.display(group.model), tokens: group.tokens, requests: group.requests, cost: group.cost, unpriced: group.unpriced,
+                return Row(id: group.id, app: app, layer: layer, name: ModelName.display(group.model), tokens: group.tokens, requests: group.requests, cost: group.cost, timing: model.timing("model", group.app, group.model), unpriced: group.unpriced,
                            note: children.count == 1 ? group.efforts[0].effort : nil, children: children.count > 1 ? children : [])
             }
         case .tools:
             return Dictionary(grouping: model.combinations, by: \.app).map { app, items in
-                Row(id: app, app: app, name: UsageApp.name(of: app), tokens: items.reduce(0) { $0 + $1.tokens }, requests: items.reduce(0) { $0 + $1.requests }, cost: items.reduce(0) { $0 + $1.cost })
+                Row(id: app, app: app, name: UsageApp.name(of: app), tokens: items.reduce(0) { $0 + $1.tokens }, requests: items.reduce(0) { $0 + $1.requests }, cost: items.reduce(0) { $0 + $1.cost }, timing: model.timing("app", app))
             }
         case .sessions:
             let text = search.trimmingCharacters(in: .whitespaces)
             let list = model.sessions.map { session in
                 Row(id: session.sessionId, app: session.appType, name: model.name(of: session), detail: UsageDates.moment(session.lastAt),
-                    tokens: session.totalTokens, requests: session.requestCount, cost: session.totalCost.value, running: running.contains(session.sessionId), opens: true)
+                    tokens: session.totalTokens, requests: session.requestCount, cost: session.totalCost.value, timing: model.timing("session", session.sessionId), running: running.contains(session.sessionId), opens: true)
             }
             return text.isEmpty ? list : list.filter { $0.name.localizedCaseInsensitiveContains(text) }
         }
@@ -130,13 +132,15 @@ struct UsageTable: View {
         }
     }
 
-    private func line(_ a: some View, _ b: some View, _ c: some View, _ d: some View, _ e: some View, _ f: some View) -> some View {
+    private func line(_ a: some View, _ b: some View, _ c: some View, _ d: some View, _ e: some View, _ speed: some View, _ first: some View, _ f: some View) -> some View {
         HStack(spacing: 0) {
             a.frame(width: Layout.size(250), alignment: .leading).padding(.trailing, 8)
             b.frame(width: Layout.size(listing == .sessions ? 118 : 0), alignment: .leading)
             c.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
             d.frame(width: Layout.size(74), alignment: .trailing)
-            e.frame(width: Layout.size(78), alignment: .trailing)
+            e.frame(width: Layout.size(66), alignment: .trailing)
+            speed.frame(width: Layout.size(48), alignment: .trailing)
+            first.frame(width: Layout.size(56), alignment: .trailing)
             f.frame(width: Layout.size(104), alignment: .trailing)
         }
     }

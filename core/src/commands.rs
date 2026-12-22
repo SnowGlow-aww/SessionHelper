@@ -226,6 +226,16 @@ fn dispatch(db: &Database, path: &Path, command: &str, args: Value) -> Result<Va
             let s: Scope = decode(args)?;
             encode(db.get_session_stats(s.start_date, s.end_date, s.app_type.as_deref())?)
         }
+        "get_usage_timing" => {
+            let a: SliceArgs = decode(args)?;
+            encode(db.get_usage_timing(
+                a.start_date,
+                a.end_date,
+                a.app_type.as_deref(),
+                a.session_id.as_deref(),
+                a.hourly,
+            )?)
+        }
         "get_usage_slices" => {
             let a: SliceArgs = decode(args)?;
             encode(db.get_usage_slices(
