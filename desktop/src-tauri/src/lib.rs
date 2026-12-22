@@ -22,8 +22,14 @@ pub mod watch;
 use context::App;
 use files::Paths;
 use shell::cli::Options;
-use sys::ShellEvent;
-use tauri::{Manager, RunEvent, WindowEvent};
+use std::time::Duration;
+use tauri::{Manager, RunEvent};
+use tauri_plugin_window_state::StateFlags;
+
+/// 编入应用的页面、图标与权限。只在此处展开一次，否则可执行文件中会有两份
+fn assets() -> tauri::Context {
+    tauri::generate_context!()
+}
 
 pub fn run() {
     let arguments: Vec<String> = std::env::args().collect();
@@ -41,11 +47,11 @@ pub fn run() {
         // 须最先注册。后启动的转交参数后退出，由已在运行的打开主窗口；通知中的链接由 deep-link 处理
         let events = events.clone();
         builder = builder.plugin(tauri_plugin_single_instance::init(move |_, arguments, _| {
-            if !arguments.iter().any(|argument| argument.starts_with("sessionshelper://")) {
-                let _ = events.send(ShellEvent::OpenMain(None));
-            }
+            shell::started_again(&arguments).map(|event| events.send(event));
         }));
-        builder = builder.plugin(tauri_plugin_window_state::Builder::new().with_denylist(&[shell::PANEL]).build());
+        // 不记住是否可见：否则窗口在页面绘制之前就会显示
+        let remembered = StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED;
+        builder = builder.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(remembered).with_denylist(&[shell::PANEL]).build());
     }
     let demo = options.demo;
     let app = builder
@@ -130,32 +136,34 @@ pub fn run() {
         ])
         .setup(move |tauri| {
             let handle = tauri.handle().clone();
-            let app = if demo {
-                App::demo(sys::connect(&handle, events.clone(), true))
+            let (app, lock) = if options.shot.is_some() {
+                (shell::shot::app(sys::connect(&handle, events.clone(), true), options.language), None)
+            } else if demo {
+                (App::demo(sys::connect(&handle, events.clone(), true)), None)
             } else {
                 let resolver = tauri.path();
                 let paths = Paths { data: resolver.app_local_data_dir()?.join("data"), phone: files::phone_pages(resolver.resource_dir().ok()), home: resolver.home_dir()? };
-                App::start(sys::connect(&handle, events.clone(), false), paths)
+                // 单实例插件在没有 D-Bus 时不起作用。恢复备份后重新启动时，须等先前的进程放开数据文件夹
+                let Some(lock) = shell::instance::acquire(&paths.data, Duration::from_secs(10)) else { std::process::exit(0) };
+                (App::start(sys::connect(&handle, events.clone(), false), paths), Some(lock))
             };
             tauri.manage(app.clone());
-            app.shell.attach(&app, handle, received);
-            if demo {
-                app.shell.open_all();
-            } else if !options.background {
-                app.shell.open_main(&app, Some(app.ui.get().window_page), None);
+            app.shell.attach(&app, handle.clone(), received, lock);
+            if options.shot.is_some() {
+                shell::shot::start(&app, handle, &options);
+            } else if demo {
+                app.shell.open_all(&app);
+            } else if !options.background || backup::restore::outcome().is_some() {
+                app.shell.summon(&app);
             }
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 面板失去焦点即收起；位置与再次打开的时限由 shell 部分处理
-            if let (shell::PANEL, WindowEvent::Focused(false)) = (window.label(), event) {
-                let app = window.state::<App>();
-                if !app.demo {
-                    app.shell.hide_panel();
-                }
+            if let Some(app) = window.try_state::<App>() {
+                app.shell.window_event(&app, window, event);
             }
         })
-        .build(tauri::generate_context!())
+        .build(assets())
         .expect("无法启动 Sessions Helper"); // 不译
     #[cfg(target_os = "macos")]
     let app = {

@@ -31,6 +31,6 @@ pub async fn backup_restore(app: State<'_, App>, id: String) -> Reply<()> {
 #[tauri::command]
 pub async fn backup_reveal(app: State<'_, App>, handle: AppHandle) -> Reply<()> {
     let Some(folder) = app.backup.folder().filter(|_| !app.demo) else { return Ok(()) };
-    std::fs::create_dir_all(&folder)?;
+    crate::backup::archive::make_folder(&folder).map_err(|problem| ErrorInfo::new(ErrorCode::Io, problem.0))?;
     handle.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|error| ErrorInfo::new(ErrorCode::Io, error.to_string()))
 }

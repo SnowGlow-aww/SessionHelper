@@ -200,7 +200,7 @@ desktop/
 | 手机服务 | Tauri 的 tokio 运行时 |
 
 - 命令一律 `async`；阻塞的工作放入 `spawn_blocking`（非 `async` 的命令会占用主线程）。
-- **启动次序不可变**：单实例 → 换入待恢复的备份 → 读设置 → 打开用量数据库 → 恢复上次留下的暂停清单 → 托盘 → 扫描与采样 → 手机服务。
+- **启动次序不可变**：单实例 → 取得数据文件夹的使用权（文件锁 `lock`）→ 换入待恢复的备份 → 读设置 → 打开用量数据库 → 恢复上次留下的暂停清单 → 托盘 → 扫描与采样 → 手机服务。
 - **退出次序**：停止看护 → 恢复全部已暂停的进程 → 停止手机服务 → 退出。`ShellEvent::Ending`（关机、注销、SIGTERM）同样如此，且须在返回系统之前完成：发出者随即以 `Ending::wait` 等待，时限短于系统给出的时间。所有窗口都关闭不等于退出（在 `ExitRequested` 中阻止）。
 
 各部分对 Rust 内部公开的接口已写成空实现，返回演示数据，因此从契约阶段起应用即可启动、界面即可取数。实现时保留签名，把函数体换掉即可；需要更改签名的，按 6.2 的办法处理。主要的几处：
@@ -251,7 +251,7 @@ impl Icons { fn state(&self);   fn file(&self, app: &str) -> Option<(&'static st
 
 // phone、backup
 impl Phone { fn open(paths: &Paths);   fn run(self: &Arc<Self>, app: WeakApp);   fn stop(&self);   fn state(&self);   … }   // 各部分建立之后才 run
-impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   async fn prepare_restore(&self, id: &str);   … }   fn finish_restore(paths: &Paths);
+impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&self);   async fn prepare_restore(&self, id: &str);   … }   fn finish_restore(paths: &Paths);
 ```
 
 ### 2.4 React 端的结构
@@ -296,6 +296,21 @@ impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   as
 - 会存盘或参与匹配的文字（干预原因、“已关闭的会话”“未命名会话”）一律存填好后的中文原文，以 `recorded!` 写成；显示时由 `i18n::recorded` 据其中的数字与工具名称找回译文，因此也能读原版写下的记录。桌面版新增的这类文字写入 `watch.en.json`，键以“记录:”开头。`Session` 的 `name` 供显示，`raw_name` 为原文：匹配隐藏、静音与不干预的名单，以及写入记录，都用后者。
 - 发给页面的错误与说明在 Rust 端已译好。切换语言后，各状态重新发出。应答手机时语言随请求而定（`Accept-Language`，设置中指定了语言的除外）：以 `i18n::answer_in` 执行，其中凡会改动应用自身的放在 `i18n::as_application` 中，由此发出的通知仍用应用的语言。
 - 用量核心的错误信息另有英文，`i18n::set_application` 会一并告知。
+
+### 2.7 命令行
+
+`shell/cli.rs`。只处理一件事便退出的在建立窗口之前执行；除 `--json` 外不需要图形环境，远程登录时同样可用。
+
+| 参数 | 作用 |
+| --- | --- |
+| `--background` | 开机启动：不打开窗口。刚换入备份的除外，此时打开主窗口 |
+| `--quit` | 请正在运行的应用退出，等到确已退出 |
+| `--add-phone <文件夹> [分钟]` | 开启手机访问，存入证书、两个二维码与一页说明（HTML，不引用其他文件） |
+| `--import-cc-switch`、`--json` | 与原版相同；前者须先退出应用 |
+| `--demo`、`--shot`、`--scenes`、`--language` | 演示与截图，见 5.3 |
+| `--guard <清单>`、`--firewall <端口> <端口>` | 由应用自己启动，不供用户使用 |
+
+`--quit` 与 `--add-phone` 须由正在运行的应用完成。请求与应答是数据文件夹中的小文件（`request.json`、`answer-<编号>.json`，仅本用户可读，取走即删），应用每一秒半看一次有无请求。没有采用单实例插件转交参数：它不能回传结果，且需要图形环境与 D-Bus。应用是否在运行，以能否取得 `lock` 判断。
 
 ---
 
@@ -451,7 +466,10 @@ impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   as
 - **先后**：页面先监听、再取初值；凡有 `revision` 的，较小的丢弃。
 - **换页**：在主窗口中点按侧栏，由页面自己换页，并以 `ui_set({ windowPage })` 记住；`state/navigation` 只用于面板、托盘与通知要求换页，页面依 `request` 的变化处理。有弹窗打开时不换页，以免丢失未保存的内容。
 - **面板**：`TogglePanel` → Rust 定位但不显示 → 发 `state/panel { visible: true }` 并补发各状态 → 页面绘制后调用 `panel_resize` → 首次调用后显示。此后内容高度改变时再次调用；高度不变不调用。隐藏时发 `visible: false`，页面停止时钟与玻璃。
-- **面板与焦点**：失去焦点即隐藏。点按托盘图标会先使面板失去焦点、再触发一次点按，因此隐藏后 200 毫秒内的 `TogglePanel` 不再打开。
+  页面没有告知高度的（与上次相同），250 毫秒后以上次的高度显示；首次载入时为 `app_ready` 之后 600 毫秒。隐藏期间调用 `panel_resize` 只调整大小，不显示。
+- **面板与焦点**：失去焦点即隐藏；显示之后没有取得过焦点的不算。点按托盘图标会先使面板失去焦点、再触发一次点按，因此隐藏后 200 毫秒内的 `TogglePanel` 不再打开。
+- **补发**：`state/sessions`、`state/usage`、`state/performance` 只发往可见的窗口，隐藏或最小化期间积下的在重新显示时补发最新的一次；其余随时发出。
+- **唤出主窗口**：`ShellEvent::OpenMain(None)`（托盘的“打开主窗口”、第二次启动）只唤出，不换页；`main_open` 的 `page` 为 null 时才是上次所在的设置页。
 - **确认**：结束进程、恢复备份、重建、导入、删除价格与主题、恢复默认设置，都由页面先以对话框确认；Rust 端不再询问。面板中的“结束进程”与原版一致，不另询问。
 - **通知**：系统接口中只出现一次性的 token（`alerts/tokens.rs` 保存其含义，24 小时内有效，存于内存）。任何程序都能打开 `sessionshelper://`，因此链接中不放进程号、会话编号与地址；token 不认识的只打开主窗口。
 
@@ -470,9 +488,11 @@ impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   as
 | `usage.db`、`model-pricing.json`、`backups/` | 用量核心 | 随备份互通 |
 | `interventions.jsonl` | 干预记录，格式与原版相同 | 随备份互通，只供查看 |
 | `paused.json`、`phone.json` | 暂停清单、手机记录 | 否，只在本机有意义 |
+| `backup.json`、`shell.json` | 上次备份的时刻与失败的原因；只需说明一次的事 | 否 |
+| `lock`、`request.json`、`answer-*.json` | 使用权与命令行的往来（2.7） | 否 |
 | `restore-pending/`、`restore-unconfirmed`、`恢复前 <时间>/` | 恢复备份用，与原版相同 | — |
 
-`phone.json` 含私钥：Linux 以 0600 新建后改名；Windows 设 ACL 仅限本用户，私钥另以 DPAPI 加密。
+数据文件夹在 Linux 上只有本用户可以进入（0700）。`phone.json` 含私钥：Linux 以 0600 新建后改名；Windows 设 ACL 仅限本用户，私钥另以 DPAPI 加密。
 
 ### 4.2 格式
 
@@ -503,7 +523,21 @@ impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   as
 | `menuBar.symbols` | 不使用，原样保留并导出 |
 | `menuBar.style` | 仅 GNOME 的文字标签使用；其他情形隐藏该项，保留其值 |
 
-测试数据：`fixtures/settings/macos.json`（由原版导出，另含一个自定义主题与一个自选图标）导入后除本机没有的文件夹外原样导出；`fixtures/settings/desktop.json` 由原版的 `tests/settings.swift` 读取并核对。备份的 zip 结构不变（顶层 `SessionHelper/`），解压时拒绝越界的路径与链接。
+测试数据：`fixtures/settings/macos.json`（由原版导出，另含一个自定义主题与一个自选图标）导入后除本机没有的文件夹外原样导出；`fixtures/settings/desktop.json` 由原版的 `tests/settings.swift` 读取并核对。
+
+### 4.5 备份
+
+格式与原版相同（每台电脑一个子文件夹，zip 的顶层为 `SessionHelper/`），可互相恢复。与原版不同之处：
+
+- 所选的文件夹不存在时只建立这一层；上级也不存在的多半是磁盘没有接上，报错而不另建一份。旧备份清理失败不算作备份失败。
+- 恢复时不信任压缩文件中的任何内容，它可能来自同步盘，或被改动过：
+  - 写入的位置与名称由程序决定，压缩文件中的路径只作核对；含 `..`、绝对路径、盘符、反斜杠、链接、加密、重名或互相重叠的条目时整份拒绝。
+  - 先看末尾记录中的条目数与目录大小（至多 64 条、1 MB），再读取目录。
+  - 各文件的大小有上限，以实际写出的为准；数据库的上限另按压缩后的大小推算（64 MB 加其 200 倍）。
+  - 数据库须通过完整性检查，版本不高于现有的，且不含触发器、视图与虚拟表：其中的语句会在应用写入时执行。
+- 核对过的文件连同设置放入 `restore-pending/`，整个文件夹一次就位，下次启动时才换入，此前不作任何更改（原版的设置立即生效）。换入时逐个移动，任何一步失败即全部移回；中途断电的，下次启动时接着完成，原有的文件都在同一个“恢复前”文件夹中。
+- 备份的位置一律沿用现在的，不由备份文件决定今后把数据写往何处；数据文件夹写作网络位置的不予采用。
+- 恢复之前没有数据库的电脑，恢复的一份不能使用时同样移开，由此新建。
 
 ---
 
@@ -532,166 +566,27 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 ### 5.3 截图
 
-`sessions-helper --demo --shot <文件夹> --scenes desktop/scripts/scenes.json`：以演示数据依次打开各场景，等到 `app_ready` 且两帧之内没有变化后截取，全部完成即退出；任何一个场景失败时返回非零。演示模式不读写数据目录、不扫描、不监听端口、不发通知，窗口不取得焦点。
+`sessions-helper --shot <文件夹> [--scenes desktop/scripts/scenes.json]`：以演示数据依次打开各场景，等到 `app_ready` 且相邻两次截取的结果相同，存为 PNG，全部完成即退出；任何一个场景失败时返回非零。没有写明清单时用编入的一份。演示模式不读写数据目录、不扫描、不监听端口、不发通知，窗口不取得焦点，网页引擎的数据放在临时文件夹。
 
-- 由网页引擎自己截取：Windows 用 `ICoreWebView2::CapturePreview`，Linux 用 `webkit_web_view_get_snapshot`。结果与窗口是否被遮挡无关。
-- 场景：面板三页、主窗口十二页；另取深色、英文、特大字号、窄窗口、玻璃关闭各一组代表页。`--glass=full` 跳过帧率测量。
+- 由网页引擎自己截取：Windows 用 `ICoreWebView2::CapturePreview`，Linux 用 `webkit_web_view_get_snapshot`。结果与窗口是否被遮挡无关，但窗口须显示，否则引擎不绘制。在 macOS 上不截图、不显示窗口，改为写出页面的文字，供核对场景与流程。
+- 清单中每个场景写明 `page`（主窗口）或 `panel`（面板）之一，另可写 `language`、`set`（任意设置，“节.键”）、`ui`（界面记住的选择）、`size`。写错的键即报错，不会拍下与名称不符的画面。没有写明明暗的一律为浅色。
+- 虚构的内容在建立各部分时即按语言写好，因此每种语言各用一个进程，由不带 `--language` 的进程依次启动。
+- 场景：面板三页、主窗口十二页；另取深色、英文、特大字号、窄窗口、玻璃关闭各一组代表页，共 43 张。页面地址中的 `?glass=full` 跳过帧率测量（`src/glass/level.ts`）。
 - 另以系统方式截一张全屏（Linux 用 `import -window root`，Windows 用 `CopyFromScreen`），供查看标题栏与托盘。
 - CI 中没有显卡，玻璃由软件渲染〔测：WebView2 可能须加 `--enable-unsafe-swiftshader`，只在演示模式中使用〕。**截图可以看排版，不能据此判断玻璃的效果与流畅度。**
 
 ### 5.4 工作流
 
-存为 `.github/workflows/desktop.yml`（本阶段不建立，由 shell 部分加入）：
-
-```yaml
-name: desktop
-
-on:
-  workflow_dispatch:
-  pull_request:
-    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
-  push:
-    branches: [main]
-    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
-
-permissions:
-  contents: read
-
-concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  RUST_VERSION: 1.95.0
-  CARGO_INCREMENTAL: 0
-  CARGO_TERM_COLOR: always
-
-jobs:
-  build:
-    # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
-    if: ${{ !github.event.repository.private }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: 保留原有的换行符
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - name: Rust
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy && rustup default "$RUST_VERSION"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            core
-            desktop/src-tauri
-      - name: Linux 依赖
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils xvfb dbus-x11 imagemagick fonts-noto-cjk
-      - name: 用量核心的测试
-        working-directory: core
-        run: cargo test --locked --features test-hooks
-      - name: 界面
-        working-directory: desktop
-        run: |
-          npm ci --ignore-scripts
-          npm test
-          npm run build
-      - name: Rust 的测试
-        working-directory: desktop/src-tauri
-        run: |
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-          cargo test --locked --features process-tests --test processes -- --test-threads=1
-      - name: 生成的文件与源码一致
-        run: |
-          python3 desktop/scripts/locales.py
-          git diff --exit-code -- desktop/src/api/types.ts desktop/locales
-      - name: 打包
-        working-directory: desktop
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: 1
-        run: npm run tauri -- build --ci -- --locked
-      - name: 截图（Linux）
-        if: runner.os == 'Linux'
-        env:
-          LIBGL_ALWAYS_SOFTWARE: 1
-        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x1000x24" bash desktop/scripts/shots.sh shots
-      - name: 截图（Windows）
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: desktop/scripts/shots.ps1 shots
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: shots-${{ runner.os }}
-          path: shots
-          retention-days: 14
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: packages-${{ runner.os }}
-          path: |
-            desktop/src-tauri/target/release/bundle/nsis/*.exe
-            desktop/src-tauri/target/release/bundle/msi/*.msi
-            desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-          retention-days: 14
-
-  # ubuntu-latest 现为 26.04，在其上建立的包只能用于同样新的系统。发给用户的包在 22.04 上另行建立
-  linux-packages:
-    if: ${{ !github.event.repository.private && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - name: 依赖
-        run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils
-      - name: 打包
-        working-directory: desktop
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: 1
-        run: |
-          npm ci --ignore-scripts
-          npm run tauri -- build --ci -- --locked
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: packages-Linux-compatible
-          path: |
-            desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-          retention-days: 14
-```
+`.github/workflows/desktop.yml`。`build` 在 Windows 与 Ubuntu 上依次进行：核心库测试 → 界面的类型检查、测试与构建 → Rust 的检查、测试与真实进程的测试 → 核对生成的文件（词典、类型、许可）→ 打包 → 截图与启动检查 → 上传截图、安装包与 SHA-256。`linux-packages` 在 Ubuntu 22.04 上另行打包：在新系统上建立的包只能用于同样新的系统，发给用户的取自此处。
 
 - 只有读取权限，不使用任何密钥；不自动发布，发布由维护者手动上传。第三方 action 只有四个，都固定到提交号，升级时连同注释一起改。Rust 用机器自带的 `rustup`，不引入 action。
-- `shots.sh`、`shots.ps1` 另做一次启动检查：安装（Windows 以 `/S` 静默安装）→ 不带参数启动 → 20 秒后仍在运行且没有崩溃 → 退出 → 卸载。
+- `shots.sh`、`shots.ps1` 另做一次启动检查：安装（Windows 以 `/S` 静默安装）→ 不带参数启动 → 20 秒后仍在运行且没有崩溃 → 以 `--quit` 退出 → 卸载。两者会安装与卸载软件包，只应在用后即弃的机器上运行。
 - 临时目录的路径中不能有名为 `sessions` 的文件夹，核心库的测试以此判断日志位置。
 - 需要把分支推送到公开仓库才能运行，由维护者决定何时推送。
 
 ### 5.5 没有签名时用户会看到的警告
 
-写入 `README.md`、`README.en.md` 与发布说明，不建议用户关闭系统的保护：
+已写入 `desktop/README.md` 与 `README.en.md`，发布时另写入根目录的说明与发布说明，不建议用户关闭系统的保护：
 
 > 安装包没有代码签名，系统会提示来源未知：
 >
@@ -812,9 +707,9 @@ contract ──┬─ usage ─────┐
 
 **10. shell：外壳、备份与汇总**
 
-- 文件：`src-tauri/src/{shell,backup}/`、`src/commands/{app,backup,general}.rs`；`scripts/{scenes.json,shots.sh,shots.ps1,licenses.py}`；`.github/workflows/desktop.yml`；`desktop/README.md`；`locales/shell.en.json`。
+- 文件：`src-tauri/src/{shell,backup}/`、`src/commands/{app,backup,general}.rs`；`scripts/{scenes.json,shots.sh,shots.ps1,licenses.py}`、`LICENSES.txt`；`.github/workflows/desktop.yml`；`desktop/README.md`、`README.en.md`；`locales/shell.en.json`。
 - 输入：第 2.3、3.3、5.3 至 5.5、8.6 节；原版 `App`、`MenuBar`、`Windows`、`CommandTools`、`Backup`、`BackupModel`。
-- 输出：生命周期、窗口、面板定位、托盘内容、状态转发、命令行（`--json`、`--import-cc-switch`、`--add-phone`、`--background`、`--demo`、`--shot`）；备份与恢复；截图；CI；随附的许可文件（`licenses.py` 由 `cargo metadata` 与 `node_modules` 汇总）。
+- 输出：生命周期、窗口、面板定位、托盘内容、状态转发、命令行（2.7）；备份与恢复；截图；CI；随附的许可文件（`licenses.py` 由 `cargo metadata` 与 `node_modules` 汇总）。
 - 汇总时：合入各部分，处理对冻结文件的更改请求，CI 两个系统全部通过，逐张看过截图后再报告。
 - 依赖：contract；汇总须等其余各部分。
 
@@ -1010,7 +905,11 @@ useReport(query): { report, problem, loading }   useNow()   useUi(): [UiState, (
 
 **窗口**：`main` 首次需要时建立，关闭即销毁；`panel` 首次打开时建立，此后只隐藏。两者 `visible: false`，等 `app_ready` 后显示。位置由 `window-state` 记住，只用于 `main`。面板不出现在任务栏，`resizable: false`，Windows 11 由系统加圆角与阴影。
 
-**其他**：单实例插件须最先注册，后启动的唤出主窗口并转交参数；`--background`（开机启动时）不显示窗口。`tauri-plugin-autostart` 在以管理员运行时会写成全体用户，须先检查。
+**其他**：单实例插件须最先注册，后启动的唤出主窗口并转交参数；`--background`（开机启动时）不显示窗口。`tauri-plugin-autostart` 在以管理员运行时会写成全体用户，因此 Windows 上由 `commands/general.rs` 自行写入当前用户的一项，停用与查询仍由插件进行。首次关闭主窗口时以通知说明应用仍在运行，以及从哪里打开面板。
+
+**托盘内容**（`shell/tray.rs`）：图标上的数与颜色受 `menuBar.items` 影响，未选“等待处理的会话”的不以颜色标明；有进程被暂停时始终标明。`TrayContent::label` 在“图标与数值”时以简称代替图标。`lines` 中的 `&`、`_` 等由各系统层转义。
+
+**GTK**：不可调整大小的窗口也不能由程序改变大小，因此面板以上下限相同的尺寸约束固定。
 
 ### 8.7 通知、锁定与图标
 
@@ -1073,7 +972,7 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 - 联网用 `ureq` 3.6，只有几处简单请求，不需要 `reqwest`。
 - 不用 `tauri-plugin-notification`（桌面没有按钮）、`tauri-plugin-sql`（会带来第二份 SQLite）、`sysinfo`、`axum`、`webauthn-rs`。
 
-新增依赖的许可证为 MIT、Apache-2.0、BSD、ISC、Unlicense 或 MPL-2.0（Tauri 的间接依赖）；随附的许可文件由 `scripts/licenses.py` 汇总，玻璃组件与其中出自 Glisse 的折射另写入 `THIRD-PARTY.md`。
+新增依赖的许可证为 MIT、Apache-2.0、BSD、ISC、Unlicense 或 MPL-2.0（Tauri 的间接依赖）；随附的 `LICENSES.txt` 由 `scripts/licenses.py` 汇总（含两个系统的 Rust 依赖与编入页面的 npm 包，CI 核对是否过时），玻璃组件与其中出自 Glisse 的折射另写入 `THIRD-PARTY.md`。
 
 ---
 
