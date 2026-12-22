@@ -80,13 +80,13 @@ controls/Switch.tsx  controls/shared.ts  controls/glass/{draw,physics,refraction
 | 圆形、胶囊按钮 | 自己的 `<button>` 加 `GlassLayer` | `pull={false}` |
 | 主要按钮 | 同上，`material="tinted"`，颜色取 `--accent-text` | `inner: 0, reflection: 0, shadow: 0.5` |
 | 开关 | `controls/Switch` | 颜色传入换算后的 rgb，不能传 CSS 变量；`label=""`，外层另加 `<label>` 供读屏 |
-| 下拉 | UI SDK 的 `Select` 加 `GlassPopupAnchor`、`GlassPopupSurface`，两者共用 `useGlassPopup()` 的结果 | `useGlassPopup({ matchWidth: true })` |
-| 菜单、弹出说明、日期选择 | `GlassMenu`、`GlassPopover` | — |
-| 对话框 | `GlassDialog`（确认用 `alert`） | `tint={0.85}` |
-| 标签 | 可点按的筛选标签与“Ultracode”“已暂停”等：`material="tinted"`，不取页面图像，`swell` 只给可点按的。同屏超过 12 个时，其后的用 CSS | — |
+| 下拉 | UI SDK 的 `Select` 加 `GlassPopupAnchor`、`GlassPopupSurface`，两者共用 `useGlassPopup()` 的结果。框平时为平面的浅底，只在打开与收起的途中成为玻璃：设置页上有十余个，常驻会拖慢滚动，边缘的明暗也显得灰 | `useGlassPopup({ matchWidth: true })` |
+| 菜单、日期选择 | 由玻璃按钮打开的，按钮的玻璃长成浮层（`opening: "grow"`）；由没有底色的按钮打开的，为就地淡入的板 | — |
+| 弹出说明、对话框 | UI SDK 的 `Popover`、`Dialog`、`AlertDialog` 加一层板：`GlassLayer`，参数同组件的 `GlassCard` | 浓度 0.72 至 0.92，随“底色浓度” |
+| 标签 | 与原版相同，为平面的浅底。实测玻璃画在 20 像素高的标签上只剩一圈灰边 | — |
 | 面板 | 底为 `--ground` 实色，其上的按钮与分段用玻璃 | — |
 
-不用 `GlassButton`、`GlassTabs` 与 `GlassSelect` 成品：前两者不能传 `optics` 与 `disabled`，后者的尺寸固定。
+不用 `GlassButton`、`GlassMenu`、`GlassPopover`、`GlassDialog`、`GlassTabs` 与 `GlassSelect` 成品：它们不能传 `optics` 与 `disabled`，或尺寸固定。
 
 外观参数集中在 `src/glass/look.ts`：
 
@@ -98,7 +98,7 @@ dark  = { bendMode: "bezel", bendDepth: 0.55, refraction: 2.4, dispersion: 0.35,
 // 两者的 tintColor 都取 --surface 的 rgb，tint 取设置中的“底色浓度” ÷ 100
 ```
 
-启动时调用 `setGlassTempo("quick")`。`GlassLayer` 必须是宿主的第一个子元素，宿主加 `data-glass-host`。
+以上为起点，实际的取值与逐项的理由见该文件。启动时调用 `setGlassTempo("quick")`，并减弱按下时透入的光（`GLOW`）：原来的强度在深色下刺眼。`GlassLayer` 必须是宿主的第一个子元素，宿主加 `data-glass-host`。
 
 ### 1.5 玻璃的退路
 
@@ -107,7 +107,7 @@ dark  = { bendMode: "bezel", bendDepth: 0.55, refraction: 2.4, dispersion: 0.35,
 | 档 | 条件 | 表现 |
 | --- | --- | --- |
 | `full` | 默认 | 折射其下的全部内容 |
-| `calm` | 测得绘制偏慢 | 以 `backdrop="[data-ambient]"` 只映照窗口底色，滚动时不必重新取图。取页面图像是最大的开销 |
+| `calm` | 测得绘制偏慢 | 以 `except` 略去窗口底色（`[data-ambient]`）以外的全部，只映照底色，取图几乎不费时。`backdrop` 只能指定宿主的上级，因此不用。取页面图像是最大的开销 |
 | `off` | 设置中关闭；系统要求降低透明度或使用高对比度；没有 WebGL2；`calm` 仍然过慢 | 全部为下列 CSS。`GlassLayer`、`GlassLens` 传 `disabled`；`Switch` 等没有此参数的，换成 `src/ui/` 中的普通实现 |
 
 - **测量**：启动三秒后，页面可见且玻璃正在运动（滚动、切换分段）时记录相邻帧的间隔，每满 40 帧取中位数；连续两次超过 22 毫秒，且超过静止时间隔的 1.4 倍，即降一档。只在本次运行中有效。降到 `off` 时以 `glass_block("slow")` 告知 Rust，另一窗口随之关闭，主题页写明原因。
@@ -828,15 +828,17 @@ GlassButton({ icon?, label, children?, busy?, disabled?, onClick })            /
 Button({ small?, danger?, busy?, … })   PrimaryButton({ … })   QuietButton({ label, … })
 Switch({ checked, onChange, label, disabled? })   Select<T extends string>({ label, value, options: Choice[], onChange, width?, disabled? })
 NumberField({ label, value, min, max, step, unit, zero?, onChange, disabled? })   SearchField({ prompt, value, onChange, onSubmit?, floating? })
-Popover({ trigger, label, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert? })
+Popover({ trigger, label, look?, width?, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert? })
 Page({ title, bar?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
 DataTable<R>({ columns: { id; title; width; help?; sorts?; cell: (row: R) => ReactNode }[], rows, rowKey, order, onOrder, isChild?, onOpen?, onDelete?, menu?, below? })
 Pager({ total, unit, page, size, sizes, onPage, onSize })   ToolIcon({ app, size })
 FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>> })
 Menu({ trigger, label, items: MenuItem[] })   TextField({ … })   StateDot({ state, label })   Toast({ children })
 useApp() useSettings() useTheme() useIcons() useSessions() useUsageStatus() useNavigation() usePhone() useBackup() useCatalog()        // 面板另有 usePanel() usePerformance()
-useReport(query): { report, problem, loading }   useNow()   useUi(): [UiState, (patch: UiPatch) => void]
+useReport(query): { report, problem, loading }   useNow()   useClock(write: (now) => string)   useUi(): [UiState, (patch: UiPatch) => void]
 ```
+
+另有：`Icon({ name, size? })`（全部界面图标）、`Group({ title?, note?, children })` 与 `Row({ title, icon?, note?, pinned?, disabled?, wide?, children })`（设置的一节与一行，`slot` 的内容以 `Row` 写成，直接成为卡片的行）、`Notice Empty Loading Spinner Labeled TimeField ColorField DecimalField NamesField useSettled useToast`、`Ambient`（窗口的底，放在窗口内容之前）与 `Glass`（宿主加 `data-glass-host` 与 `ui-float`，侧栏用 `<Glass still />`）。在 `Page` 的 `bar` 中，分段、搜索与弹出按钮默认为玻璃，不必写 `floating`。`npm run dev` 后打开 `/src/ui/gallery/index.html` 可查看全部部件，`?section=alerts` 等为一节设置；网址加 `glass=full|calm|off` 固定玻璃的档并跳过测量。
 
 ---
 

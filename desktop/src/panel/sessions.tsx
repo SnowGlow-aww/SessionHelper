@@ -1,0 +1,157 @@
+/** 面板的会话页：代理、会话与等待处理的数量，各模型与 effort 的代理数，以及各会话。版式与措辞同原版 Views.swift。 */
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { call, type Activity, type Agent, type CloudTask, type Session, type SessionOptions, type SessionsSummary, type ToolIcon as Picture, type Workflow } from "@/api";
+import { useClock, useSessions, useSettings } from "@/app";
+import { language, t } from "@/i18n";
+import { elapsed } from "@/lib/format";
+import { Badge, Card, Empty, Icon, StateDot, StatTile, ToolIcon, useIconLook } from "@/ui";
+import { List } from "./list";
+
+const active = (state: Activity) => state !== "idle";
+const dot = (state: Activity) => (state === "busy" || state === "other" ? "running" : state);
+const toolName = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" } as const;
+
+export function SessionsPage() {
+  const { sessions, summary, loaded } = useSessions(), { app: settings } = useSettings(), options = settings.sessions;
+  const shown = options.showIdle ? sessions : sessions.filter((session) => active(session.state));
+  // 连续的空闲会话之间不加分隔线
+  const ruled = (session: Session, next?: Session) => next !== undefined && (active(session.state) || active(next.state));
+  return (
+    <>
+      {options.showSummary && <Summary summary={summary} />}
+      <Card>
+        {shown.length === 0 ? <Empty>{!loaded ? t("正在读取…") : sessions.length === 0 ? t("当前没有打开的会话") : t("当前没有运行中的会话")}</Empty>
+          : <List label={t("会话")}>{shown.map((session, index) => (
+            <div key={session.id} className="session" data-ruled={ruled(session, shown[index + 1]) || undefined}>
+              {active(session.state) || (options.showCloud && session.cloud.length > 0) ? <Block session={session} options={options} /> : <Idle session={session} options={options} />}
+            </div>
+          ))}</List>}
+      </Card>
+    </>
+  );
+}
+
+function Summary({ summary }: { summary: SessionsSummary }) {
+  const { waiting, uses, agents } = summary;
+  return (
+    <>
+      <div className="panel-tiles">
+        <StatTile title={t("运行中的代理")} value={agents} detail={t("{0} 个 workflow", summary.workflows)} />
+        <StatTile title={t("运行中的会话")} value={summary.running} detail={t("共打开 {0} 个", summary.open)} />
+        <StatTile title={t("等待处理")} value={waiting.length} detail={waiting.length ? waiting.join(t("、")) : t("无")} warns={waiting.length > 0} />
+      </div>
+      {uses.length > 0 && (
+        <Card className="uses">{uses.map(({ usage, count }) => (
+          <div key={`${usage.model}/${usage.effort}`} title={usage.model ?? t("尚未取得模型")}>
+            <span>{usage.modelName}</span><span>{usage.effortName}</span>
+            <i aria-hidden><b style={{ width: `max(4px, ${(count / Math.max(agents, 1)) * 100}%)` }} /></i>
+            <span>{count}</span>
+          </div>
+        ))}</Card>
+      )}
+    </>
+  );
+}
+
+/** 随时间改变的一段文字 */
+const Elapsed = ({ since }: { since: number | null }) => <>{useClock((now) => elapsed(since, now))}</>;
+
+/** 一个会话：图标、名称与模型各占一行，其下为 workflow 与代理 */
+function Block({ session, options }: { session: Session; options: SessionOptions }) {
+  const cloud = options.showCloud ? session.cloud : [], waits = session.state === "waiting";
+  const facts = [...(options.showModel ? [session.usage.modelName] : []), ...(options.showEffort ? [session.usage.effortName] : []), ...(options.showCommands && session.commands > 0 ? [t("后台命令 {0} 个", session.commands)] : [])];
+  const reason = { question: t("有提问等待回答"), permission: t("请求授权"), other: t("等待处理") }[session.reason ?? "other"];
+  return (
+    <>
+      <Open session={session} options={options} className="session-head">
+        {options.showTags ? <Tile session={session} /> : <StateDot state={dot(session.state)} label={session.label} />}
+        <span className="session-text">
+          <span className="session-line">
+            <strong>{session.name}</strong>
+            {options.showTags && session.ultracode && <Badge>Ultracode</Badge>}
+            {options.showTime && <span className={waits ? "session-time ui-warns" : "session-time"}>{session.state === "busy" ? <Elapsed since={session.stateSince} /> : session.state === "background" ? t("后台") : waits ? t("等待处理") : session.label}</span>}
+          </span>
+          {(facts.length > 0 || waits) && <span className="session-facts">{waits && <span className="ui-warns">{reason}</span>}{waits && facts.length > 0 && " · "}{facts.join(" · ")}</span>}
+        </span>
+      </Open>
+      {(session.workflows.length > 0 || session.agents.length > 0 || cloud.length > 0) && (
+        <div className="session-parts" data-plain={!options.showTags || undefined}>
+          {session.workflows.map((workflow) => <Flow key={workflow.id} workflow={workflow} options={options} />)}
+          {cloud.map((task) => <Cloud key={task.id} task={task} />)}
+          {session.agents.map((agent) => <AgentRow key={agent.id} agent={agent} options={options} indent={agent.depth * 14} />)}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** 空闲的会话：一行，图标与文字都较淡 */
+const Idle = ({ session, options }: { session: Session; options: SessionOptions }) => (
+  <Open session={session} options={options} className="session-head session-idle">
+    {options.showTags ? <span className="session-idle-icon"><ToolIcon app={session.tool} size={16} /></span> : <StateDot state="idle" label={session.label} />}
+    <span className="session-name">{session.name}</span>
+    <span className="session-facts">{[...(options.showModel ? [session.usage.modelName] : []), ...(options.showEffort ? [session.usage.effortName] : [])].join(" · ")}</span>
+    {options.showTime && <span className="session-time">{session.label}</span>}
+  </Open>
+);
+
+/** 点按时在对应应用中打开，并提供完整的说明 */
+function Open({ session, options, className, children }: { session: Session; options: SessionOptions; className: string; children: ReactNode }) {
+  const opens = options.openOnClick && session.openable, tool = toolName[session.tool];
+  const since = session.stateSince === null ? t("未知") : new Date(session.stateSince).toLocaleTimeString(language() === "en" ? "en-US" : "zh-Hans", { hour: language() === "en" ? "numeric" : "2-digit", minute: "2-digit" });
+  const details = [session.name, t("工具：{0}", tool), t("状态：{0}，自 {1} 起", session.label, since), t("模型：{0}，effort：{1}", session.usage.model ?? t("未知"), session.usage.effort ?? t("未知")), t("进程 {0}", session.pid), ...(opens ? [t("点按可在 {0} 中打开", tool)] : [])].join("\n");
+  return opens ? <button type="button" className={className} title={details} onClick={() => void call("session_open", { id: session.id }).catch(() => undefined)}>{children}</button> : <div className={className} title={details}>{children}</div>;
+}
+
+/** 工具图标，右下角的圆点表示状态。桌面应用自身的图标不另加底色 */
+function Tile({ session }: { session: Session }) {
+  const framed = (useIconLook(session.tool) as Picture["look"]) !== "picture";
+  return <span className="session-tile" data-framed={framed || undefined}><ToolIcon app={session.tool} size={framed ? 18 : 30} /><StateDot state={dot(session.state)} label={session.label} size={9} /></span>;
+}
+
+/** 用户展开或收起过的 workflow。面板隐藏、换页之后仍然保留 */
+const toggled = new Set<string>();
+
+function Flow({ workflow, options }: { workflow: Workflow; options: SessionOptions }) {
+  const [changed, setChanged] = useState(() => toggled.has(workflow.id)), expanded = changed !== options.expandWorkflows, { running, finished, failed, limited } = workflow;
+  const counts = [t("运行 {0}", running.length), t("完成 {0}", finished), ...(failed > 0 ? [t("失败 {0}", failed)] : [])];
+  const phases = [...new Set(running.map((agent) => agent.phase ?? ""))].map((phase) => [phase, running.filter((agent) => (agent.phase ?? "") === phase)] as const);
+  const toggle = () => { if (changed) toggled.delete(workflow.id); else toggled.add(workflow.id); setChanged(!changed); };
+  return (
+    <div className="flow">
+      <button type="button" className="flow-head" aria-expanded={expanded} onClick={toggle} title={[t("workflow：{0}", workflow.name), counts.join(t("，")), ...(limited > 0 ? [t("{0} 个代理因请求出错停下，多为达到用量上限，恢复后会重试", limited)] : [])].join("\n")}>
+        <span className="flow-name">{workflow.name}</span><Icon name="chevron" className="turns" /><span className="flow-counts">{[...counts, ...(limited > 0 ? [t("受限 {0}", limited)] : [])].join(" · ")}</span>
+        {options.showTime && <span className="session-time"><Elapsed since={workflow.startedAt} /></span>}
+      </button>
+      {expanded
+        ? running.length > 0 && <div className="flow-agents">{phases.map(([phase, agents]) => <div key={phase}>{phase && <h3>{phase}</h3>}{agents.map((agent) => <AgentRow key={agent.id} agent={agent} options={options} />)}</div>)}</div>
+        : (options.showModel || options.showEffort) && workflow.uses.length > 0 && <div className="flow-uses">{workflow.uses.map(({ usage, count }) => <span key={`${usage.model}/${usage.effort}`}>{options.showModel && usage.modelName}{options.showEffort && <span>{usage.effortName}</span>}<span>× {count}</span></span>)}</div>}
+    </div>
+  );
+}
+
+function Cloud({ task }: { task: CloudTask }) {
+  const details = [task.title, task.state ? t("在云端运行，{0}", task.label) : t("在云端运行"), t("点按可在浏览器中打开")].join("\n");
+  return (
+    <button type="button" className="agent" title={details} onClick={() => void call("cloud_open", { id: task.id }).catch(() => undefined)}>
+      <Icon name="cloud" /><span className="agent-name">{task.title}</span><span className={task.state === "waiting" ? "session-time ui-warns" : "session-time"}>{task.state ? t("云端 · {0}", task.label) : t("云端")}</span>
+    </button>
+  );
+}
+
+function AgentRow({ agent, options, indent = 0 }: { agent: Agent; options: SessionOptions; indent?: number }) {
+  // 超过设定的时长没有新输出时标明
+  const quiet = useClock((now) => (options.quietMinutes > 0 && agent.lastActivity !== null && now - agent.lastActivity > options.quietMinutes * 60_000 ? elapsed(agent.lastActivity, now) : null));
+  const details = [agent.title, ...(agent.usage.model ? [t("模型：{0}", agent.usage.model)] : []), ...(quiet ? [t("最近输出：{0}前", quiet)] : [])].join("\n");
+  return (
+    <div className="agent" title={details} style={indent ? ({ "--indent": `${indent}px` } as CSSProperties) : undefined}>
+      <span className="agent-name">{agent.title}</span>
+      {quiet && <span className="agent-quiet">{t("{0}无输出", quiet)}</span>}
+      <span className="agent-use">
+        {options.showModel && <span className="agent-model">{agent.usage.modelName}</span>}
+        {options.showEffort && <span className="agent-effort">{agent.usage.effortName}</span>}
+        {options.showTime && <span className="agent-time"><Elapsed since={agent.startedAt} /></span>}
+      </span>
+    </div>
+  );
+}

@@ -1,0 +1,59 @@
+/* 窗口的底、文字与焦点。颜色、圆角与字号的变量由 app/theme.ts 写到 <html>，见 DESIGN.md 第 7.1 节。 */
+
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --figures: "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+  --danger: #cc2b22;
+  /* 所在的底色：卡片之外为窗口的底，卡片之内为卡片。镂空与浮起的选中块由它推算，须为不透明的颜色，玻璃才能取用 */
+  --under: var(--ground);
+  --thumb: var(--surface);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--ground);
+  color: var(--text);
+}
+:root[data-theme="dark"] { --danger: #ff7a70; }
+
+*, ::before, ::after { box-sizing: border-box; }
+html, body { margin: 0; }
+html { height: 100%; overflow: hidden; }
+body { font: var(--f13) / 1.26 var(--font); height: 100%; -webkit-text-size-adjust: none; text-size-adjust: none; user-select: none; -webkit-user-select: none; cursor: default; }
+#root { height: 100%; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; font-weight: inherit; font-size: inherit; }
+button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; margin: 0; }
+button { appearance: none; background: none; border: 0; padding: 0; text-align: inherit; cursor: default; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+small { font-size: inherit; }
+/* 选中文字、滚动条、光标随主题 */
+::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+:root { scrollbar-color: color-mix(in srgb, var(--text) 24%, transparent) transparent; scrollbar-width: thin; accent-color: var(--accent); caret-color: var(--accent-text); }
+
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+/* 容器只为可用键盘滚动才取得焦点，不必画出 */
+.ui-scroll:focus-visible { outline: none; }
+
+.ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ui-warns { color: var(--waiting); }
+
+/* 窗口的底，使玻璃有所映照 */
+[data-ambient] { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-color: var(--ground); background-image: radial-gradient(circle 760px at 0 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+/* 高对比度模式：系统会去掉底色与阴影，以边框标出各部件；以颜色表示状态的改用系统的颜色 */
+@media (forced-colors: active) {
+  .ui-button, .ui-primary, .ui-float, .ui-field, .ui-select, .ui-search, .ui-segments, .ui-chip, .ui-badge, .ui-list, .ui-popover, .ui-dialog, .flow-uses > span { border: 1px solid CanvasText !important; }
+  .ui-thumb { background: Highlight !important; forced-color-adjust: none; }
+  .ui-segment[data-checked], .ui-chip[aria-pressed="true"], .ui-item[data-highlighted] { color: HighlightText !important; forced-color-adjust: none; }
+  .ui-chip[aria-pressed="true"], .ui-item[data-highlighted] { background: Highlight !important; }
+  .ui-switch { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
+  .ui-switch::before { background: CanvasText; }
+  .ui-switch:checked { background: Highlight; }
+  .ui-switch:checked::before { background: HighlightText; }
+  .ui-dot, .ui-well { forced-color-adjust: none; }
+  .uses i { forced-color-adjust: none; box-shadow: inset 0 0 0 1px GrayText; }
+  .uses b { background: Highlight; }
+  /* 以底色画出的细线 */
+  .session::after, .load-row::before, .ui-tr::before, .ui-rows > *::before { forced-color-adjust: none; background: GrayText !important; }
+}
