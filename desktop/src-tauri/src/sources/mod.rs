@@ -1,14 +1,21 @@
 //! 会话来源：读取各工具写在本机的记录，得出打开着的会话。移植自 macOS 版的 `Live/`，由“sources”部分实现，见 DESIGN.md 第 8.4 节。
 //!
-//! 只读文件；与进程有关的一律经由 [`crate::sys::Processes`]，不直接调用系统接口。
+//! 只读文件；与进程有关的一律经由 [`crate::sys::Processes`]，不直接调用系统接口（只有 Windows 上取文件编号除外，标准库没有提供）。
+//!
+//! 各来源：`claude`（对话记录与 journal 在 `claude/records`，云端会话在 `desktop_cache`）、`codex`（记录在 `codex/rollout`）、
+//! `antigravity`（对话数据库在 `antigravity/conversation`）；共用 `transcript`（文件与 jsonl）、`sqlite`、`protobuf`、`leveldb`、`process`（一次扫描所见的进程）。
 
 pub mod antigravity;
 pub mod claude;
 pub mod codex;
-pub mod desktop_cache;
+mod desktop_cache;
+mod leveldb;
 pub mod names;
+pub mod process;
+mod protobuf;
 pub mod scanner;
-pub mod transcript;
+mod sqlite;
+mod transcript;
 
 pub use names::{NameEntry, SessionNames};
 pub use scanner::Scanner;
@@ -17,7 +24,11 @@ use crate::context::State;
 use crate::contract::*;
 use crate::settings::Store;
 use crate::sys::System;
+use crate::t;
+use process::Table;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::watch;
 
 /// 一次扫描的结果
@@ -29,10 +40,13 @@ pub struct Snapshot {
     pub hidden: Vec<Session>,
 }
 
-/// 某一种工具的会话。每次调用返回当前打开的全部会话；调用方保证不会并发调用，因此实现可以自行缓存
+/// 某一种工具的会话。每次调用返回当前打开的全部会话；table 为本轮所见的进程。调用方保证不会并发调用，因此实现可以自行缓存
 pub trait Source: Send {
-    fn sessions(&mut self, now: Millis) -> Vec<Session>;
+    fn sessions(&mut self, table: &Table, now: Millis) -> Vec<Session>;
 }
+
+/// 以启动时间核对记录时另留的余量：Linux 的启动时间由开机时刻推算，有约一秒误差
+const DRIFT: Millis = if cfg!(target_os = "linux") { 1000 } else { 0 };
 
 /// 定期扫描，并持有会话的状态
 pub struct Sessions {
@@ -42,10 +56,36 @@ pub struct Sessions {
 
 impl Sessions {
     /// 建立扫描线程，每 `panel.refreshSeconds` 秒一次；设置改变后随即再扫描一次。
-    /// 每次扫描后先更新状态，再在同一线程中调用 each（提醒与性能由此得知）。
-    pub fn start(_system: &System, _settings: Arc<Store>, mut each: impl FnMut(Arc<Snapshot>) + Send + 'static) -> Arc<Self> {
-        let this = Self::demo();
-        each(this.snapshot.get());
+    /// 每次扫描后先更新状态，再在同一线程中调用 each（提醒与性能由此得知）。返回值释放后线程随之结束。
+    pub fn start(system: &System, settings: Arc<Store>, mut each: impl FnMut(Arc<Snapshot>) + Send + 'static) -> Arc<Self> {
+        let empty = SessionsState { revision: 0, loaded: false, summary: summary(&[]), sessions: vec![] };
+        let this = Arc::new(Sessions { state: State::new(empty), snapshot: State::new(Snapshot::default()) });
+        let (weak, system) = (Arc::downgrade(&this), system.clone());
+        let work = move || {
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().expect("无法建立计时器"); // 不译
+            let mut scanner = Scanner::new(&system);
+            let mut changes = settings.watch();
+            loop {
+                let now = changes.borrow_and_update().clone();
+                let Some(this) = weak.upgrade() else { return };
+                // 记录出自其他程序，内容无法预料：万一出错，只放弃这一次的结果，不使扫描从此停止
+                match catch_unwind(AssertUnwindSafe(|| scanner.scan(&now.app, crate::demo::now()))) {
+                    Ok(snapshot) => {
+                        this.state.set(SessionsState { revision: 0, loaded: true, summary: summary(&snapshot.sessions), sessions: snapshot.sessions.clone() });
+                        this.snapshot.set(snapshot);
+                        each(this.snapshot.get());
+                    }
+                    Err(_) => {
+                        log::error!("扫描会话时出错，稍后重试"); // 不译
+                        scanner = Scanner::new(&system);
+                    }
+                }
+                drop(this);
+                let wait = Duration::from_secs(now.app.panel.refresh_seconds.max(1) as u64);
+                let _ = runtime.block_on(async { tokio::time::timeout(wait, changes.changed()).await });
+            }
+        };
+        std::thread::Builder::new().name("sessions".into()).spawn(work).expect("无法建立扫描线程"); // 不译
         this
     }
 
@@ -143,6 +183,51 @@ pub fn model_name(raw: Option<&str>) -> String {
     words.join(" ") + &suffix
 }
 
+/// 一个模型与 effort 的组合；`None` 为未知
+fn model_use(model: Option<String>, effort: Option<String>) -> ModelUse {
+    let name = model_name(model.as_deref());
+    ModelUse { color: color(&name), model_name: name, effort_name: effort.clone().unwrap_or_else(|| "—".into()), model, effort }
+}
+
+/// 状态的文字；`Other` 另以工具给出的原文代替
+fn label(state: Activity) -> String {
+    match state {
+        Activity::Busy | Activity::Other => t!("运行中"),
+        Activity::Waiting => t!("等待处理"),
+        Activity::Background => t!("后台运行中"),
+        Activity::Idle => t!("空闲"),
+    }
+}
+
+/// 由工具给出的原文得出等待处理的原因；不在等待时为 `None`
+fn wait_reason(state: Activity, raw: Option<&str>) -> Option<WaitReason> {
+    let raw = raw.unwrap_or_default().to_lowercase();
+    let mentions = |words: &[&str]| words.iter().any(|word| raw.contains(word));
+    (state == Activity::Waiting).then(|| match () {
+        _ if mentions(&["input", "question"]) => WaitReason::Question,
+        _ if mentions(&["permission", "approv", "sandbox request", "worker request"]) => WaitReason::Permission,
+        _ => WaitReason::Other,
+    })
+}
+
+/// 会话名称取自标题或首条消息；后者可能很长，也可能带有程序附加的标记
+fn title(raw: &str) -> Option<String> {
+    let mut text = raw;
+    if let Some((_, rest)) = text.split_once("<USER_REQUEST>") {
+        text = rest.split_once("</USER_REQUEST>").map_or(rest, |(inner, _)| inner);
+    }
+    let line = text.split(['\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}']).map(str::trim).find(|line| !line.is_empty())?;
+    match line.char_indices().nth(80) {
+        Some((end, _)) => Some(format!("{}…", &line[..end])),
+        None => Some(line.into()),
+    }
+}
+
+/// 路径的末段，`/` 与 `\` 都识别；根目录没有名称
+fn last_component(path: &str) -> Option<String> {
+    path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().filter(|name| !name.is_empty()).map(str::to_string)
+}
+
 /// 工具的名称
 pub fn tool_name(tool: Tool) -> &'static str {
     ["Claude Code", "Codex", "Antigravity"][tool as usize]
@@ -160,15 +245,4 @@ pub fn color(model_name: &str) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn same_as_the_original() {
-        for (values, name) in crate::usage::format::tests::cases("modelName") {
-            assert_eq!(model_name(values[0].as_str()), name, "{values:?}");
-        }
-        let demo = crate::demo::sessions();
-        assert_eq!(summary(&demo.sessions), demo.summary);
-    }
-}
+mod tests;
