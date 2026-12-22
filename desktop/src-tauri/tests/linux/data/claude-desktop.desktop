@@ -1,0 +1,16 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=Claude
+Name[zh_CN]=Claude
+Exec=env BAMF_DESKTOP_FILE_HINT=/opt/x "/opt/Claude Desktop/claude-desktop" --no-sandbox %u
+Icon=claude-desktop
+Type=Application
+Terminal=false
+Categories=Office;Utility;
+MimeType=x-scheme-handler/claude;text/plain;
+StartupWMClass=Claude
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/bin/other
+Icon=other

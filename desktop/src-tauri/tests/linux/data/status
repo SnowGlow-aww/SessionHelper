@@ -1,0 +1,43 @@
+Name:	node (MainThr)
+Umask:	0022
+State:	T (stopped)
+Tgid:	48213
+Ngid:	0
+Pid:	48213
+PPid:	48190
+TracerPid:	0
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+FDSize:	128
+Groups:	4 24 27 30 46 100 1000 
+NStgid:	48213
+NSpid:	48213
+NSpgid:	48190
+NSsid:	48190
+Kthread:	0
+VmPeak:	23128192 kB
+VmSize:	23128124 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	  301224 kB
+VmRSS:	  284936 kB
+RssAnon:	  231040 kB
+RssFile:	   53896 kB
+RssShmem:	       0 kB
+VmData:	  512332 kB
+VmStk:	     152 kB
+VmExe:	   50212 kB
+VmLib:	    2204 kB
+VmPTE:	    3344 kB
+VmSwap:	   10240 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+Threads:	13
+SigQ:	0/126780
+ShdPnd:	0000000000000000
+CapEff:	0000000000000000
+Seccomp:	0
+Cpus_allowed_list:	0-15
+voluntary_ctxt_switches:	123456
+nonvoluntary_ctxt_switches:	7890

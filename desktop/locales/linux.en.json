@@ -1,1 +1,7 @@
-{}
+{
+ "完成#声音": "Complete",
+ "打开面板": "Open Panel",
+ "本系统的防火墙须由你自行设置，请在终端执行所列的命令": "You need to change the firewall settings on this system yourself. Run the listed command in a terminal.",
+ "警告#声音": "Warning",
+ "铃声#声音": "Bell"
+}
