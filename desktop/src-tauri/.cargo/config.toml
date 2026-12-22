@@ -1,0 +1,6 @@
+[env]
+# 与 core/.cargo/config.toml 相同。该文件只在 core/ 之内构建时生效，因此这里另写一份；缺少时扫描与查询争用 SQLite 的全局锁
+LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_MEMORY_MANAGEMENT -DSQLITE_DEFAULT_MEMSTATUS=0"
+# contract.rs 的 TypeScript 类型
+TS_RS_EXPORT_DIR = { value = "../src/api", relative = true }
+TS_RS_LARGE_INT = "number"
