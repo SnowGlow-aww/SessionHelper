@@ -106,32 +106,62 @@ id: string, model: string, name: string, released: string, input: string, output
  */
 cacheRead: string | null, cacheWrite: string | null, 
 /**
- * 价格表中已有
+ * 属于“常用模型”
  */
-known: boolean, 
+common: boolean, 
 /**
- * 会随自动同步更新
+ * 按 draft 或已保存的设置，会随自动同步更新
  */
 synced: boolean, };
 
-export type CatalogPage = { total: number, entries: Array<CatalogEntry>, providers: Array<Choice>, };
+/**
+ * entries 只是前若干条，total 为符合条件的总数；selected 为会随自动同步更新的模型数，common 为“常用模型”的数量
+ */
+export type CatalogPage = { total: number, entries: Array<CatalogEntry>, providers: Array<Choice>, selected: number, common: number, };
 
+/**
+ * 在选择对话框中的一次勾选。All 与 None 作用于全部符合条件的，不限于已列出的
+ */
+export type CatalogPick = { "kind": "toggle", key: string, } | { "kind": "all", query: CatalogQuery, } | { "kind": "none", query: CatalogQuery, };
+
+/**
+ * 导入一次，或选择自动同步的模型
+ */
 export type CatalogPurpose = "import" | "select";
 
-export type CatalogQuery = { text: string, provider: string | null, purpose: CatalogPurpose, };
+export type CatalogQuery = { text: string, provider: string | null, purpose: CatalogPurpose, 
+/**
+ * 选择对话框中尚未保存的勾选；null 为以已保存的为准
+ */
+draft: CatalogConfig | null, };
 
 export type CatalogSource = "models.dev" | "modelinfo.dev";
 
-export type CatalogState = { config: CatalogConfig, lastSync: number | null, problem: string | null, loading: boolean, 
+export type CatalogState = { config: CatalogConfig, lastSync: number | null, 
+/**
+ * 上次自动同步失败的原因；载入目录失败时由 catalog_load 抛出
+ */
+problem: string | null, loading: boolean, 
+/**
+ * 正在同步
+ */
+syncing: boolean, 
 /**
  * 已载入的条数；0 为尚未载入
  */
 count: number, };
 
 /**
+ * checked 为检查的模型数，changed 为价格有变化的；目录已更换而没有写入时均为 0
+ */
+export type CatalogSyncResult = { checked: number, changed: number, };
+
+/**
  * offer 为沿用 CC Switch 的显示设置后会改变的项，空为没有不同
  */
 export type CcSwitchResult = { requests: number, days: number, pricing: number, files: number, offer: Array<string>, };
+
+export type CertificateInfo = { name: string, fingerprint: string, };
 
 export type CertificateOffer = { status: ServiceStatus, problem: string | null, code: QrCode | null, };
 
@@ -177,9 +207,9 @@ note?: string,
 /**
  * 说明常驻显示，不收进问号；为假时省略
  */
-pinned?: boolean, } & ({ "kind": "toggle" } | { "kind": "number", min: number, max: number, step: number, unit: string, zero?: string, } | { "kind": "choice", options: Array<Choice>, } | { "kind": "rate", unit: string, } | { "kind": "order", options: Array<Choice>, minimum: number, maximum?: number, } | { "kind": "names" } | { "kind": "time" } | { "kind": "color", fallback: string, } | { "kind": "icon", tool: string, options: Array<Choice>, } | { "kind": "theme", options: Array<ThemeChoice>, } | { "kind": "folder", placeholder: string, } | { "kind": "slot", slot: FormSlot, });
+pinned?: boolean, } & ({ "kind": "toggle" } | { "kind": "number", min: number, max: number, step: number, unit: string, zero?: string, } | { "kind": "choice", options: Array<Choice>, } | { "kind": "rate", unit: string, } | { "kind": "order", options: Array<Choice>, minimum: number, maximum?: number, } | { "kind": "names" } | { "kind": "time" } | { "kind": "color", fallback: string, } | { "kind": "icon", tool: string, look: IconLook, options: Array<Choice>, } | { "kind": "theme", options: Array<ThemeChoice>, } | { "kind": "folder", placeholder: string, } | { "kind": "slot", slot: FormSlot, });
 
-export type FormKind = { "kind": "toggle" } | { "kind": "number", min: number, max: number, step: number, unit: string, zero?: string, } | { "kind": "choice", options: Array<Choice>, } | { "kind": "rate", unit: string, } | { "kind": "order", options: Array<Choice>, minimum: number, maximum?: number, } | { "kind": "names" } | { "kind": "time" } | { "kind": "color", fallback: string, } | { "kind": "icon", tool: string, options: Array<Choice>, } | { "kind": "theme", options: Array<ThemeChoice>, } | { "kind": "folder", placeholder: string, } | { "kind": "slot", slot: FormSlot, };
+export type FormKind = { "kind": "toggle" } | { "kind": "number", min: number, max: number, step: number, unit: string, zero?: string, } | { "kind": "choice", options: Array<Choice>, } | { "kind": "rate", unit: string, } | { "kind": "order", options: Array<Choice>, minimum: number, maximum?: number, } | { "kind": "names" } | { "kind": "time" } | { "kind": "color", fallback: string, } | { "kind": "icon", tool: string, look: IconLook, options: Array<Choice>, } | { "kind": "theme", options: Array<ThemeChoice>, } | { "kind": "folder", placeholder: string, } | { "kind": "slot", slot: FormSlot, };
 
 export type FormSection = { id: string, title: string, summary: string, groups: Array<FormGroup>, };
 
@@ -334,9 +364,9 @@ export type Phone = { enabled: boolean, port: number, loginDays: number, canChan
 
 export type PhoneDevice = { id: string, name: string, 
 /**
- * 登记时的名称与现在不同，须重新添加
+ * 登记时本机的名称；与 PhoneState::host 不同的，须改回原名或重新添加
  */
-stale: boolean, added: number, lastUsed: number | null, 
+host: string, added: number, lastUsed: number | null, 
 /**
  * 已开启通知
  */
@@ -344,11 +374,15 @@ receives: boolean, };
 
 export type PhoneNotify = "always" | "away" | "off";
 
-export type PhoneState = { status: ServiceStatus, problem: string | null, address: string, devices: Array<PhoneDevice>, pairing: Pairing | null, offering: CertificateOffer, 
+export type PhoneState = { status: ServiceStatus, problem: string | null, 
 /**
- * 根证书的 SHA-256，每两个字节一组
+ * 本机在局域网中的名称，如 sessions-4f2a.local；尚未生成时为空
  */
-fingerprint: string | null, justAdded: PhoneDevice | null, damaged: boolean, unsaved: string | null, firewall: FirewallState, 
+host: string, address: string, devices: Array<PhoneDevice>, pairing: Pairing | null, offering: CertificateOffer, 
+/**
+ * 根证书的名称（即手机的信任设置中显示的）与 SHA-256，后者逐字节以空格隔开；尚无证书时为 null
+ */
+certificate: CertificateInfo | null, justAdded: PhoneDevice | null, damaged: boolean, unsaved: string | null, firewall: FirewallState, 
 /**
  * 需要用户自行执行的命令（Linux）
  */
@@ -368,6 +402,16 @@ export type PressureLevel = "normal" | "warning" | "critical";
  * 单价为每百万 Token 的美元数，十进制文字
  */
 export type PricingRow = { id: string, name: string, input: string, output: string, cacheRead: string, cacheWrite: string, };
+
+export type PricingTable = { rows: Array<PricingRow>, 
+/**
+ * 有用量而没有价格的模型，用量多的在前
+ */
+unpriced: Array<UnpricedModel>, 
+/**
+ * model-pricing.json 的位置，家目录写作 ~
+ */
+file: string, };
 
 export type Process = { key: ProcessKey, name: string, figures: Figures, 
 /**
@@ -419,7 +463,11 @@ export type Series = { light: Array<string>, dark: Array<string>, };
 
 export type ServiceStatus = "off" | "starting" | "running" | "failed";
 
-export type Session = { id: string, tool: Tool, pid: number, name: string, state: Activity, 
+export type Session = { id: string, tool: Tool, pid: number, 
+/**
+ * 显示的名称，没有名称的已译
+ */
+name: string, state: Activity, 
 /**
  * 状态的文字，已译；Other 时为工具给出的原文
  */
@@ -508,11 +556,16 @@ series: Series, corner: number, fonts: Fonts, glass: GlassState, };
 export type Tick = { value: number, label: string, };
 
 /**
- * speed 为 tok/s，firstToken 与 duration 为秒；estimated 为由日志时间推算
+ * speed 为 tok/s，firstToken 与 duration 为秒；estimated 为由日志时间推算，samples 为所依据的请求数
  */
-export type Timing = { speed: number | null, firstToken: number | null, duration: number | null, estimated: boolean, };
+export type Timing = { speed: number | null, firstToken: number | null, duration: number | null, estimated: boolean, samples: number, };
 
 export type TodayItem = "cost" | "tokens" | "requests" | "hitRate";
+
+/**
+ * 合计的 Token 构成：新增输入、输出、缓存写入、缓存命中
+ */
+export type TokenParts = { fresh: number, output: number, written: number, cached: number, };
 
 export type Tool = "claude" | "codex" | "antigravity";
 
@@ -541,6 +594,8 @@ export type UiState = { panelPage: PanelPage, windowPage: MainPage, performanceO
  */
 requestPageSize: number, };
 
+export type UnpricedModel = { model: string, name: string, tokens: number, };
+
 export type UsageBar = { 
 /**
  * 该段的开始
@@ -558,22 +613,21 @@ ratio: number | null, };
 export type UsageEffort = { effort: string | null, figures: UsageFigures, unpriced: boolean, };
 
 /**
- * 一行或合计的全部数值
+ * 一行或合计的数值
  */
 export type UsageFigures = { tokens: number, cost: number, requests: number, 
 /**
- * 新增输入、输出、缓存写入、缓存命中
- */
-fresh: number, output: number, written: number, cached: number, 
-/**
- * 0–1
+ * 0–1；没有可缓存的输入时为 null
  */
 hitRate: number | null, 
 /**
- * 占所选范围的比例，0–1；按 metric，不能相加的指标按 Tokens
+ * 占所选范围内 Tokens 的比例，0–1，与指标无关
  */
 share: number, timing: Timing, };
 
+/**
+ * share 为图例中的占比，按所选指标；不能相加的指标没有图例，按 Tokens
+ */
 export type UsageGroup = { name: string, color: number, share: number, };
 
 export type UsageJob = "rebuild" | "import" | "rates";
@@ -594,7 +648,7 @@ app: string | null,
  */
 session: string | null, 
 /**
- * 决定分段图、排序与图例；合计与各行的数值不受影响
+ * 决定分段图、图例与各模型的次序；合计与各行的数值不受影响
  */
 metric: UsageMetric, 
 /**
@@ -608,7 +662,7 @@ export type UsageReport = {
 /**
  * 所依据的 UsageStatus::revision
  */
-revision: number, query: UsageQuery, start: number, end: number, totals: UsageFigures, 
+revision: number, query: UsageQuery, start: number, end: number, totals: UsageFigures, parts: TokenParts, 
 /**
  * 与上一时段的比较，已写成文字
  */

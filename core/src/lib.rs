@@ -36,3 +36,8 @@ mod test_support;
 mod usage_events;
 mod workbuddy_config;
 mod zcode_config;
+
+/// 设置错误信息的语言：`en` 为英文，其余为中文。供 Rust 直接调用，与 `usage_core_set_language` 相同。
+pub fn set_language(language: &str) {
+    error::set_english(language == "en");
+}

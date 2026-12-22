@@ -1,0 +1,177 @@
+{
+  "corner" : 16,
+  "dark" : [
+    {
+      "slot" : "ground",
+      "title" : "底色",
+      "value" : "#0f1715",
+      "warning" : null
+    },
+    {
+      "slot" : "surface",
+      "title" : "内容底色",
+      "value" : "#1b2623",
+      "warning" : null
+    },
+    {
+      "slot" : "text",
+      "title" : "主要文字",
+      "value" : "#e9f5f1",
+      "warning" : null
+    },
+    {
+      "slot" : "secondary",
+      "title" : "次要文字",
+      "value" : "#aac1ba",
+      "warning" : null
+    },
+    {
+      "slot" : "tertiary",
+      "title" : "辅助文字",
+      "value" : "#8aa39b",
+      "warning" : null
+    },
+    {
+      "slot" : "line",
+      "title" : "分隔线",
+      "value" : "#c9fff024",
+      "warning" : null
+    },
+    {
+      "slot" : "track",
+      "title" : "控件凹槽",
+      "value" : "#c9fff014",
+      "warning" : null
+    },
+    {
+      "slot" : "selection",
+      "title" : "选中底色",
+      "value" : "#05544b",
+      "warning" : null
+    },
+    {
+      "slot" : "accent",
+      "title" : "图表与进度",
+      "value" : "#39d2c0",
+      "warning" : null
+    },
+    {
+      "slot" : "accentText",
+      "title" : "强调文字",
+      "value" : "#05beac",
+      "warning" : null
+    },
+    {
+      "slot" : "running",
+      "title" : "运行中",
+      "value" : "#2cc08c",
+      "warning" : null
+    },
+    {
+      "slot" : "background",
+      "title" : "后台运行",
+      "value" : "#a99be6",
+      "warning" : null
+    },
+    {
+      "slot" : "waiting",
+      "title" : "等待与预警",
+      "value" : "#ffab4a",
+      "warning" : null
+    },
+    {
+      "slot" : "idle",
+      "title" : "空闲",
+      "value" : "#7b7389",
+      "warning" : null
+    }
+  ],
+  "id" : "demo-theme",
+  "light" : [
+    {
+      "slot" : "ground",
+      "title" : "底色",
+      "value" : "#e9f1ee",
+      "warning" : null
+    },
+    {
+      "slot" : "surface",
+      "title" : "内容底色",
+      "value" : "#ffffff",
+      "warning" : null
+    },
+    {
+      "slot" : "text",
+      "title" : "主要文字",
+      "value" : "#12201c",
+      "warning" : null
+    },
+    {
+      "slot" : "secondary",
+      "title" : "次要文字",
+      "value" : "#3c4f49",
+      "warning" : null
+    },
+    {
+      "slot" : "tertiary",
+      "title" : "辅助文字",
+      "value" : "#8fa39b",
+      "warning" : "对比度 2.3，偏低"
+    },
+    {
+      "slot" : "line",
+      "title" : "分隔线",
+      "value" : "#103a2e24",
+      "warning" : null
+    },
+    {
+      "slot" : "track",
+      "title" : "控件凹槽",
+      "value" : "#103a2e14",
+      "warning" : null
+    },
+    {
+      "slot" : "selection",
+      "title" : "选中底色",
+      "value" : "#c0f5ec",
+      "warning" : null
+    },
+    {
+      "slot" : "accent",
+      "title" : "图表与进度",
+      "value" : "#18bdad",
+      "warning" : null
+    },
+    {
+      "slot" : "accentText",
+      "title" : "强调文字",
+      "value" : "#01776c",
+      "warning" : null
+    },
+    {
+      "slot" : "running",
+      "title" : "运行中",
+      "value" : "#19b981",
+      "warning" : null
+    },
+    {
+      "slot" : "background",
+      "title" : "后台运行",
+      "value" : "#8f7fd0",
+      "warning" : null
+    },
+    {
+      "slot" : "waiting",
+      "title" : "等待与预警",
+      "value" : "#b04400",
+      "warning" : null
+    },
+    {
+      "slot" : "idle",
+      "title" : "空闲",
+      "value" : "#9aa3af",
+      "warning" : null
+    }
+  ],
+  "name" : "薄荷 副本"
+}

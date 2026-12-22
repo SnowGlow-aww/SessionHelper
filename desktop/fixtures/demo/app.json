@@ -1,0 +1,21 @@
+{
+  "abilities" : {
+    "cloud" : true,
+    "frontmost" : true,
+    "gpu" : true,
+    "graceful" : true,
+    "intervene" : true,
+    "links" : [
+      "claude",
+      "codex"
+    ],
+    "pause" : true,
+    "tray" : "click"
+  },
+  "cores" : 10,
+  "demo" : true,
+  "device" : "Demo PC",
+  "memory" : 34359738368,
+  "platform" : "other",
+  "version" : "0.1.0"
+}

@@ -146,7 +146,8 @@ impl Database {
         }
 
         let conn = Connection::open(db_path)?;
-        // 用量数据属于个人信息，只允许本人读写。
+        // 用量数据属于个人信息，只允许本人读写。Windows 上由所在的用户目录限制
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             if let Err(e) =
@@ -382,10 +383,19 @@ fn is_wal(path: &Path) -> bool {
 
 /// SQLite 的 `file:` URI。路径里的空格、`?`、`#` 等都要转义，否则会被当作参数。
 pub(crate) fn sqlite_uri(path: &Path, query: &str) -> String {
-    use std::os::unix::ffi::OsStrExt;
+    #[cfg(unix)]
+    let (bytes, plain) = {
+        use std::os::unix::ffi::OsStrExt;
+        (path.as_os_str().as_bytes(), b"/-_.~".as_slice())
+    };
+    #[cfg(windows)]
+    let text = windows_uri_path(&path.to_string_lossy());
+    // 盘符后的冒号须原样保留
+    #[cfg(windows)]
+    let (bytes, plain) = (text.as_bytes(), b"/-_.~:".as_slice());
     let mut uri = String::from("file:");
-    for &byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-_.~".contains(&byte) {
+    for &byte in bytes {
+        if byte.is_ascii_alphanumeric() || plain.contains(&byte) {
             uri.push(byte as char);
         } else {
             uri.push_str(&format!("%{byte:02X}"));
@@ -394,4 +404,20 @@ pub(crate) fn sqlite_uri(path: &Path, query: &str) -> String {
     uri.push('?');
     uri.push_str(query);
     uri
+}
+
+/// Windows 路径在 URI 中的写法：先去掉 `\\?\` 前缀，盘符之前为三个斜杠，网络路径之前为四个。
+#[cfg(any(windows, test))]
+pub(crate) fn windows_uri_path(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let path = match path.strip_prefix("//?/UNC/") {
+        Some(rest) => format!("//{rest}"),
+        None => path.strip_prefix("//?/").unwrap_or(&path).to_string(),
+    };
+    let drive = path.as_bytes().get(1) == Some(&b':');
+    match (drive, path.starts_with("//")) {
+        (true, _) => format!("///{path}"),
+        (_, true) => format!("//{path}"),
+        _ => path,
+    }
 }

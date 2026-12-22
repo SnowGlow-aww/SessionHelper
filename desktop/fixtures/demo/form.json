@@ -1,0 +1,2089 @@
+{
+  "canChange" : true,
+  "sections" : [
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "跟随系统",
+                  "value" : "system"
+                },
+                {
+                  "title" : "简体中文",
+                  "value" : "zh-Hans"
+                },
+                {
+                  "title" : "English",
+                  "value" : "en"
+                }
+              ],
+              "path" : "appearance.language",
+              "title" : "语言",
+              "value" : "zh-Hans"
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "跟随系统",
+                  "value" : "system"
+                },
+                {
+                  "title" : "浅色",
+                  "value" : "light"
+                },
+                {
+                  "title" : "深色",
+                  "value" : "dark"
+                }
+              ],
+              "path" : "appearance.mode",
+              "title" : "明暗",
+              "value" : "system"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "appearance.glass",
+              "title" : "Mac 上使用液态玻璃",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "note" : "数值越低越通透，越高文字越清晰。",
+              "path" : "appearance.tint",
+              "step" : 5,
+              "title" : "玻璃的底色浓度",
+              "unit" : "%",
+              "value" : 45
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "theme",
+              "options" : [
+                {
+                  "dark" : {
+                    "accent" : "#d69cc3",
+                    "ground" : "#141119",
+                    "secondary" : "#b9b1c7",
+                    "surface" : "#26202d",
+                    "text" : "#f1edf7"
+                  },
+                  "light" : {
+                    "accent" : "#ce8cb9",
+                    "ground" : "#edf0f4",
+                    "secondary" : "#414954",
+                    "surface" : "#ffffff",
+                    "text" : "#14181f"
+                  },
+                  "title" : "冷灰",
+                  "value" : "cool"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#aaaab0",
+                    "ground" : "#161616",
+                    "secondary" : "#b6b6b6",
+                    "surface" : "#242424",
+                    "text" : "#f0f0f0"
+                  },
+                  "light" : {
+                    "accent" : "#6b6b70",
+                    "ground" : "#eeeeee",
+                    "secondary" : "#4e4e4e",
+                    "surface" : "#ffffff",
+                    "text" : "#1b1b1b"
+                  },
+                  "title" : "石墨",
+                  "value" : "graphite"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#df995c",
+                    "ground" : "#1a1612",
+                    "secondary" : "#c4b8a7",
+                    "surface" : "#28221c",
+                    "text" : "#f4ede3"
+                  },
+                  "light" : {
+                    "accent" : "#c9824a",
+                    "ground" : "#f1ece3",
+                    "secondary" : "#574c3e",
+                    "surface" : "#fdfaf4",
+                    "text" : "#2a231a"
+                  },
+                  "title" : "暖纸",
+                  "value" : "paper"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#39d2c0",
+                    "ground" : "#0f1715",
+                    "secondary" : "#aac1ba",
+                    "surface" : "#1b2623",
+                    "text" : "#e9f5f1"
+                  },
+                  "light" : {
+                    "accent" : "#18bdad",
+                    "ground" : "#e9f1ee",
+                    "secondary" : "#3c4f49",
+                    "surface" : "#ffffff",
+                    "text" : "#12201c"
+                  },
+                  "title" : "薄荷",
+                  "value" : "mint"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#f4a6d8",
+                    "ground" : "#000000",
+                    "secondary" : "#e0e0e0",
+                    "surface" : "#0d0d0d",
+                    "text" : "#ffffff"
+                  },
+                  "light" : {
+                    "accent" : "#7a2f66",
+                    "ground" : "#ffffff",
+                    "secondary" : "#262626",
+                    "surface" : "#ffffff",
+                    "text" : "#000000"
+                  },
+                  "title" : "高对比",
+                  "value" : "contrast"
+                }
+              ],
+              "path" : "appearance.theme",
+              "title" : "主题",
+              "value" : "cool"
+            },
+            {
+              "enabled" : true,
+              "fallback" : "#ce8cb9",
+              "kind" : "color",
+              "path" : "appearance.accent",
+              "title" : "强调色",
+              "value" : null
+            }
+          ],
+          "note" : "手机页面与 Mac 使用同一主题。新建与修改自定义主题须在 Mac 上进行。",
+          "title" : "主题"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "color",
+              "options" : [
+                {
+                  "title" : "桌面应用的图标",
+                  "value" : "app"
+                },
+                {
+                  "title" : "内置图标",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "自选图片",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.claude",
+              "title" : "Claude Code",
+              "tool" : "claude",
+              "value" : "builtin"
+            },
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "mono",
+              "options" : [
+                {
+                  "title" : "桌面应用（未安装）",
+                  "value" : "app"
+                },
+                {
+                  "title" : "内置图标",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "自选图片",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.codex",
+              "title" : "Codex",
+              "tool" : "codex",
+              "value" : "builtin"
+            },
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "color",
+              "options" : [
+                {
+                  "title" : "桌面应用的图标",
+                  "value" : "app"
+                },
+                {
+                  "title" : "内置图标",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "自选图片",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.agy",
+              "title" : "Antigravity",
+              "tool" : "agy",
+              "value" : "builtin"
+            }
+          ],
+          "note" : null,
+          "title" : "工具图标"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "themeEditor",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        }
+      ],
+      "id" : "appearance",
+      "summary" : "冷灰，跟随系统",
+      "title" : "外观"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "minimum" : 0,
+              "options" : [
+                {
+                  "title" : "等待处理的会话",
+                  "value" : "waiting"
+                },
+                {
+                  "title" : "运行中的会话",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "运行中的代理",
+                  "value" : "agents"
+                },
+                {
+                  "title" : "运行中的 workflow",
+                  "value" : "workflows"
+                },
+                {
+                  "title" : "会话占用的 CPU",
+                  "value" : "cpu"
+                },
+                {
+                  "title" : "会话占用的内存",
+                  "value" : "memory"
+                },
+                {
+                  "title" : "会话占用的 GPU",
+                  "value" : "gpu"
+                },
+                {
+                  "title" : "今日费用",
+                  "value" : "todayCost"
+                },
+                {
+                  "title" : "今日 Token",
+                  "value" : "todayTokens"
+                }
+              ],
+              "path" : "menuBar.items",
+              "title" : "项目",
+              "value" : [
+                "waiting",
+                "sessions",
+                "agents"
+              ]
+            }
+          ],
+          "note" : "“等待处理的会话”仅在有会话等待时出现。",
+          "title" : "显示的项目与顺序"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "图标与数值",
+                  "value" : "iconAndValue"
+                },
+                {
+                  "title" : "仅数值",
+                  "value" : "valueOnly"
+                }
+              ],
+              "path" : "menuBar.style",
+              "title" : "样式",
+              "value" : "iconAndValue"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "menuBar.hideZero",
+              "title" : "数量为零时隐藏该项目",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : null
+        }
+      ],
+      "id" : "menuBar",
+      "summary" : "显示 3 项",
+      "title" : "菜单栏"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "minimum" : 1,
+              "options" : [
+                {
+                  "title" : "会话",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "性能",
+                  "value" : "performance"
+                },
+                {
+                  "title" : "用量",
+                  "value" : "usage"
+                }
+              ],
+              "path" : "panel.pages",
+              "title" : "页面",
+              "value" : [
+                "sessions",
+                "performance",
+                "usage"
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "上次所在的页面",
+                  "value" : ""
+                },
+                {
+                  "title" : "会话",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "性能",
+                  "value" : "performance"
+                },
+                {
+                  "title" : "用量",
+                  "value" : "usage"
+                }
+              ],
+              "path" : "panel.openingPage",
+              "title" : "打开面板时显示",
+              "value" : ""
+            }
+          ],
+          "note" : null,
+          "title" : "显示的页面与顺序"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showToday",
+              "title" : "标题旁显示今日用量",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "小",
+                  "value" : "small"
+                },
+                {
+                  "title" : "标准",
+                  "value" : "standard"
+                },
+                {
+                  "title" : "大",
+                  "value" : "large"
+                },
+                {
+                  "title" : "特大",
+                  "value" : "huge"
+                }
+              ],
+              "path" : "panel.textSize",
+              "title" : "文字大小",
+              "value" : "standard"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 26,
+              "min" : 11,
+              "path" : "panel.fonts.body",
+              "step" : 1,
+              "title" : "正文",
+              "unit" : "点",
+              "value" : 15
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 24,
+              "min" : 10,
+              "path" : "panel.fonts.note",
+              "step" : 1,
+              "title" : "标签与说明",
+              "unit" : "点",
+              "value" : 13
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 40,
+              "min" : 13,
+              "path" : "panel.fonts.figure",
+              "step" : 1,
+              "title" : "合计数值",
+              "unit" : "点",
+              "value" : 20
+            }
+          ],
+          "note" : null,
+          "title" : "文字"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1200,
+              "min" : 420,
+              "path" : "panel.width",
+              "step" : 20,
+              "title" : "面板宽度",
+              "unit" : "点",
+              "value" : 560
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1600,
+              "min" : 240,
+              "path" : "panel.maximumHeight",
+              "step" : 40,
+              "title" : "列表最大高度",
+              "unit" : "点",
+              "value" : 620
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 60,
+              "min" : 1,
+              "path" : "panel.refreshSeconds",
+              "step" : 1,
+              "title" : "会话刷新间隔",
+              "unit" : "秒",
+              "value" : 2
+            }
+          ],
+          "note" : null,
+          "title" : "尺寸与刷新"
+        }
+      ],
+      "id" : "panel",
+      "summary" : "文字标准，每 2 秒刷新",
+      "title" : "面板"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "状态",
+                  "value" : "state"
+                },
+                {
+                  "title" : "名称",
+                  "value" : "name"
+                },
+                {
+                  "title" : "代理数",
+                  "value" : "agents"
+                },
+                {
+                  "title" : "最近变化",
+                  "value" : "recent"
+                }
+              ],
+              "path" : "sessions.order",
+              "title" : "排序依据",
+              "value" : "state"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showIdle",
+              "title" : "显示空闲的会话",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.expandWorkflows",
+              "title" : "默认展开 workflow",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.openOnClick",
+              "title" : "点按会话时在对应应用中打开",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "note" : "超过此时长没有新输出时标明。",
+              "path" : "sessions.quietMinutes",
+              "step" : 1,
+              "title" : "标明没有新输出的代理",
+              "unit" : "分钟",
+              "value" : 10,
+              "zero" : "不标明"
+            }
+          ],
+          "note" : null,
+          "title" : "列表"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showSummary",
+              "title" : "代理合计",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showModel",
+              "title" : "模型",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showEffort",
+              "title" : "effort",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showTime",
+              "title" : "时长与状态",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showTags",
+              "title" : "Ultracode 与工具标签",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showCommands",
+              "title" : "后台命令数",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showCloud",
+              "title" : "派出的云端会话",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "显示的内容"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "每行一个。名称包含所填文字的会话不显示、不计数，也不提醒。",
+              "path" : "sessions.hidden",
+              "title" : "隐藏的会话",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.claude",
+              "title" : "Claude Code",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.codex",
+              "title" : "Codex",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.antigravity",
+              "title" : "Antigravity",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "工具"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "folder",
+              "path" : "tools.claudeFolder",
+              "placeholder" : "~/.claude",
+              "title" : "Claude Code 数据目录",
+              "value" : ""
+            }
+          ],
+          "note" : null,
+          "title" : null
+        }
+      ],
+      "id" : "sessions",
+      "summary" : "按状态排序",
+      "title" : "会话"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "notifyStatus",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.question",
+              "title" : "会话提问时",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.permission",
+              "title" : "会话请求授权时",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 600,
+              "min" : 0,
+              "path" : "alerts.waitingDelay",
+              "step" : 1,
+              "title" : "等待多久后提醒",
+              "unit" : "秒",
+              "value" : 2,
+              "zero" : "立即"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "path" : "alerts.repeatMinutes",
+              "step" : 1,
+              "title" : "未处理时再次提醒",
+              "unit" : "分钟",
+              "value" : 0,
+              "zero" : "不重复"
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "系统默认",
+                  "value" : "default"
+                },
+                {
+                  "title" : "无",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.waitingSound",
+              "title" : "提示音",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : "需要操作"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "回复、代理与后台命令全部结束。正在监听端口的服务不计在内。",
+              "path" : "alerts.finished",
+              "title" : "会话运行结束时",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.finishedIgnoresCommands",
+              "title" : "回复结束即提醒，不等待后台命令",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "path" : "alerts.minimumRunMinutes",
+              "step" : 1,
+              "title" : "运行多久以上才提醒",
+              "unit" : "分钟",
+              "value" : 1,
+              "zero" : "不限"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.workflowFinished",
+              "title" : "workflow 结束时",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "多为达到用量上限。",
+              "path" : "alerts.limited",
+              "title" : "代理受限停下时",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "时长在“会话”页设定，目前为 10 分钟。",
+              "path" : "alerts.quiet",
+              "title" : "代理长时间没有新输出时",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "系统默认",
+                  "value" : "default"
+                },
+                {
+                  "title" : "无",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.finishedSound",
+              "title" : "提示音",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : "运行情况"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "系统默认",
+                  "value" : "default"
+                },
+                {
+                  "title" : "无",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.performanceSound",
+              "title" : "性能预警与干预的提示音",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.skipWhenFrontmost",
+              "title" : "对应应用在前台时不提醒",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.quietHours",
+              "title" : "按时段免打扰",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "每行一个。名称包含所填文字的会话不发出提醒。",
+              "path" : "alerts.muted",
+              "title" : "静音的会话",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : "免打扰"
+        }
+      ],
+      "id" : "alerts",
+      "summary" : "提问、授权、运行结束、受限",
+      "title" : "提醒"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "notifyStatus",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "自动暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "全自动",
+                  "value" : "full"
+                }
+              ],
+              "path" : "watch.preset",
+              "title" : "自动干预",
+              "value" : "notify"
+            }
+          ],
+          "note" : "会改写以下各项的处理方式；也可逐项调整。结束进程会丢失其未保存的结果。",
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "不处理",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.leak",
+              "title" : "处理方式",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.leakMinutes",
+              "step" : 1,
+              "title" : "观察时长",
+              "unit" : "分钟",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 64,
+              "path" : "watch.leakGrowthMB",
+              "step" : 256,
+              "title" : "增长超过",
+              "unit" : "MB",
+              "value" : 1024
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1000,
+              "min" : 0,
+              "path" : "watch.leakGrowthPercent",
+              "step" : 10,
+              "title" : "且增幅超过",
+              "unit" : "%",
+              "value" : 50
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "系统内存吃紧、超过上限，或即将用尽时才干预；关闭后，一经发现即干预。",
+              "path" : "watch.leakOnlyWhenTight",
+              "title" : "仅在必要时干预",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "path" : "watch.leakExhaustMinutes",
+              "step" : 1,
+              "title" : "预计多久内用尽时视为必要",
+              "unit" : "分钟",
+              "value" : 15
+            }
+          ],
+          "note" : null,
+          "title" : "内存持续增长（疑似泄漏）"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "不处理",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.leftover",
+              "title" : "处理方式",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "note" : "父进程已退出，且几乎不占用 CPU 与 GPU。正在监听端口的服务除外。",
+              "path" : "watch.leftoverMinutes",
+              "step" : 1,
+              "title" : "闲置超过",
+              "unit" : "分钟",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 16,
+              "path" : "watch.leftoverMB",
+              "step" : 256,
+              "title" : "同名进程合计占用超过",
+              "unit" : "MB",
+              "value" : 1024
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "watch.leftoverOnlyWhenTight",
+              "title" : "仅在内存吃紧或超过上限时干预",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "残留进程"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 2048,
+              "min" : 0,
+              "path" : "watch.totalLimitGB",
+              "step" : 1,
+              "title" : "全部会话合计",
+              "unit" : "GB",
+              "value" : 0,
+              "zero" : "不限"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 2048,
+              "min" : 0,
+              "path" : "watch.sessionLimitGB",
+              "step" : 1,
+              "title" : "单个会话",
+              "unit" : "GB",
+              "value" : 0,
+              "zero" : "不限"
+            },
+            {
+              "enabled" : false,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.sessionLimit",
+              "title" : "单个会话超过上限时",
+              "value" : "notify"
+            }
+          ],
+          "note" : "本机内存为 32 GB。合计超过上限时，按上面两节的设置处理残留进程与持续增长的进程。",
+          "title" : "内存上限"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "不处理",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.shortage",
+              "title" : "处理方式",
+              "value" : "notify"
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 64,
+              "path" : "watch.criticalMinimumMB",
+              "step" : 512,
+              "title" : "只处理占用超过此值的进程",
+              "unit" : "MB",
+              "value" : 4096
+            }
+          ],
+          "note" : null,
+          "title" : "系统内存告急"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "不处理",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并降低优先级",
+                  "value" : "lowerPriority"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.cpu",
+              "title" : "处理方式",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 10,
+              "path" : "watch.cpuPercent",
+              "step" : 5,
+              "title" : "会话占用全部核心的比例超过",
+              "unit" : "%",
+              "value" : 85
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.cpuMinutes",
+              "step" : 1,
+              "title" : "持续",
+              "unit" : "分钟",
+              "value" : 5
+            }
+          ],
+          "note" : null,
+          "title" : "处理器持续占满"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "不处理",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "仅提醒",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "提醒并降低优先级",
+                  "value" : "lowerPriority"
+                },
+                {
+                  "title" : "提醒并暂停",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "提醒并结束进程",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.gpu",
+              "title" : "处理方式",
+              "value" : "ignore"
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 10,
+              "path" : "watch.gpuPercent",
+              "step" : 5,
+              "title" : "占用超过",
+              "unit" : "%",
+              "value" : 90
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.gpuMinutes",
+              "step" : 1,
+              "title" : "持续",
+              "unit" : "分钟",
+              "value" : 10
+            }
+          ],
+          "note" : null,
+          "title" : "图形处理器持续占满"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 300,
+              "min" : 0,
+              "note" : "其间进程处于暂停状态，可选择继续运行。",
+              "path" : "watch.graceSeconds",
+              "step" : 5,
+              "title" : "结束前的等待时间",
+              "unit" : "秒",
+              "value" : 10,
+              "zero" : "立即"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "path" : "watch.maximumPauses",
+              "step" : 1,
+              "title" : "半小时内最多暂停",
+              "unit" : "次",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "path" : "watch.maximumTerminations",
+              "step" : 1,
+              "title" : "半小时内最多结束",
+              "unit" : "次",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "每行一个。名称包含所填文字的进程只提醒、不干预。",
+              "path" : "watch.protectedProcesses",
+              "title" : "不干预的进程",
+              "value" : [
+
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "每行一个。名称包含所填文字的会话只提醒、不干预。",
+              "path" : "watch.protectedSessions",
+              "title" : "不干预的会话",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : "限制与例外"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 300,
+              "min" : 1,
+              "path" : "watch.sampleSeconds",
+              "step" : 1,
+              "title" : "采样间隔",
+              "unit" : "秒",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 60,
+              "min" : 1,
+              "path" : "watch.openSampleSeconds",
+              "step" : 1,
+              "title" : "性能页打开时的采样间隔",
+              "unit" : "秒",
+              "value" : 1
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 10000,
+              "min" : 10,
+              "path" : "watch.logCount",
+              "step" : 10,
+              "title" : "性能页保留的干预记录",
+              "unit" : "条",
+              "value" : 200
+            }
+          ],
+          "note" : null,
+          "title" : "采样与记录"
+        }
+      ],
+      "id" : "watch",
+      "summary" : "仅提醒",
+      "title" : "性能与干预"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "usage.autoSync",
+              "title" : "自动扫描会话日志",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 3600,
+              "min" : 5,
+              "path" : "usage.refreshInterval",
+              "step" : 5,
+              "title" : "用量窗口打开时的扫描间隔",
+              "unit" : "秒",
+              "value" : 60
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "path" : "usage.backgroundMinutes",
+              "step" : 5,
+              "title" : "其他时候的扫描间隔",
+              "unit" : "分钟",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 3650,
+              "min" : 1,
+              "note" : "更早的请求只保留每日合计，费用与用量统计不受影响。缩短后，较早的明细随即清除。",
+              "path" : "usage.retainDays",
+              "step" : 10,
+              "title" : "请求明细保留",
+              "unit" : "天",
+              "value" : 30
+            }
+          ],
+          "note" : null,
+          "title" : "数据来源"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "usageActions",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "USD · 美元",
+                  "value" : "USD"
+                },
+                {
+                  "title" : "CNY · 人民币",
+                  "value" : "CNY"
+                },
+                {
+                  "title" : "EUR · 欧元",
+                  "value" : "EUR"
+                },
+                {
+                  "title" : "JPY · 日元",
+                  "value" : "JPY"
+                },
+                {
+                  "title" : "TWD · 新台币",
+                  "value" : "TWD"
+                },
+                {
+                  "title" : "TRY · 土耳其里拉",
+                  "value" : "TRY"
+                },
+                {
+                  "title" : "KRW · 韩元",
+                  "value" : "KRW"
+                },
+                {
+                  "title" : "THB · 泰铢",
+                  "value" : "THB"
+                }
+              ],
+              "path" : "usage.currency",
+              "title" : "币种",
+              "value" : "USD"
+            },
+            {
+              "enabled" : false,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "自动获取",
+                  "value" : "auto"
+                },
+                {
+                  "title" : "手动填写",
+                  "value" : "manual"
+                }
+              ],
+              "path" : "usage.rateSource",
+              "title" : "汇率来源",
+              "value" : "manual"
+            },
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "maximum" : 2,
+              "minimum" : 0,
+              "note" : "显示在菜单栏面板的标题旁，最多选择 2 项；全部取消时不显示。",
+              "options" : [
+                {
+                  "title" : "金额",
+                  "value" : "cost"
+                },
+                {
+                  "title" : "Token",
+                  "value" : "tokens"
+                },
+                {
+                  "title" : "请求数",
+                  "value" : "requests"
+                },
+                {
+                  "title" : "缓存命中率",
+                  "value" : "hitRate"
+                }
+              ],
+              "path" : "usage.todayItems",
+              "title" : "面板今日用量",
+              "value" : [
+                "cost"
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "柱形图",
+                  "value" : "bar"
+                },
+                {
+                  "title" : "曲线面积图",
+                  "value" : "area"
+                }
+              ],
+              "path" : "usage.trendChart",
+              "title" : "趋势图样式",
+              "value" : "bar"
+            }
+          ],
+          "note" : null,
+          "title" : "显示"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "rateStatus",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        }
+      ],
+      "id" : "usage",
+      "summary" : "USD，明细保留 30 天",
+      "title" : "用量"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "关闭",
+                  "value" : "off"
+                },
+                {
+                  "title" : "每小时",
+                  "value" : "hourly"
+                },
+                {
+                  "title" : "每天",
+                  "value" : "daily"
+                },
+                {
+                  "title" : "每周",
+                  "value" : "weekly"
+                }
+              ],
+              "path" : "backups.schedule",
+              "title" : "自动备份",
+              "value" : "off"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 365,
+              "min" : 1,
+              "note" : "更早的备份将被删除，仅限本机建立的。",
+              "path" : "backups.keep",
+              "step" : 1,
+              "title" : "保留最近",
+              "unit" : "份",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "folder",
+              "path" : "backups.folder",
+              "placeholder" : "",
+              "title" : "位置",
+              "value" : ""
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.settings",
+              "title" : "设置",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.usage",
+              "title" : "用量数据与模型定价",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.history",
+              "title" : "干预记录",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "备份的内容"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "backupActions",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "backupItems",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : "已有的备份"
+        }
+      ],
+      "id" : "backups",
+      "summary" : "未开启自动备份",
+      "title" : "备份"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "phone.enabled",
+              "title" : "允许手机访问",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "phoneStatus",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "phoneDevices",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : "手机"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "始终",
+                  "value" : "always"
+                },
+                {
+                  "title" : "仅在离开 Mac 时",
+                  "value" : "away"
+                },
+                {
+                  "title" : "关闭",
+                  "value" : "off"
+                }
+              ],
+              "path" : "phone.notify",
+              "title" : "发送到手机",
+              "value" : "always"
+            }
+          ],
+          "note" : "须先在手机的页面中允许通知；iPhone 须从主屏幕打开页面。内容加密后经 Apple 或 Google 的推送服务转交，对方无法读取。",
+          "title" : "通知"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "关闭后，手机只能查看。",
+              "path" : "phone.canChange",
+              "title" : "允许手机修改设置",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 65534,
+              "min" : 1024,
+              "note" : "添加手机时，下载证书的网页使用其后的一个端口。",
+              "path" : "phone.port",
+              "step" : 1,
+              "title" : "端口",
+              "unit" : "",
+              "value" : 8443
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 365,
+              "min" : 1,
+              "note" : "登录后在此期间不需再次验证。",
+              "path" : "phone.loginDays",
+              "step" : 1,
+              "title" : "登录有效期",
+              "unit" : "天",
+              "value" : 30
+            }
+          ],
+          "note" : null,
+          "title" : "选项"
+        }
+      ],
+      "id" : "phone",
+      "summary" : "",
+      "title" : "手机访问"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "loginItem",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : "启动"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "settingsFile",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : "包含本应用与用量统计的全部设置，不含用量数据。",
+          "title" : "设置文件"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "dataFolder",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : "数据"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "slot",
+              "path" : "",
+              "slot" : "about",
+              "title" : "",
+              "value" : null
+            }
+          ],
+          "note" : null,
+          "title" : "关于"
+        }
+      ],
+      "id" : "general",
+      "summary" : "",
+      "title" : "通用"
+    }
+  ]
+}

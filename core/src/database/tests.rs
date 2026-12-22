@@ -1178,6 +1178,19 @@ fn uri_escapes_characters_with_a_meaning() {
     );
 }
 
+#[test]
+fn uri_paths_on_windows() {
+    for (path, uri) in [
+        (r"C:\a b\x.db", "///C:/a b/x.db"),
+        (r"\\?\C:\x.db", "///C:/x.db"),
+        (r"\\?\UNC\host\share\x.db", "////host/share/x.db"),
+        (r"\\host\share\x.db", "////host/share/x.db"),
+        (r"a\x.db", "a/x.db"),
+    ] {
+        assert_eq!(windows_uri_path(path), uri);
+    }
+}
+
 /// 应用更新后带来的新价格，须补算到此前按 0 计入的明细，即使没有需要汇总的旧明细。
 #[test]
 fn maintenance_prices_rows_stored_before_the_price_was_known() {

@@ -350,9 +350,9 @@ extension English {
         "空闲": "Idle",
 
         // MARK: 手机上的设置页
-        "Mac 上使用液态玻璃": "Use Liquid Glass on the Mac",
+        "{0} 上使用液态玻璃": "Use Liquid Glass on {0}",
         "玻璃的底色浓度": "Glass background tint",
-        "手机页面与 Mac 使用同一主题。新建与修改自定义主题须在 Mac 上进行。": "The phone page uses the same theme as the Mac. Create and edit custom themes on the Mac.",
+        "手机页面与 {0} 使用同一主题。新建与修改自定义主题须在 {1} 上进行。": "The phone page uses the same theme as {0}. Create and edit custom themes on {1}.",
         "{0}，明细保留 {1} 天": "{0}, details kept for {1} {1|day|days}",
         "数据来源": "Data Source",
         "自动扫描会话日志": "Scan session logs automatically",
@@ -367,7 +367,7 @@ extension English {
         "面板今日用量": "Today’s usage in the panel",
         "显示在菜单栏面板的标题旁，最多选择 {0} 项；全部取消时不显示。": "Shown next to the title of the menu bar panel. Choose up to {0}, or none to hide it.",
         "趋势图样式": "Chart style",
-        "Mac 上已关闭“允许手机修改设置”": "Changing settings from a phone is turned off on the Mac.",
+        "{0} 上已关闭“允许手机修改设置”": "Changing settings from a phone is turned off on {0}.",
         "没有此项设置，请刷新页面后再试": "This setting doesn’t exist. Reload the page and try again.",
         "此项目前不可更改": "This setting can’t be changed right now.",
         "填写的内容无效": "The value you entered isn’t valid.",

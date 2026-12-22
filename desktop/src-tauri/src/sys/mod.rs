@@ -4,11 +4,32 @@
 //! `pub fn connect(app: &tauri::AppHandle, events: UnboundedSender<ShellEvent>) -> System`。
 //! 除注明的以外，方法都可能阻塞数毫秒至数十毫秒，只在后台线程调用。
 
+pub mod demo;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(windows)]
+pub mod windows;
+
 use crate::contract::{GlassBlock, MainPage, Millis, NotifyState, PressureLevel, ProcessKey, Tool, TrayKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
+use tokio::sync::mpsc::UnboundedSender;
+
+/// 本系统的实现；演示时，以及在 Windows 与 Linux 以外的系统上，为 `demo`。只建立对象，托盘图标在首次更新内容时出现。
+pub fn connect(app: &tauri::AppHandle, events: UnboundedSender<ShellEvent>, demo: bool) -> System {
+    #[cfg(windows)]
+    if !demo {
+        return windows::connect(app, events);
+    }
+    #[cfg(target_os = "linux")]
+    if !demo {
+        return linux::connect(app, events);
+    }
+    let _ = (app, events, demo);
+    demo::system()
+}
 
 /// 读取另一进程信息的结果。“没有”与“无权读取”须分清：自动干预只在确认之后进行，读不到的一律只计入、不干预。
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +141,13 @@ pub trait Host: Send + Sync {
     /// 没有键盘与鼠标操作已有多久；None 为无法得知
     fn idle(&self) -> Option<Duration>;
     fn locked(&self) -> Option<bool>;
+    /// 用户是否已离开：已锁定，或五分钟没有操作。两项都无从得知时视为离开，宁可多发到手机
+    fn away(&self) -> bool {
+        match (self.locked(), self.idle()) {
+            (None, None) => true,
+            (locked, idle) => locked == Some(true) || idle.is_some_and(|idle| idle >= Duration::from_secs(300)),
+        }
+    }
     /// 前台是哪个工具的桌面应用；外层 None 为无法得知
     fn frontmost(&self) -> Option<Option<Tool>>;
     /// 系统语言，按优先次序
@@ -159,14 +187,14 @@ pub struct TrayContent {
     pub lines: Vec<(Option<String>, String)>,
 }
 
-/// 除 kind 外都不阻塞
+/// 都不阻塞；kind 随托盘出现或消失而改变，改变时另发 `ShellEvent::Changed`
 pub trait Tray: Send + Sync {
     fn kind(&self) -> TrayKind;
     fn update(&self, content: TrayContent);
 }
 
 /// token 由 alerts 签发，只能使用一次；系统接口中只出现 token，不出现进程号与链接
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Note {
     /// 相同的后来取代先前
     pub id: String,
@@ -178,7 +206,7 @@ pub struct Note {
     pub sound: String,
     pub urgent: bool,
     pub open: Option<String>,
-    /// 按钮的文字与 token
+    /// 按钮的文字与 token；系统不支持按钮时略去，点按正文即打开性能页
     pub buttons: Vec<(String, String)>,
 }
 
@@ -211,8 +239,38 @@ pub enum ShellEvent {
     /// 托盘、语言、透明度、能力等有变，须重新读取
     Changed,
     Quit,
-    /// 系统将关机或注销：须在返回之前恢复全部已暂停的进程
-    Ending,
+    /// 系统将关机或注销，或收到 SIGTERM：须在返回系统之前恢复全部已暂停的进程，因此发出者随即以 [`Ending::wait`] 等待
+    Ending(Ending),
+}
+
+/// `shell` 停止各部分之后告知发出者
+#[derive(Clone, Default)]
+pub struct Ending(Arc<(Mutex<bool>, Condvar)>);
+
+impl Ending {
+    /// 阻塞至已停止，或到达时限；返回是否已停止。系统给出的时间有限（Windows 约五秒），时限须短于它
+    pub fn wait(&self, limit: Duration) -> bool {
+        let (done, signal) = &*self.0;
+        *signal.wait_timeout_while(done.lock().unwrap(), limit, |done| !*done).unwrap().0
+    }
+
+    pub fn finish(&self) {
+        let (done, signal) = &*self.0;
+        *done.lock().unwrap() = true;
+        signal.notify_all();
+    }
+}
+
+impl PartialEq for Ending {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for Ending {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Ending")
+    }
 }
 
 #[derive(Clone)]

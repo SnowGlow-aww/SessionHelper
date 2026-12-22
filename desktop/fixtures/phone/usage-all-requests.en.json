@@ -1,0 +1,801 @@
+{
+  "bars" : [
+    {
+      "label" : "6/1",
+      "texts" : [
+        "593",
+        "461",
+        "89",
+        "55",
+        "66"
+      ],
+      "title" : "Week of Jun 1",
+      "total" : "1,264",
+      "values" : [
+        593,
+        461,
+        89,
+        55,
+        66
+      ]
+    },
+    {
+      "label" : "6/8",
+      "texts" : [
+        "2,009",
+        "1,080",
+        "171",
+        "156",
+        "194"
+      ],
+      "title" : "Week of Jun 8",
+      "total" : "3,610",
+      "values" : [
+        2009,
+        1080,
+        171,
+        156,
+        194
+      ]
+    },
+    {
+      "label" : "6/15",
+      "texts" : [
+        "2,060",
+        "1,134",
+        "237",
+        "215",
+        "112"
+      ],
+      "title" : "Week of Jun 15",
+      "total" : "3,758",
+      "values" : [
+        2060,
+        1134,
+        237,
+        215,
+        112
+      ]
+    },
+    {
+      "label" : "6/22",
+      "texts" : [
+        "2,605",
+        "1,015",
+        "219",
+        "173",
+        "123"
+      ],
+      "title" : "Week of Jun 22",
+      "total" : "4,135",
+      "values" : [
+        2605,
+        1015,
+        219,
+        173,
+        123
+      ]
+    },
+    {
+      "label" : "6/29",
+      "texts" : [
+        "2,579",
+        "1,293",
+        "305",
+        "165",
+        "171"
+      ],
+      "title" : "Week of Jun 29",
+      "total" : "4,513",
+      "values" : [
+        2579,
+        1293,
+        305,
+        165,
+        171
+      ]
+    },
+    {
+      "label" : "7/6",
+      "texts" : [
+        "1,939",
+        "1,102",
+        "279",
+        "161",
+        "192"
+      ],
+      "title" : "Week of Jul 6",
+      "total" : "3,673",
+      "values" : [
+        1939,
+        1102,
+        279,
+        161,
+        192
+      ]
+    },
+    {
+      "label" : "7/13",
+      "texts" : [
+        "2,189",
+        "1,060",
+        "258",
+        "208",
+        "135"
+      ],
+      "title" : "Week of Jul 13",
+      "total" : "3,850",
+      "values" : [
+        2189,
+        1060,
+        258,
+        208,
+        135
+      ]
+    },
+    {
+      "label" : "7/20",
+      "texts" : [
+        "2,029",
+        "1,104",
+        "295",
+        "170",
+        "183"
+      ],
+      "title" : "Week of Jul 20",
+      "total" : "3,781",
+      "values" : [
+        2029,
+        1104,
+        295,
+        170,
+        183
+      ]
+    },
+    {
+      "label" : "7/27",
+      "texts" : [
+        "2,605",
+        "916",
+        "242",
+        "152",
+        "162"
+      ],
+      "title" : "Week of Jul 27",
+      "total" : "4,077",
+      "values" : [
+        2605,
+        916,
+        242,
+        152,
+        162
+      ]
+    },
+    {
+      "label" : "8/3",
+      "texts" : [
+        "2,340",
+        "983",
+        "222",
+        "165",
+        "151"
+      ],
+      "title" : "Week of Aug 3",
+      "total" : "3,861",
+      "values" : [
+        2340,
+        983,
+        222,
+        165,
+        151
+      ]
+    },
+    {
+      "label" : "8/10",
+      "texts" : [
+        "1,948",
+        "932",
+        "171",
+        "141",
+        "154"
+      ],
+      "title" : "Week of Aug 10",
+      "total" : "3,346",
+      "values" : [
+        1948,
+        932,
+        171,
+        141,
+        154
+      ]
+    },
+    {
+      "label" : "8/17",
+      "texts" : [
+        "2,259",
+        "843",
+        "24",
+        "201",
+        "143"
+      ],
+      "title" : "Week of Aug 17",
+      "total" : "3,470",
+      "values" : [
+        2259,
+        843,
+        24,
+        201,
+        143
+      ]
+    },
+    {
+      "label" : "8/24",
+      "texts" : [
+        "2,323",
+        "1,410",
+        "281",
+        "247",
+        "130"
+      ],
+      "title" : "Week of Aug 24",
+      "total" : "4,391",
+      "values" : [
+        2323,
+        1410,
+        281,
+        247,
+        130
+      ]
+    },
+    {
+      "label" : "8/31",
+      "texts" : [
+        "2,301",
+        "1,148",
+        "161",
+        "163",
+        "159"
+      ],
+      "title" : "Week of Aug 31",
+      "total" : "3,932",
+      "values" : [
+        2301,
+        1148,
+        161,
+        163,
+        159
+      ]
+    },
+    {
+      "label" : "9/7",
+      "texts" : [
+        "1,845",
+        "1,120",
+        "133",
+        "184",
+        "89"
+      ],
+      "title" : "Week of Sep 7",
+      "total" : "3,371",
+      "values" : [
+        1845,
+        1120,
+        133,
+        184,
+        89
+      ]
+    },
+    {
+      "label" : "9/14",
+      "texts" : [
+        "2,454",
+        "940",
+        "189",
+        "156",
+        "178"
+      ],
+      "title" : "Week of Sep 14",
+      "total" : "3,917",
+      "values" : [
+        2454,
+        940,
+        189,
+        156,
+        178
+      ]
+    },
+    {
+      "label" : "9/21",
+      "texts" : [
+        "2,590",
+        "1,013",
+        "371",
+        "213",
+        "205"
+      ],
+      "title" : "Week of Sep 21",
+      "total" : "4,392",
+      "values" : [
+        2590,
+        1013,
+        371,
+        213,
+        205
+      ]
+    },
+    {
+      "label" : "9/28",
+      "texts" : [
+        "2,352",
+        "1,001",
+        "185",
+        "88",
+        "179"
+      ],
+      "title" : "Week of Sep 28",
+      "total" : "3,805",
+      "values" : [
+        2352,
+        1001,
+        185,
+        88,
+        179
+      ]
+    },
+    {
+      "label" : "10/5",
+      "texts" : [
+        "2,039",
+        "1,093",
+        "167",
+        "235",
+        "165"
+      ],
+      "title" : "Week of Oct 5",
+      "total" : "3,699",
+      "values" : [
+        2039,
+        1093,
+        167,
+        235,
+        165
+      ]
+    },
+    {
+      "label" : "10/12",
+      "texts" : [
+        "2,428",
+        "1,045",
+        "334",
+        "143",
+        "120"
+      ],
+      "title" : "Week of Oct 12",
+      "total" : "4,070",
+      "values" : [
+        2428,
+        1045,
+        334,
+        143,
+        120
+      ]
+    },
+    {
+      "label" : "10/19",
+      "texts" : [
+        "2,134",
+        "1,025",
+        "223",
+        "176",
+        "198"
+      ],
+      "title" : "Week of Oct 19",
+      "total" : "3,756",
+      "values" : [
+        2134,
+        1025,
+        223,
+        176,
+        198
+      ]
+    },
+    {
+      "label" : "10/26",
+      "texts" : [
+        "2,119",
+        "1,154",
+        "368",
+        "167",
+        "192"
+      ],
+      "title" : "Week of Oct 26",
+      "total" : "4,000",
+      "values" : [
+        2119,
+        1154,
+        368,
+        167,
+        192
+      ]
+    },
+    {
+      "label" : "11/2",
+      "texts" : [
+        "2,782",
+        "1,038",
+        "237",
+        "169",
+        "177"
+      ],
+      "title" : "Week of Nov 2",
+      "total" : "4,403",
+      "values" : [
+        2782,
+        1038,
+        237,
+        169,
+        177
+      ]
+    },
+    {
+      "label" : "11/9",
+      "texts" : [
+        "1,503",
+        "1,011",
+        "304",
+        "149",
+        "140"
+      ],
+      "title" : "Week of Nov 9",
+      "total" : "3,107",
+      "values" : [
+        1503,
+        1011,
+        304,
+        149,
+        140
+      ]
+    },
+    {
+      "label" : "11/16",
+      "texts" : [
+        "2,250",
+        "950",
+        "164",
+        "190",
+        "211"
+      ],
+      "title" : "Week of Nov 16",
+      "total" : "3,765",
+      "values" : [
+        2250,
+        950,
+        164,
+        190,
+        211
+      ]
+    },
+    {
+      "label" : "11/23",
+      "texts" : [
+        "2,696",
+        "910",
+        "320",
+        "197",
+        "215"
+      ],
+      "title" : "Week of Nov 23",
+      "total" : "4,338",
+      "values" : [
+        2696,
+        910,
+        320,
+        197,
+        215
+      ]
+    },
+    {
+      "label" : "11/30",
+      "texts" : [
+        "2,411",
+        "918",
+        "335",
+        "176",
+        "227"
+      ],
+      "title" : "Week of Nov 30",
+      "total" : "4,067",
+      "values" : [
+        2411,
+        918,
+        335,
+        176,
+        227
+      ]
+    },
+    {
+      "label" : "12/7",
+      "texts" : [
+        "2,309",
+        "1,169",
+        "147",
+        "233",
+        "150"
+      ],
+      "title" : "Week of Dec 7",
+      "total" : "4,008",
+      "values" : [
+        2309,
+        1169,
+        147,
+        233,
+        150
+      ]
+    },
+    {
+      "label" : "12/14",
+      "texts" : [
+        "2,802",
+        "873",
+        "206",
+        "195",
+        "190"
+      ],
+      "title" : "Week of Dec 14",
+      "total" : "4,266",
+      "values" : [
+        2802,
+        873,
+        206,
+        195,
+        190
+      ]
+    },
+    {
+      "label" : "12/21",
+      "texts" : [
+        "535",
+        "268",
+        "47",
+        "55",
+        "68"
+      ],
+      "title" : "Week of Dec 21",
+      "total" : "973",
+      "values" : [
+        535,
+        268,
+        47,
+        55,
+        68
+      ]
+    }
+  ],
+  "empty" : false,
+  "groups" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "name" : "Opus 5.6"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "name" : "Haiku 5.5"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "name" : "GPT-5 Codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "name" : "Sonnet 5.6"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "name" : "Gemini 4 Neon"
+    }
+  ],
+  "layered" : true,
+  "models" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "cost" : "$5,273.07",
+      "efforts" : [
+        {
+          "cost" : "$4,363.13",
+          "first" : "≈2.1 s",
+          "known" : true,
+          "name" : "xhigh",
+          "requests" : "53,754",
+          "speed" : "≈63",
+          "tokens" : "5.54B"
+        },
+        {
+          "cost" : "$909.94",
+          "first" : "≈1.4 s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "11,274",
+          "speed" : "≈67",
+          "tokens" : "1.15B"
+        }
+      ],
+      "first" : "≈2.0 s",
+      "id" : "claude|claude-opus-5-6",
+      "look" : "color",
+      "name" : "Opus 5.6",
+      "requests" : "65,028",
+      "speed" : "≈63",
+      "tokens" : "6.69B",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "cost" : "$486.39",
+      "efforts" : [
+        {
+          "cost" : "$486.39",
+          "first" : "≈1.4 s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "30,009",
+          "speed" : "≈59",
+          "tokens" : "3.08B"
+        }
+      ],
+      "first" : "≈1.4 s",
+      "id" : "claude|claude-haiku-5-5",
+      "look" : "color",
+      "name" : "Haiku 5.5",
+      "requests" : "30,009",
+      "speed" : "≈59",
+      "tokens" : "3.08B",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "cost" : "$153.25",
+      "efforts" : [
+        {
+          "cost" : "$153.25",
+          "first" : "≈1.6 s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "6,684",
+          "speed" : "≈91",
+          "tokens" : "696M"
+        }
+      ],
+      "first" : "≈1.6 s",
+      "id" : "codex|gpt-5-codex",
+      "look" : "mono",
+      "name" : "GPT-5 Codex",
+      "requests" : "6,684",
+      "speed" : "≈91",
+      "tokens" : "696M",
+      "tool" : "codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "cost" : "$250.87",
+      "efforts" : [
+        {
+          "cost" : "$250.87",
+          "first" : "≈1.6 s",
+          "known" : true,
+          "name" : "medium",
+          "requests" : "5,098",
+          "speed" : "≈67",
+          "tokens" : "526M"
+        }
+      ],
+      "first" : "≈1.6 s",
+      "id" : "claude|claude-sonnet-5-6",
+      "look" : "color",
+      "name" : "Sonnet 5.6",
+      "requests" : "5,098",
+      "speed" : "≈67",
+      "tokens" : "526M",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "cost" : "$163.79",
+      "efforts" : [
+        {
+          "cost" : "$163.79",
+          "first" : "≈2.3 s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "4,779",
+          "speed" : "≈63",
+          "tokens" : "499M"
+        }
+      ],
+      "first" : "≈2.3 s",
+      "id" : "agy|gemini-4-neon",
+      "look" : "color",
+      "name" : "Gemini 4 Neon",
+      "requests" : "4,779",
+      "speed" : "≈63",
+      "tokens" : "499M",
+      "tool" : "agy"
+    }
+  ],
+  "ticks" : [
+    {
+      "label" : "0",
+      "value" : 0
+    },
+    {
+      "label" : "2.5K",
+      "value" : 2500
+    },
+    {
+      "label" : "5K",
+      "value" : 5000
+    }
+  ],
+  "tiles" : [
+    {
+      "detail" : "Output 71.5M",
+      "title" : "Tokens",
+      "value" : "11.5B"
+    },
+    {
+      "detail" : "Avg $0.057",
+      "title" : "Cost",
+      "value" : "$6,327.36"
+    },
+    {
+      "detail" : "Avg ≈11 s",
+      "title" : "Requests",
+      "value" : "111,598"
+    },
+    {
+      "detail" : "11.1B cached",
+      "title" : "Cache Hit Rate",
+      "value" : "97.6%"
+    },
+    {
+      "detail" : "Output speed",
+      "title" : "TPS",
+      "value" : "≈63 tok/s"
+    },
+    {
+      "detail" : "Time to first token",
+      "title" : "TTFT",
+      "value" : "≈1.8 s"
+    }
+  ],
+  "unit" : "Weekly"
+}

@@ -397,7 +397,7 @@ wire! {
         /// 值为 null 时采用 fallback
         Color { fallback: String },
         /// 值为 app、builtin、custom；写入时可为 data:image/… 的图片
-        Icon { tool: String, options: Vec<Choice> },
+        Icon { tool: String, look: IconLook, options: Vec<Choice> },
         Theme { options: Vec<ThemeChoice> },
         /// 以下两种只出现在桌面。文件夹：以 settings_choose 选取，也可直接填写
         Folder { placeholder: String },
@@ -516,7 +516,10 @@ wire! {
         pub id: String,
         pub tool: Tool,
         pub pid: u32,
+        /// 显示的名称，没有名称的已译
         pub name: String,
+        /// 名称的中文原文：匹配隐藏、静音与不干预的名单，以及写入记录，均以此为准（见 DESIGN.md 第 2.6 节）
+        #[serde(skip)] #[ts(skip)] pub raw_name: String,
         pub state: Activity,
         /// 状态的文字，已译；Other 时为工具给出的原文
         pub label: String,
@@ -689,31 +692,29 @@ wire! {
         pub app: Option<String>,
         /// 只看某个会话
         pub session: Option<String>,
-        /// 决定分段图、排序与图例；合计与各行的数值不受影响
+        /// 决定分段图、图例与各模型的次序；合计与各行的数值不受影响
         pub metric: UsageMetric,
         /// 面板使用：不取工具与会话两张表
         pub compact: bool,
     }
 
-    /// speed 为 tok/s，firstToken 与 duration 为秒；estimated 为由日志时间推算
-    pub struct Timing { pub speed: Option<f64>, pub first_token: Option<f64>, pub duration: Option<f64>, pub estimated: bool }
+    /// speed 为 tok/s，firstToken 与 duration 为秒；estimated 为由日志时间推算，samples 为所依据的请求数
+    pub struct Timing { pub speed: Option<f64>, pub first_token: Option<f64>, pub duration: Option<f64>, pub estimated: bool, pub samples: u64 }
 
-    /// 一行或合计的全部数值
+    /// 一行或合计的数值
     pub struct UsageFigures {
         pub tokens: u64,
         pub cost: f64,
         pub requests: u64,
-        /// 新增输入、输出、缓存写入、缓存命中
-        pub fresh: u64,
-        pub output: u64,
-        pub written: u64,
-        pub cached: u64,
-        /// 0–1
+        /// 0–1；没有可缓存的输入时为 null
         pub hit_rate: Option<f64>,
-        /// 占所选范围的比例，0–1；按 metric，不能相加的指标按 Tokens
+        /// 占所选范围内 Tokens 的比例，0–1，与指标无关
         pub share: f64,
         pub timing: Timing,
     }
+
+    /// 合计的 Token 构成：新增输入、输出、缓存写入、缓存命中
+    pub struct TokenParts { pub fresh: u64, pub output: u64, pub written: u64, pub cached: u64 }
 
     pub struct UsageBar {
         /// 该段的开始
@@ -726,6 +727,7 @@ wire! {
         pub ratio: Option<f64>,
     }
 
+    /// share 为图例中的占比，按所选指标；不能相加的指标没有图例，按 Tokens
     pub struct UsageGroup { pub name: String, pub color: u32, pub share: f64 }
 
     pub struct Tick { pub value: f64, pub label: String }
@@ -757,6 +759,7 @@ wire! {
         pub start: Millis,
         pub end: Millis,
         pub totals: UsageFigures,
+        pub parts: TokenParts,
         /// 与上一时段的比较，已写成文字
         pub comparison: Option<String>,
         pub unit: BarUnit,
@@ -845,12 +848,23 @@ wire! {
 
 names! {
     pub enum CatalogSource { #[serde(rename = "models.dev")] ModelsDev, #[serde(rename = "modelinfo.dev")] ModelInfoDev }
+    /// 导入一次，或选择自动同步的模型
     pub enum CatalogPurpose { Import, Select }
 }
 
 wire! {
     /// 单价为每百万 Token 的美元数，十进制文字
     pub struct PricingRow { pub id: String, pub name: String, pub input: String, pub output: String, pub cache_read: String, pub cache_write: String }
+
+    pub struct PricingTable {
+        pub rows: Vec<PricingRow>,
+        /// 有用量而没有价格的模型，用量多的在前
+        pub unpriced: Vec<UnpricedModel>,
+        /// model-pricing.json 的位置，家目录写作 ~
+        pub file: String,
+    }
+
+    pub struct UnpricedModel { pub model: String, pub name: String, pub tokens: u64 }
 
     pub struct CatalogConfig {
         pub source: CatalogSource,
@@ -864,13 +878,22 @@ wire! {
     pub struct CatalogState {
         pub config: CatalogConfig,
         pub last_sync: Option<Millis>,
+        /// 上次自动同步失败的原因；载入目录失败时由 catalog_load 抛出
         pub problem: Option<String>,
         pub loading: bool,
+        /// 正在同步
+        pub syncing: bool,
         /// 已载入的条数；0 为尚未载入
         pub count: u32,
     }
 
-    pub struct CatalogQuery { pub text: String, pub provider: Option<String>, pub purpose: CatalogPurpose }
+    pub struct CatalogQuery {
+        pub text: String,
+        pub provider: Option<String>,
+        pub purpose: CatalogPurpose,
+        /// 选择对话框中尚未保存的勾选；null 为以已保存的为准
+        pub draft: Option<CatalogConfig>,
+    }
 
     pub struct CatalogEntry {
         pub key: String,
@@ -885,13 +908,21 @@ wire! {
         /// null 为目录没有公布，不是免费
         pub cache_read: Option<String>,
         pub cache_write: Option<String>,
-        /// 价格表中已有
-        pub known: bool,
-        /// 会随自动同步更新
+        /// 属于“常用模型”
+        pub common: bool,
+        /// 按 draft 或已保存的设置，会随自动同步更新
         pub synced: bool,
     }
 
-    pub struct CatalogPage { pub total: u32, pub entries: Vec<CatalogEntry>, pub providers: Vec<Choice> }
+    /// entries 只是前若干条，total 为符合条件的总数；selected 为会随自动同步更新的模型数，common 为“常用模型”的数量
+    pub struct CatalogPage { pub total: u32, pub entries: Vec<CatalogEntry>, pub providers: Vec<Choice>, pub selected: u32, pub common: u32 }
+
+    /// 在选择对话框中的一次勾选。All 与 None 作用于全部符合条件的，不限于已列出的
+    #[serde(tag = "kind")]
+    pub enum CatalogPick { Toggle { key: String }, All { query: CatalogQuery }, None { query: CatalogQuery } }
+
+    /// checked 为检查的模型数，changed 为价格有变化的；目录已更换而没有写入时均为 0
+    pub struct CatalogSyncResult { pub checked: u32, pub changed: u32 }
 }
 
 // ───────────── 手机访问 ─────────────
@@ -905,8 +936,8 @@ wire! {
     pub struct PhoneDevice {
         pub id: String,
         pub name: String,
-        /// 登记时的名称与现在不同，须重新添加
-        pub stale: bool,
+        /// 登记时本机的名称；与 PhoneState::host 不同的，须改回原名或重新添加
+        pub host: String,
         pub added: Millis,
         pub last_used: Option<Millis>,
         /// 已开启通知
@@ -920,15 +951,19 @@ wire! {
 
     pub struct CertificateOffer { pub status: ServiceStatus, pub problem: Option<String>, pub code: Option<QrCode> }
 
+    pub struct CertificateInfo { pub name: String, pub fingerprint: String }
+
     pub struct PhoneState {
         pub status: ServiceStatus,
         pub problem: Option<String>,
+        /// 本机在局域网中的名称，如 sessions-4f2a.local；尚未生成时为空
+        pub host: String,
         pub address: String,
         pub devices: Vec<PhoneDevice>,
         pub pairing: Option<Pairing>,
         pub offering: CertificateOffer,
-        /// 根证书的 SHA-256，每两个字节一组
-        pub fingerprint: Option<String>,
+        /// 根证书的名称（即手机的信任设置中显示的）与 SHA-256，后者逐字节以空格隔开；尚无证书时为 null
+        pub certificate: Option<CertificateInfo>,
         pub just_added: Option<PhoneDevice>,
         pub damaged: bool,
         pub unsaved: Option<String>,

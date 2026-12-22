@@ -1,0 +1,561 @@
+{
+  "bars" : [
+    {
+      "label" : "11/23",
+      "texts" : [
+
+      ],
+      "title" : "11 月 23 日 周一",
+      "total" : "97.7%",
+      "values" : [
+        0.97660475371054933
+      ]
+    },
+    {
+      "label" : "11/24",
+      "texts" : [
+
+      ],
+      "title" : "11 月 24 日 周二",
+      "total" : "97.7%",
+      "values" : [
+        0.97730784868890075
+      ]
+    },
+    {
+      "label" : "11/25",
+      "texts" : [
+
+      ],
+      "title" : "11 月 25 日 周三",
+      "total" : "97.7%",
+      "values" : [
+        0.97711695858871894
+      ]
+    },
+    {
+      "label" : "11/26",
+      "texts" : [
+
+      ],
+      "title" : "11 月 26 日 周四",
+      "total" : "97.5%",
+      "values" : [
+        0.97517382029749544
+      ]
+    },
+    {
+      "label" : "11/27",
+      "texts" : [
+
+      ],
+      "title" : "11 月 27 日 周五",
+      "total" : "97.3%",
+      "values" : [
+        0.97284652236007041
+      ]
+    },
+    {
+      "label" : "11/28",
+      "texts" : [
+
+      ],
+      "title" : "11 月 28 日 周六",
+      "total" : "97.6%",
+      "values" : [
+        0.97574101551294079
+      ]
+    },
+    {
+      "label" : "11/29",
+      "texts" : [
+
+      ],
+      "title" : "11 月 29 日 周日",
+      "total" : "97.5%",
+      "values" : [
+        0.97504253342358771
+      ]
+    },
+    {
+      "label" : "11/30",
+      "texts" : [
+
+      ],
+      "title" : "11 月 30 日 周一",
+      "total" : "97.7%",
+      "values" : [
+        0.97691348268234546
+      ]
+    },
+    {
+      "label" : "12/1",
+      "texts" : [
+
+      ],
+      "title" : "12 月 1 日 周二",
+      "total" : "97.5%",
+      "values" : [
+        0.97543339364215953
+      ]
+    },
+    {
+      "label" : "12/2",
+      "texts" : [
+
+      ],
+      "title" : "12 月 2 日 周三",
+      "total" : "97.7%",
+      "values" : [
+        0.97695859244815786
+      ]
+    },
+    {
+      "label" : "12/3",
+      "texts" : [
+
+      ],
+      "title" : "12 月 3 日 周四",
+      "total" : "97.8%",
+      "values" : [
+        0.97759962833536207
+      ]
+    },
+    {
+      "label" : "12/4",
+      "texts" : [
+
+      ],
+      "title" : "12 月 4 日 周五",
+      "total" : "97.5%",
+      "values" : [
+        0.97512169362968648
+      ]
+    },
+    {
+      "label" : "12/5",
+      "texts" : [
+
+      ],
+      "title" : "12 月 5 日 周六",
+      "total" : "97.5%",
+      "values" : [
+        0.97499008753469363
+      ]
+    },
+    {
+      "label" : "12/6",
+      "texts" : [
+
+      ],
+      "title" : "12 月 6 日 周日",
+      "total" : "97.5%",
+      "values" : [
+        0.97479507396840626
+      ]
+    },
+    {
+      "label" : "12/7",
+      "texts" : [
+
+      ],
+      "title" : "12 月 7 日 周一",
+      "total" : "97.5%",
+      "values" : [
+        0.97517068802747231
+      ]
+    },
+    {
+      "label" : "12/8",
+      "texts" : [
+
+      ],
+      "title" : "12 月 8 日 周二",
+      "total" : "97.6%",
+      "values" : [
+        0.97566557219885641
+      ]
+    },
+    {
+      "label" : "12/9",
+      "texts" : [
+
+      ],
+      "title" : "12 月 9 日 周三",
+      "total" : "97.7%",
+      "values" : [
+        0.97685124234935283
+      ]
+    },
+    {
+      "label" : "12/10",
+      "texts" : [
+
+      ],
+      "title" : "12 月 10 日 周四",
+      "total" : "97.4%",
+      "values" : [
+        0.97422087084909303
+      ]
+    },
+    {
+      "label" : "12/11",
+      "texts" : [
+
+      ],
+      "title" : "12 月 11 日 周五",
+      "total" : "97.7%",
+      "values" : [
+        0.97711921679158797
+      ]
+    },
+    {
+      "label" : "12/12",
+      "texts" : [
+
+      ],
+      "title" : "12 月 12 日 周六",
+      "total" : "97.6%",
+      "values" : [
+        0.9756899506803316
+      ]
+    },
+    {
+      "label" : "12/13",
+      "texts" : [
+
+      ],
+      "title" : "12 月 13 日 周日",
+      "total" : "97.6%",
+      "values" : [
+        0.97618154504167953
+      ]
+    },
+    {
+      "label" : "12/14",
+      "texts" : [
+
+      ],
+      "title" : "12 月 14 日 周一",
+      "total" : "97.7%",
+      "values" : [
+        0.97669554576693507
+      ]
+    },
+    {
+      "label" : "12/15",
+      "texts" : [
+
+      ],
+      "title" : "12 月 15 日 周二",
+      "total" : "97.7%",
+      "values" : [
+        0.97656599951792322
+      ]
+    },
+    {
+      "label" : "12/16",
+      "texts" : [
+
+      ],
+      "title" : "12 月 16 日 周三",
+      "total" : "97.5%",
+      "values" : [
+        0.97454630678543208
+      ]
+    },
+    {
+      "label" : "12/17",
+      "texts" : [
+
+      ],
+      "title" : "12 月 17 日 周四",
+      "total" : "97.6%",
+      "values" : [
+        0.97553580646398075
+      ]
+    },
+    {
+      "label" : "12/18",
+      "texts" : [
+
+      ],
+      "title" : "12 月 18 日 周五",
+      "total" : "97.7%",
+      "values" : [
+        0.97734752623765209
+      ]
+    },
+    {
+      "label" : "12/19",
+      "texts" : [
+
+      ],
+      "title" : "12 月 19 日 周六",
+      "total" : "97.4%",
+      "values" : [
+        0.97430002848867947
+      ]
+    },
+    {
+      "label" : "12/20",
+      "texts" : [
+
+      ],
+      "title" : "12 月 20 日 周日",
+      "total" : "97.6%",
+      "values" : [
+        0.97614266354692503
+      ]
+    },
+    {
+      "label" : "12/21",
+      "texts" : [
+
+      ],
+      "title" : "12 月 21 日 周一",
+      "total" : "97.4%",
+      "values" : [
+        0.97417900432267279
+      ]
+    },
+    {
+      "label" : "今天",
+      "texts" : [
+
+      ],
+      "title" : "12 月 22 日 周二",
+      "total" : "97.6%",
+      "values" : [
+        0.9756468669715358
+      ]
+    }
+  ],
+  "empty" : false,
+  "groups" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "name" : "Opus 5.6"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "name" : "Haiku 5.5"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "name" : "GPT-5 Codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "name" : "Gemini 4 Neon"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "name" : "Sonnet 5.6"
+    }
+  ],
+  "layered" : false,
+  "models" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "cost" : "$874.38",
+      "efforts" : [
+        {
+          "cost" : "$759.06",
+          "first" : "≈2.1s",
+          "known" : true,
+          "name" : "xhigh",
+          "requests" : "9,280",
+          "speed" : "≈63",
+          "tokens" : "967M"
+        },
+        {
+          "cost" : "$115.32",
+          "first" : "≈1.4s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "1,473",
+          "speed" : "≈67",
+          "tokens" : "143M"
+        }
+      ],
+      "first" : "≈2.0s",
+      "id" : "claude|claude-opus-5-6",
+      "look" : "color",
+      "name" : "Opus 5.6",
+      "requests" : "10,753",
+      "speed" : "≈63",
+      "tokens" : "1.11B",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "cost" : "$65.74",
+      "efforts" : [
+        {
+          "cost" : "$65.74",
+          "first" : "≈1.4s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "4,138",
+          "speed" : "≈59",
+          "tokens" : "410M"
+        }
+      ],
+      "first" : "≈1.4s",
+      "id" : "claude|claude-haiku-5-5",
+      "look" : "color",
+      "name" : "Haiku 5.5",
+      "requests" : "4,138",
+      "speed" : "≈59",
+      "tokens" : "410M",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "cost" : "$24.30",
+      "efforts" : [
+        {
+          "cost" : "$24.30",
+          "first" : "≈1.6s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "1,055",
+          "speed" : "≈91",
+          "tokens" : "111M"
+        }
+      ],
+      "first" : "≈1.6s",
+      "id" : "codex|gpt-5-codex",
+      "look" : "mono",
+      "name" : "GPT-5 Codex",
+      "requests" : "1,055",
+      "speed" : "≈91",
+      "tokens" : "111M",
+      "tool" : "codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "cost" : "$30.07",
+      "efforts" : [
+        {
+          "cost" : "$30.07",
+          "first" : "≈2.3s",
+          "known" : true,
+          "name" : "high",
+          "requests" : "850",
+          "speed" : "≈63",
+          "tokens" : "93.6M"
+        }
+      ],
+      "first" : "≈2.3s",
+      "id" : "agy|gemini-4-neon",
+      "look" : "color",
+      "name" : "Gemini 4 Neon",
+      "requests" : "850",
+      "speed" : "≈63",
+      "tokens" : "93.6M",
+      "tool" : "agy"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "cost" : "$42.56",
+      "efforts" : [
+        {
+          "cost" : "$42.56",
+          "first" : "≈1.6s",
+          "known" : true,
+          "name" : "medium",
+          "requests" : "856",
+          "speed" : "≈67",
+          "tokens" : "90.1M"
+        }
+      ],
+      "first" : "≈1.6s",
+      "id" : "claude|claude-sonnet-5-6",
+      "look" : "color",
+      "name" : "Sonnet 5.6",
+      "requests" : "856",
+      "speed" : "≈67",
+      "tokens" : "90.1M",
+      "tool" : "claude"
+    }
+  ],
+  "ticks" : [
+    {
+      "label" : "95%",
+      "value" : 0.94999999999999996
+    },
+    {
+      "label" : "97.5%",
+      "value" : 0.97499999999999998
+    },
+    {
+      "label" : "100%",
+      "value" : 1
+    }
+  ],
+  "tiles" : [
+    {
+      "detail" : "输出 11.3M",
+      "title" : "Tokens",
+      "value" : "1.81B"
+    },
+    {
+      "detail" : "每次 $0.059",
+      "title" : "费用",
+      "value" : "$1,037.05"
+    },
+    {
+      "detail" : "每次 ≈11 秒",
+      "title" : "请求",
+      "value" : "17,652"
+    },
+    {
+      "detail" : "命中 1.76B",
+      "title" : "缓存命中率",
+      "value" : "97.6%"
+    },
+    {
+      "detail" : "输出速度",
+      "title" : "TPS",
+      "value" : "≈63 tok/s"
+    },
+    {
+      "detail" : "首字延迟",
+      "title" : "TTFT",
+      "value" : "≈1.8 秒"
+    }
+  ],
+  "unit" : "按天"
+}

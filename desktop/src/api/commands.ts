@@ -1,8 +1,8 @@
 // 页面可以调用的全部命令。名称须与 src-tauri/commands.txt 一致（由测试核对）；参数在 Rust 中为同名的 snake_case。
 // 失败时抛出 ErrorInfo。各命令的含义与所属窗口见 DESIGN.md 第 3 节。
 import type {
-  AppInfo, BackupState, CatalogConfig, CatalogPage, CatalogQuery, CatalogState, CcSwitchResult, ControlResult, Form, FormValue, GlassBlock, ImportResult, LinkTarget,
-  LoginItemState, MainPage, Navigation, NotifyState, Outcome, PanelState, PerformanceState, PhoneState, PricingRow, ProcessAction, ProcessTarget, RequestPage, SessionsState, SettingsState,
+  AppInfo, BackupState, CatalogConfig, CatalogPage, CatalogPick, CatalogQuery, CatalogState, CatalogSyncResult, CcSwitchResult, ControlResult, Form, FormValue, GlassBlock, ImportResult, LinkTarget,
+  LoginItemState, MainPage, Navigation, NotifyState, Outcome, PanelState, PerformanceState, PhoneState, PricingRow, PricingTable, ProcessAction, ProcessTarget, RequestPage, SessionsState, SettingsState,
   SyncReport, ThemeChange, ThemeEditor, ThemeState, ToolIcon, UiPatch, UiState, UsageQuery, UsageReport, UsageStatus,
 } from "./types";
 
@@ -61,7 +61,7 @@ export interface Commands {
   usage_refresh_rates: { args: None; result: null };
 
   // 定价
-  pricing_list: { args: None; result: PricingRow[] };
+  pricing_list: { args: None; result: PricingTable };
   pricing_save: { args: { row: PricingRow }; result: null };
   pricing_delete: { args: { id: string }; result: null };
   pricing_reload: { args: None; result: null };
@@ -69,9 +69,10 @@ export interface Commands {
   catalog_get: { args: None; result: CatalogState };
   catalog_load: { args: { force: boolean }; result: null };
   catalog_search: { args: { query: CatalogQuery }; result: CatalogPage };
+  catalog_pick: { args: { draft: CatalogConfig; pick: CatalogPick }; result: CatalogConfig };
   catalog_import: { args: { keys: string[] }; result: number };
   catalog_configure: { args: { config: CatalogConfig }; result: CatalogState };
-  catalog_sync: { args: None; result: number };
+  catalog_sync: { args: None; result: CatalogSyncResult };
 
   // 手机访问
   phone_get: { args: None; result: PhoneState };

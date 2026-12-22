@@ -16,6 +16,14 @@ func testSettings() {
     check(older?.panel.fonts == AppSettings.TextSize.large.fonts && older?.panel.width == 560 && AppSettings.merge(Data("{\"panel\":{\"width\":500,\"textSize\":\"small\"}}".utf8))?.panel.width == 500, "沿用早先版本的文字大小")
     var wild = AppSettings(); wild.watch.cpuPercent = 9000; wild.panel.width = 1; wild.panel.pages = []; wild.menuBar.items = [.cpu, .cpu]; wild.clamp()
     check(wild.watch.cpuPercent == 100 && wild.panel.width == 420 && wild.panel.pages == [.sessions] && wild.menuBar.items == [.cpu], "超出范围的数值予以修正")
+    // 桌面版（Windows 与 Linux）的设置文件与本应用的导出文件格式相同，可直接相互导入
+    let samples = (#filePath as NSString).deletingLastPathComponent + "/../desktop/fixtures/settings/"
+    let traveled = ["desktop", "macos"].map { name -> Bool in
+        guard let file = Files.json(samples + name + ".json"), let app = file["app"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) }), let usage = file["usage"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) }),
+              let settings = AppSettings.merge(app), let stats = try? JSONDecoder().decode(UsageSettings.self, from: usage), let first = (try? JSONEncoder().encode(settings)).flatMap(Files.json), let second = (try? JSONEncoder().encode(stats)).flatMap(Files.json) else { return false }
+        return NSDictionary(dictionary: file).isEqual(to: ["app": first, "usage": second, "version": 1])
+    }
+    check(traveled == [true, true], "桌面版的设置文件导入再导出后内容相同 \(traveled)")
     var watch = AppSettings.Watch(); AppSettings.Preset.full.apply(to: &watch)
     check(AppSettings.Preset.current(watch) == .full && AppSettings.Preset.current(AppSettings.Watch()) == .notify, "识别快捷设置")
     watch.leftover = .pause

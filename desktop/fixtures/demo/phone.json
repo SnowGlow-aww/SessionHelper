@@ -1,0 +1,39 @@
+{
+  "address" : "https://sessions-4f2a.local:8443",
+  "certificate" : {
+    "fingerprint" : "0B 30 55 7A 9F C4 E9 0E 33 58 7D A2 C7 EC 11 36 5B 80 A5 CA EF 14 39 5E 83 A8 CD F2 17 3C 61 86",
+    "name" : "Sessions Helper sessions-4f2a.local"
+  },
+  "damaged" : false,
+  "devices" : [
+    {
+      "added" : 1796939948509,
+      "host" : "sessions-4f2a.local",
+      "id" : "d1",
+      "lastUsed" : 1797933548509,
+      "name" : "iPhone",
+      "receives" : true
+    },
+    {
+      "added" : 1797717548509,
+      "host" : "sessions-4f2a.local",
+      "id" : "d2",
+      "lastUsed" : 1797965948509,
+      "name" : "Android 手机",
+      "receives" : false
+    }
+  ],
+  "firewall" : "open",
+  "firewallHint" : null,
+  "host" : "sessions-4f2a.local",
+  "justAdded" : null,
+  "offering" : {
+    "code" : null,
+    "problem" : null,
+    "status" : "off"
+  },
+  "pairing" : null,
+  "problem" : null,
+  "status" : "running",
+  "unsaved" : null
+}

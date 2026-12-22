@@ -1,0 +1,21 @@
+{
+  "fields" : [
+    "at",
+    "startedAt",
+    "lastActivity",
+    "stateSince",
+    "endsAt",
+    "start",
+    "end",
+    "firstAt",
+    "lastAt",
+    "lastSync",
+    "fetchedAt",
+    "expires",
+    "added",
+    "lastUsed",
+    "last"
+  ],
+  "now" : 1797976748509,
+  "offset" : -14400000
+}

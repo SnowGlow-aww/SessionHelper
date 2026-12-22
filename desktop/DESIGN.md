@@ -9,8 +9,9 @@
 | `src/api/commands.ts`、`events.ts` | 每个命令与事件的参数、返回值 |
 | `src-tauri/commands.txt` | 命令名单，`build.rs` 据此登记权限 |
 | `src-tauri/src/sys/mod.rs` | 与操作系统打交道的接口（trait） |
+| `src-tauri/src/*/mod.rs` | 各部分对内公开的函数，签名与说明以代码中的为准；`cargo doc --no-deps` 可查看 |
 
-标记：**〔测〕** 为依据文档或源码得出、须在真机上核对的；没有标记的平台细节取自官方文档或公开源码。目前没有在 Windows 或 Linux 上运行过任何代码。“原版”指仓库中的 macOS 版，路径从仓库根目录算起。
+标记：**〔测〕** 为依据文档或源码得出、须在真机上核对的；没有标记的平台细节取自官方文档或公开源码。目前没有在 Windows 或 Linux 上运行过任何代码；契约阶段已在 macOS 上编译、测试并以演示模式启动，另以两个系统为目标通过了类型检查（C 依赖以空的编译器代替）。“原版”指仓库中的 macOS 版，路径从仓库根目录算起。
 
 ---
 
@@ -57,7 +58,7 @@
 
 ### 1.4 液态玻璃
 
-一律使用 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（MIT），固定在提交 `eb79ea775ff7f099145a2731c4468dc756337fbf`（3.4.26）。它不是 npm 包，按其规则把所需文件**原样**复制到 `src/glass/kit/`，由测试核对摘要；样式只通过属性调整，不改源文件。npm 上名称相近的包都不是它。
+一律使用 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（MIT），固定在提交 `eb79ea775ff7f099145a2731c4468dc756337fbf`（3.4.26）。它不是 npm 包，按其规则把所需文件**原样**复制到 `src/glass/kit/`，由 `scripts/kit.py` 与测试核对摘要；样式只通过属性调整，不改源文件。文件已在契约阶段复制。npm 上名称相近的包都不是它。
 
 所需文件（已用本方案的依赖版本通过类型检查与打包）：
 
@@ -79,7 +80,7 @@ controls/Switch.tsx  controls/shared.ts  controls/glass/{draw,physics,refraction
 | 圆形、胶囊按钮 | 自己的 `<button>` 加 `GlassLayer` | `pull={false}` |
 | 主要按钮 | 同上，`material="tinted"`，颜色取 `--accent-text` | `inner: 0, reflection: 0, shadow: 0.5` |
 | 开关 | `controls/Switch` | 颜色传入换算后的 rgb，不能传 CSS 变量；`label=""`，外层另加 `<label>` 供读屏 |
-| 下拉 | UI SDK 的 `Select` 加 `GlassPopupAnchor`、`GlassPopupSurface` | `matchWidth` |
+| 下拉 | UI SDK 的 `Select` 加 `GlassPopupAnchor`、`GlassPopupSurface`，两者共用 `useGlassPopup()` 的结果 | `useGlassPopup({ matchWidth: true })` |
 | 菜单、弹出说明、日期选择 | `GlassMenu`、`GlassPopover` | — |
 | 对话框 | `GlassDialog`（确认用 `alert`） | `tint={0.85}` |
 | 标签 | 可点按的筛选标签与“Ultracode”“已暂停”等：`material="tinted"`，不取页面图像，`swell` 只给可点按的。同屏超过 12 个时，其后的用 CSS | — |
@@ -131,15 +132,17 @@ dark  = { bendMode: "bezel", bendDepth: 0.55, refraction: 2.4, dispersion: 0.35,
 ```
 desktop/
   package.json vite.config.ts tsconfig.json index.html          (contract)
-  locales/en.json                由原版的 English*.swift 生成     (contract)
-  locales/<部分>.en.json         桌面版另有的文字，各部分一份，优先于上一文件
+  locales/en.json recorded.json  由原版的 English*.swift 生成；后者为会存盘的文字     (contract)
+  locales/<部分>.en.json         桌面版另有的文字，各部分一份，优先于上述文件；desktop.en.json 属 contract
   fixtures/                      演示与测试数据，两端共用         (contract；各部分可在自己的子目录中增加)
-  scripts/                       生成词典、图标，核对复制的文件   (contract)
+  scripts/                       生成词典、图标与 fixtures，核对复制的文件   (contract)
   src-tauri/
     Cargo.toml build.rs commands.txt tauri*.conf.json capabilities/ permissions/   (contract)
     src/lib.rs main.rs contract.rs                              (contract)
     src/context.rs               各部分的实例与状态通道           (contract)
-    src/i18n.rs                  词典与 t!                       (contract)
+    src/i18n.rs                  词典与 t!、tc!、recorded!        (contract)
+    src/files.rs                 数据文件夹的位置、原子替换       (contract)
+    src/demo.rs                  读取 fixtures/demo/，各模块的空实现与 --demo 都由此取得内容   (contract)
     src/settings/                读写、合并、限制、界面记忆       (contract)
     src/sys/mod.rs sys/demo.rs   接口与演示实现                   (contract)
     src/sys/linux/                                              (linux)
@@ -148,13 +151,14 @@ desktop/
     src/watch/                   attribution watchdog pauses control monitor log   (watch)
     src/alerts/                  tracker notes tokens            (watch)
     src/usage/                   store model buckets axis format rates catalog pricing cc_switch   (usage)
-    src/form/ themes/ icons/     设置清单、主题、工具图标         (phone)
+    src/form/ themes/ icons/     设置清单、主题、工具图标         (phone；内置主题、颜色换算与 theme_state 已由 contract 完成)
     src/phone/                   server certificate passkeys push mdns data access   (phone)
     src/backup/                                                 (shell)
     src/shell/                   生命周期、窗口、面板定位、托盘内容、演示与截图、命令行   (shell)
     src/commands/                每个部分一个文件                 (见 3.1 的“负责”)
   src/
     main.tsx api/ i18n/ lib/     入口、命令、演示数据、词典、写法  (contract)
+    glass/kit/                   原样复制的玻璃源文件             (contract)
     glass/ ui/ styles/ app/      玻璃、部件、样式、状态与设置清单的绘制   (ui-base)
     panel/                       面板                            (ui-base)
     main/ usage/                 主窗口、用量、定价、设置中的专用部件     (ui-main)
@@ -181,8 +185,9 @@ desktop/
 
 ### 2.3 Rust 端的结构
 
-- **`context.rs`**：`App` 结构持有各部分的实例，由 Tauri 以 `State<'_, App>` 传给命令。
-- **状态通道**：每一份状态是一个 `tokio::sync::watch::Receiver<Arc<T>>`，`T` 即 `events.ts` 中的类型。拥有者更新，`shell` 统一转发到窗口，其他部分（手机、托盘）直接订阅同一通道。内容与上次相同时不发出。
+- **`context.rs`**：`App` 持有各部分的实例并把它们连接起来，由 Tauri 以 `State<'_, App>` 传给命令；复制它只增加引用计数。它不含窗口，因此测试以 `App::demo(sys::demo::system())` 建立，不需要 Tauri。
+- **状态通道**：每一份状态由 `context::State<T>` 持有，以 `watch::Receiver<Arc<T>>` 订阅，`T` 即 `events.ts` 中的类型。拥有者以 `set` 或 `change` 更新，内容与上次相同时不发出，`revision` 由它维护；`shell/forward.rs` 统一转发到窗口，其他部分（手机、托盘）直接订阅同一通道。
+- **演示的系统**：`sys/demo.rs` 的 `Machine` 是一台虚构的电脑，其中的进程由测试自行增减，暂停、结束等只改变这份清单；各部分的单元测试都以它代替真实系统。
 - **线程**：
 
 | 工作 | 所在 |
@@ -196,57 +201,64 @@ desktop/
 
 - 命令一律 `async`；阻塞的工作放入 `spawn_blocking`（非 `async` 的命令会占用主线程）。
 - **启动次序不可变**：单实例 → 换入待恢复的备份 → 读设置 → 打开用量数据库 → 恢复上次留下的暂停清单 → 托盘 → 扫描与采样 → 手机服务。
-- **退出次序**：停止看护 → 恢复全部已暂停的进程 → 停止手机服务 → 退出。`ShellEvent::Ending`（关机、注销、SIGTERM）同样如此，且须在返回系统之前完成。所有窗口都关闭不等于退出（在 `ExitRequested` 中阻止）。
+- **退出次序**：停止看护 → 恢复全部已暂停的进程 → 停止手机服务 → 退出。`ShellEvent::Ending`（关机、注销、SIGTERM）同样如此，且须在返回系统之前完成：发出者随即以 `Ending::wait` 等待，时限短于系统给出的时间。所有窗口都关闭不等于退出（在 `ExitRequested` 中阻止）。
 
-各部分对 Rust 内部公开的接口如下，由 `contract` 先写成空实现：
+各部分对 Rust 内部公开的接口已写成空实现，返回演示数据，因此从契约阶段起应用即可启动、界面即可取数。实现时保留签名，把函数体换掉即可；需要更改签名的，按 6.2 的办法处理。主要的几处：
 
 ```rust
-// settings：唯一可以改动设置的入口；保存前限制取值，写入为原子替换
+// settings（已完成）：唯一可以改动设置的入口；保存前限制取值，写入为原子替换
 impl Store {
-    fn get(&self) -> Arc<SettingsState>;
-    fn watch(&self) -> watch::Receiver<Arc<SettingsState>>;
+    fn get(&self) -> Arc<SettingsState>;   fn watch(&self) -> watch::Receiver<Arc<SettingsState>>;
     fn update(&self, change: impl FnOnce(&mut AppSettings, &mut UsageSettings)) -> Reply<()>;
+    fn export(&self) -> String;            fn import(&self, data: &[u8], home: &Path) -> Option<Reply<Vec<String>>>;   fn reset(&self) -> Reply<()>;
 }
-fn merge(given: &Value) -> Option<AppSettings>;            fn clamp(settings: &mut AppSettings);
-fn matches(name: &str, patterns: &[String]) -> bool;       fn in_quiet_hours(alerts: &Alerts, at: Millis) -> bool;
+fn merge(given: &Value) -> Option<AppSettings>;   fn clamp(settings: &mut AppSettings);   fn preset(watch: &Watch) -> Option<Preset>;
+fn matches(name: &str, patterns: &[String]) -> bool;   fn in_quiet_hours(alerts: &Alerts, at: Millis) -> bool;   // 名称一律传 raw_name
 
-// sources
-struct Snapshot { sessions: Vec<Session>, hidden: Vec<Session> }
-impl Scanner { fn new(system: &System) -> Self;  fn scan(&mut self, settings: &AppSettings, now: Millis) -> Snapshot; }
-impl SessionNames { fn names(&mut self, sessions: &[(String, String)]) -> HashMap<String, NameEntry>; }   // NameEntry { name, link }
-fn summary(sessions: &[Session]) -> SessionsSummary;       fn model_name(raw: Option<&str>) -> String;
+// sources：Sessions 建立扫描线程，每次扫描后调用 each（先提醒、后采样，由 App 接好）
+impl Sessions { fn start(system: &System, settings: Arc<Store>, each: impl FnMut(Arc<Snapshot>) + Send + 'static) -> Arc<Self>;
+                fn state(&self) -> …SessionsState;   fn snapshot(&self) -> …Snapshot;   fn link(&self, id) -> Option<String>;   fn cloud_link(&self, id) -> Option<String>; }
+fn summary(sessions: &[Session]) -> SessionsSummary;   fn model_name(raw: Option<&str>) -> String;   fn color(model_name: &str) -> u32;   // 三者已完成
 
 // watch
 impl Monitor {
-    fn receive(&self, snapshot: Arc<Snapshot>);            fn watch(&self) -> watch::Receiver<Arc<PerformanceState>>;
-    fn set_visible(&self, visible: bool);                  fn watch_remotely(&self);          // 手机取数后 12 秒内视同可见
-    fn control(&self, action: ProcessAction, target: ProcessTarget) -> Reply<ControlResult>;
-    fn shutdown(&self);                                    // 恢复全部，返回后才可退出
+    fn start(system: &System, settings: Arc<Store>, alerts: Arc<Alerts>, paths: &Paths) -> Arc<Self>;
+    fn receive(&self, snapshot: Arc<Snapshot>);   fn state(&self) -> …PerformanceState;   fn sample(&self) -> …Sample;   // Sample 列出全部进程，供手机与托盘
+    fn set_visible(&self, visible: bool);         fn watch_remotely(&self);          // 手机取数后 12 秒内视同可见
+    fn control(&self, action: ProcessAction, target: ProcessTarget) -> Reply<ControlResult>;   fn act(…);        // 前者来自页面，后者来自通知
+    fn shutdown(&self);                           // 恢复全部，返回后才可退出
 }
-// alerts
-impl Alerts { fn receive(&self, snapshot: &Snapshot);  fn notice(&self, notice: Notice);  fn intervention(&self, item: &Intervention);
-              fn plain(&self, id: &str, title: String, body: String);  fn activated(&self, token: &str); }
+// alerts：点按通知的含义由 shell 执行，发往手机经由 Relay（phone::Phone 实现），因此各部分不互相引用
+trait Relay { fn reaches(&self) -> bool;   fn send(&self, message: PushMessage); }
+enum Meaning { Link(String), Performance, Control { action, keys, session, process } }
+impl Alerts { fn receive(&self, &Snapshot);   fn notice(&self, &Notice);   fn intervention(&self, &Record);   fn remind(…);   fn slipped(…);
+              fn plain(&self, id: &str, title: String, body: String, always: bool);   fn activated(&self, token: &str) -> Option<Meaning>;   fn test(&self); }
 
-// usage
+// usage：另有定价、目录、导入等，见 usage/store.rs
 impl Usage {
-    fn status(&self) -> watch::Receiver<Arc<UsageStatus>>;
-    async fn report(&self, query: UsageQuery) -> Reply<UsageReport>;     async fn requests(&self, query: UsageQuery, page: u32, size: u32) -> Reply<RequestPage>;
-    async fn sync(&self) -> Reply<SyncReport>;                           fn set_viewers(&self, count: u32);
-    async fn exclusive<T>(&self, work: impl FnOnce() -> T + Send) -> T;  // 备份在扫描之外的时间进行
+    fn status(&self) -> …UsageStatus;   fn catalog(&self) -> …CatalogState;   fn today(&self) -> Option<Today>;   fn set_viewer(&self, window: &str, visible: bool);
+    async fn report(&self, query: UsageQuery) -> Reply<UsageReport>;   async fn requests(&self, query: UsageQuery, page: u32, size: u32) -> Reply<RequestPage>;
+    async fn exclusive<T>(&self, work: impl FnOnce() -> T + Send) -> T;   // 备份在扫描之外的时间进行
 }
-mod format { fn tokens(u64) -> String; fn money(f64, u32, &Money) -> String; fn memory(u64) -> String; fn percent(f64) -> String; fn elapsed(Millis, Millis) -> String; … }
+mod format { tokens full compact short rate speed seconds first_token metric percent memory elapsed ago day moment … }   // 已完成
 
 // form、themes、icons
 fn form(app: &App, audience: Audience, section: Option<&str>) -> Form;   // Audience::{Desktop, Phone}
 fn change(app: &App, audience: Audience, path: &str, value: FormValue) -> Reply<()>;
-fn theme_state(settings: &AppSettings, block: Option<GlassBlock>) -> ThemeState;   fn css(state: &ThemeState) -> String;   // 手机的 /theme.css
-fn icon(key: &str) -> Option<ToolIcon>;
+fn theme_state(appearance: &Appearance, fonts: &Fonts, block: Option<GlassBlock>) -> ThemeState;   // 已完成
+impl Themes { fn state(&self);   fn block(&self, Option<GlassBlock>);   fn css(&self) -> String;   fn mark(&self) -> String; }        // css、mark 供手机
+impl Icons { fn state(&self);   fn file(&self, app: &str) -> Option<(&'static str, Vec<u8>)>; }
+
+// phone、backup
+impl Phone { fn open(paths: &Paths);   fn run(self: &Arc<Self>, app: WeakApp);   fn stop(&self);   fn state(&self);   … }   // 各部分建立之后才 run
+impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   async fn prepare_restore(&self, id: &str);   … }   fn finish_restore(paths: &Paths);
 ```
 
 ### 2.4 React 端的结构
 
-- **`src/api/`**：`call(名称, 参数)` 与 `listen(名称, 回调)`，全部带类型。在浏览器中打开时改用 `demo.ts`，读取 `fixtures/`，因此界面不依赖 Rust 即可开发与截图（`npm run dev`，`?window=panel` 或 `?window=main&page=usage`）。
-- **`src/app/store.ts`**：每个事件一份状态。先监听、再取初值，保留 `revision` 较大者；以 `useSyncExternalStore` 提供 `useSettings()`、`useSessions()`、`useUsageStatus()` 等。不引入状态管理库。
+- **`src/api/`**：`call(名称, 参数)` 与 `listen(名称, 回调)`，全部带类型；没有参数的命令只写名称。在浏览器中打开时改用 `demo.ts`，读取 `fixtures/`，因此界面不依赖 Rust 即可开发与截图：`npm run dev`，地址写作 `?window=panel` 或 `?window=main&page=usage&lang=en&mode=dark&theme=paper&set=panel.fonts.body:20`，全部参数见该文件开头。正式构建不含演示数据，需要时以 `VITE_DEMO=1` 构建。
+- **`src/app/store.ts`**：每个事件一份状态。先监听、再取初值，保留 `revision` 较大者；以 `useSyncExternalStore` 提供 `useSettings()`、`useSessions()`、`useUsageStatus()` 等。`main.tsx` 等 `start()` 载入本窗口的全部状态之后才绘制，因此各 `use…` 总有内容，不必处理尚未载入的情形。不引入状态管理库。
+- **`app_ready`**：由 `main.tsx` 在首次提交后调用，各窗口不必再调用。窗口此时还没有显示，`requestAnimationFrame` 不会执行，不能以它判断首次绘制。
 - **`useNow()`**：页面可见时每秒更新一次，供时长使用；隐藏时停止。
 - **用量**：`useReport(query)` 以 `query` 与 `UsageStatus.revision` 为键取数，新结果到达之前保留旧内容；较早的结果一律丢弃。
 - **图表**：自己以 SVG 绘制，不引入图表库（只有堆叠柱、曲线面积与单线三种，规则须与原版一致）。
@@ -256,7 +268,8 @@ fn icon(key: &str) -> Option<ToolIcon>;
 
 原版的 `Web/PhoneForm.swift` 把约九十项设置写成清单（路径、范围、步长、单位、依赖、核对规则）。桌面版只在 Rust 中写这一份，桌面的设置页与手机的设置页都由它绘制。
 
-- 结构为 `Form`，手机的 `GET /api/settings` 返回的就是它（`Audience::Phone`，不含 `folder`、`slot`、`pinned`）。手机页面不认识的字段与种类须忽略，因此以后可以增加。
+- 结构为 `Form`，手机的 `GET /api/settings` 返回的就是它（`Audience::Phone`，不含 `folder`、`slot`、`pinned`；由 `fixtures/phone/settings.json` 核对）。手机页面忽略不认识的字段，不认识的种类只显示其值、不可更改，因此以后可以增加。
+- 工具图标一项另有 `look`（`picture`、`mono`、`color`），手机据此决定预览的画法。
 - 桌面的清单另有：文件夹、手机访问的设置、通用页，以及 `slot`——在清单中占一个位置，由 React 放入专用部件。这样每页的次序与分组也由清单决定。
 - 桌面的节与主窗口的页对应：`theme→appearance`、`menuBar`、`panel`、`sessions`、`alerts`、`performance→watch`、`usageSettings→usage`、`phone`、`backup→backups`、`general`。
 
@@ -276,11 +289,13 @@ fn icon(key: &str) -> Option<ToolIcon>;
 
 ### 2.6 文字
 
-- 键为中文原文，插入处写作 `{0}`、`{1}`；译文可调换次序，单复数写作 `{0|agent|agents}`（`{0}` 恰为 1 时取前者）；没有译文的显示原文。规则与原版 `Live/Language.swift` 相同，Rust 的 `t!("{0} 个 workflow", n)` 与 TypeScript 的 `t("{0} 个 workflow", n)` 用同一组测试。
-- `locales/en.json` 由 `scripts/locales.py` 从原版的 `English*.swift` 生成并入库，CI 重新生成后比对；桌面版另有的文字写入各部分自己的 `<部分>.en.json`。
-- `scripts/locales.py --check` 列出 `.ts`、`.tsx`、`.rs` 中未经 `t` 的中文、缺少的译文与没有用到的译文；行尾写有“不译”的略过。
-- 会存盘或参与匹配的文字（干预原因、“已关闭的会话”）存中文原文与插入的值，显示时再译；同时能读原版写下的完整句子。
-- 发给页面的错误与说明在 Rust 端已译好。切换语言后，各状态重新发出。
+- 键为中文原文，插入处写作 `{0}`、`{1}`；译文可调换次序，单复数写作 `{0|agent|agents}`（`{0}` 恰为 1 时取前者）；没有译文的显示原文。规则与原版 `Live/Language.swift` 相同，Rust 的 `t!("{0} 个 workflow", n)` 与 TypeScript 的 `t("{0} 个 workflow", n)` 用同一组测试（`fixtures/phrases.json`）。
+- 同一个词在不同场合译法不同时另写明场合：`tc!("关闭", "状态")`、`tc("关闭", "状态")`，词典中的键为 `关闭#状态`，与原版的 `L("关闭", "状态")` 相同。
+- `locales/en.json` 由 `scripts/locales.py` 从原版的 `English*.swift` 生成并入库，CI 重新生成后比对；其中的“this Mac”一律改为“this computer”。桌面版另有的文字写入各部分自己的 `<部分>.en.json`。
+- `scripts/locales.py --check` 列出 `.ts`、`.tsx`、`.rs` 中未经 `t` 的中文、缺少的译文与没有用到的译文；行尾写有“不译”的与文件末尾的测试略过。
+- 会存盘或参与匹配的文字（干预原因、“已关闭的会话”“未命名会话”）一律存填好后的中文原文，以 `recorded!` 写成；显示时由 `i18n::recorded` 据其中的数字与工具名称找回译文，因此也能读原版写下的记录。桌面版新增的这类文字写入 `watch.en.json`，键以“记录:”开头。`Session` 的 `name` 供显示，`raw_name` 为原文：匹配隐藏、静音与不干预的名单，以及写入记录，都用后者。
+- 发给页面的错误与说明在 Rust 端已译好。切换语言后，各状态重新发出。应答手机时语言随请求而定（`Accept-Language`，设置中指定了语言的除外）：以 `i18n::answer_in` 执行，其中凡会改动应用自身的放在 `i18n::as_application` 中，由此发出的通知仍用应用的语言。
+- 用量核心的错误信息另有英文，`i18n::set_application` 会一并告知。
 
 ---
 
@@ -288,7 +303,7 @@ fn icon(key: &str) -> Option<ToolIcon>;
 
 ### 3.1 命令
 
-写法：`#[tauri::command] pub async fn usage_report(app: State<'_, App>, query: UsageQuery) -> Reply<UsageReport>`，其中 `type Reply<T> = Result<T, ErrorInfo>`；页面一侧为 `await call("usage_report", { query })`，失败时抛出 `ErrorInfo { code, message }`，`message` 可直接显示。
+写法：`#[tauri::command] pub async fn usage_report(app: State<'_, App>, query: UsageQuery) -> Reply<UsageReport>`，其中 `type Reply<T> = Result<T, ErrorInfo>`；页面一侧为 `await call("usage_report", { query })`，没有参数的写作 `await call("usage_status")`，失败时抛出 `ErrorInfo { code, message }`，`message` 可直接显示。
 
 - 类型对应：`string`↔`String`，`boolean`↔`bool`，`number`↔ 整数或 `f64`（以 `contract.rs` 为准），`X | null`↔`Option<X>`，`X[]`↔`Vec<X>`，`null`↔`()`。参数名在页面中为 camelCase，在 Rust 中为 snake_case。
 - 时刻为自 1970 年起的毫秒数。金额为美元；**只有** `UsageBar.values` 与 `Tick.value` 在指标为费用时已换算为显示币种。
@@ -320,7 +335,7 @@ fn icon(key: &str) -> Option<ToolIcon>;
 | `settings_get` | `SettingsState` | `SettingsState` | 两 | phone | 全部设置与界面语言 |
 | `settings_form` | `section: string → Form` | `section: String → Form` | 主 | phone | 一节的清单（2.5）。`state/settings` 发出后重新取 |
 | `settings_change` | `path: string; value: FormValue → null` | `path: String, value: FormValue → ()` | 主 | phone | 按清单核对后写入一项 |
-| `settings_choose` | `path: string → Outcome` | `path: String → Outcome` | 主 | phone | 在系统对话框中选取并写入：`tools.claudeFolder`、`backups.folder` 选文件夹，`appearance.icons.*` 选图片 |
+| `settings_choose` | `path: string → Outcome` | `path: String → Outcome` | 主 | phone | 在系统对话框中选取并写入：`tools.claudeFolder`、`backups.folder` 选文件夹，`appearance.icons.*` 选图片（后者尚未实现） |
 | `settings_export` | `Outcome` | `Outcome` | 主 | phone | 导出到所选文件 |
 | `settings_import` | `ImportResult` | `ImportResult` | 主 | phone | 从所选文件导入；不是设置文件时为 `invalid` |
 | `settings_reset` | `null` | `()` | 主 | phone | 恢复默认，保留天数除外 |
@@ -366,17 +381,18 @@ fn icon(key: &str) -> Option<ToolIcon>;
 
 | 命令 | TypeScript：参数 → 返回 | Rust：参数 → 返回 | 窗口 | 负责 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `pricing_list` | `PricingRow[]` | `Vec<PricingRow>` | 主 | usage | 价格表 |
+| `pricing_list` | `PricingTable` | `PricingTable` | 主 | usage | 价格表、有用量而没有价格的模型，与 `model-pricing.json` 的位置 |
 | `pricing_save` | `row: PricingRow → null` | `row: PricingRow → ()` | 主 | usage | 新增或覆盖一行；单价须为普通的非负小数 |
 | `pricing_delete` | `id: string → null` | `id: String → ()` | 主 | usage | 删除一行 |
 | `pricing_reload` | `null` | `()` | 主 | usage | 重新读入 `model-pricing.json` |
 | `pricing_reveal` | `null` | `()` | 主 | usage | 在文件管理器中显示该文件 |
 | `catalog_get` | `CatalogState` | `CatalogState` | 主 | usage | 目录的来源、同步范围与状态 |
-| `catalog_load` | `force: boolean → null` | `force: bool → ()` | 主 | usage | 载入目录；`force` 为假时六小时内不重复 |
-| `catalog_search` | `query: CatalogQuery → CatalogPage` | `query: CatalogQuery → CatalogPage` | 主 | usage | 筛选目录。没有条件时列 50 条（选择时 80），有条件时至多 200 条（选择时 300） |
+| `catalog_load` | `force: boolean → null` | `force: bool → ()` | 主 | usage | 载入目录；`force` 为假时一小时内不重复。失败时抛出，状态中的 `problem` 只用于自动同步 |
+| `catalog_search` | `query: CatalogQuery → CatalogPage` | `query: CatalogQuery → CatalogPage` | 主 | usage | 筛选目录。没有条件时列 50 条（选择时 80），有条件时至多 200 条（选择时 300）。选择时以 `draft` 传入尚未保存的勾选 |
+| `catalog_pick` | `draft: CatalogConfig; pick: CatalogPick → CatalogConfig` | `draft: CatalogConfig, pick: CatalogPick → CatalogConfig` | 主 | usage | 在选择对话框中勾选一个、全选或清空筛选结果，返回新的勾选，不保存。规则与原版 `CatalogSelection` 相同，因此页面不必自己计算 |
 | `catalog_import` | `keys: string[] → number` | `keys: Vec<String> → u32` | 主 | usage | 写入所选模型的价格，返回条数 |
 | `catalog_configure` | `config: CatalogConfig → CatalogState` | `config: CatalogConfig → CatalogState` | 主 | usage | 保存来源、自动同步与所选的模型 |
-| `catalog_sync` | `number` | `u32` | 主 | usage | 按所选范围立即同步，返回条数 |
+| `catalog_sync` | `CatalogSyncResult` | `CatalogSyncResult` | 主 | usage | 按所选范围立即同步，返回检查与更新的模型数 |
 
 **手机访问**
 
@@ -415,7 +431,7 @@ fn icon(key: &str) -> Option<ToolIcon>;
 
 | 事件 | 内容 | 发往 | 何时 |
 | --- | --- | --- | --- |
-| `state/app` | `AppInfo` | 两 | 托盘出现或消失、能力改变 |
+| `state/app` | `AppInfo` | 两 | 托盘出现或消失、能力改变（`ShellEvent::Changed`） |
 | `state/navigation` | `Navigation` | 主 | 由面板、托盘或通知要求换页 |
 | `state/panel` | `PanelState` | 面 | 显示、隐藏，或所在屏幕改变 |
 | `state/settings` | `SettingsState` | 两 | 任何设置改变，含手机所作的 |
@@ -464,16 +480,18 @@ fn icon(key: &str) -> Option<ToolIcon>;
 { "app": { "alerts": { … }, "appearance": { … }, … }, "usage": { … }, "version": 1 }
 ```
 
-- 键按字母排序，两格缩进，不转义斜杠；字段与 `AppSettings`、`UsageSettings` 一致（已逐字段核对）。
+- 键按字母排序，两格缩进，不转义斜杠；字段与 `AppSettings`、`UsageSettings` 一致（由 `fixtures/settings/` 逐字段核对，两边各有测试）。
 - 整数写作整数，不写 `5.0`；没有值的键省略，不写 `null`：`accent`、`openingPage`、`rateFetchedAt`、`rateProvider`。
 - `usage.rateFetchedAt` 是**自 2001-01-01（UTC）起的秒数**，这是 Swift 的默认写法；与 Unix 秒相差 978307200。
 - `interventions.jsonl` 的 `date` 同样如此；`id` 为大写 UUID；`starts` 为各系统启动时间的原始值（数字）。
 
 ### 4.3 读取
 
-与原版 `AppSettings.merge` 相同：以默认值为底，按“节.键”逐项覆盖，某项类型不符只丢弃该项；顶层不是对象则拒绝。列表略去不认识的元素并去重；`pages` 为空改为 `[sessions]`；主题缺少的颜色取默认主题的，没有 `id` 或 `name` 的略去；旧版的 `panel.textSize` 换算为 `fonts`。不认识的键丢弃。最后限制取值范围。
+与原版 `AppSettings.merge` 相同：以默认值为底，按“节.键”逐项覆盖，某项类型不符只丢弃该项；顶层不是对象则拒绝。`menuBar.items` 与 `panel.pages` 略去不认识的元素并去重，其余列表有一个元素类型不符即丢弃整项；`pages` 为空改为 `[sessions]`；主题缺少的颜色取默认主题的，没有 `id` 或 `name` 的略去；旧版的 `panel.textSize` 换算为 `fonts`。不认识的键丢弃。最后限制取值范围。
 
-`usage` 中没有写明 `retainDays` 时沿用现有的：缩短它会清除较早的明细。
+`usage` 的各项互不影响，`todayItems` 至多取前两项。其中没有写明 `retainDays` 时沿用现有的：缩短它会清除较早的明细。
+
+`settings.json` 无法识别时改名为 `settings.json.damaged` 保留，从默认值开始。写入失败时，更改在本次运行中仍然有效，并把原因返回页面。
 
 ### 4.4 换到另一系统时
 
@@ -485,7 +503,7 @@ fn icon(key: &str) -> Option<ToolIcon>;
 | `menuBar.symbols` | 不使用，原样保留并导出 |
 | `menuBar.style` | 仅 GNOME 的文字标签使用；其他情形隐藏该项，保留其值 |
 
-测试数据：`fixtures/settings/macos.json`（由原版导出，另含一个自定义主题与一个自选图标）须能导入并原样导出；`fixtures/settings/desktop.json` 供原版的测试读取。备份的 zip 结构不变（顶层 `SessionHelper/`），解压时拒绝越界的路径与链接。
+测试数据：`fixtures/settings/macos.json`（由原版导出，另含一个自定义主题与一个自选图标）导入后除本机没有的文件夹外原样导出；`fixtures/settings/desktop.json` 由原版的 `tests/settings.swift` 读取并核对。备份的 zip 结构不变（顶层 `SessionHelper/`），解压时拒绝越界的路径与链接。
 
 ---
 
@@ -531,10 +549,10 @@ name: desktop
 on:
   workflow_dispatch:
   pull_request:
-    paths: [desktop/**, core/**, phone/**, .github/workflows/desktop.yml]
+    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
   push:
     branches: [main]
-    paths: [desktop/**, core/**, phone/**, .github/workflows/desktop.yml]
+    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
 
 permissions:
   contents: read
@@ -688,13 +706,11 @@ jobs:
 
 ### 6.1 之前
 
-由主线完成，不属于以下各部分：
+三项均已完成：
 
-1. 把尚未合并的各线（英文界面三条、手机推送、手机页面、手机玻璃、测试）合入 `main`，再合入本分支。三条语言线对同一原文有 14 处不同译法，合并时统一，或拆成不同的键。本文引用的 `Web/WebPush.swift`、`tests/push.swift` 与 `phone.notify` 目前只在手机推送那一条线上。
-2. 手机页面与接口中固定写着“Mac”的文字改由接口给出设备名称（`GET /api/me` 增加 `device`），`phone/` 遇到不认识的设置种类时略过。
-3. 由原版以演示数据导出 `fixtures/settings/macos.json`，以及手机各接口的应答 `fixtures/phone/*.json`，供核对两边一致。
-
-第 1 项没有完成时，`contract` 可以先以现有的译文开工，合并后重新生成词典。
+1. 英文界面、手机推送、手机页面、手机玻璃与测试已合入 `main`。本文引用的 `Web/WebPush.swift`、`tests/push.swift` 与 `phone.notify` 都在主线。
+2. 手机页面与接口中不再写明是什么电脑。对本机的称呼由 `/strings.js` 给出（`window.DEVICE`，先于页面的脚本载入，因此首个请求失败时也能使用），页面文字中以 `{device}` 引用；证书页中为 `@device@`，由提供该页的一方替换，**桌面版填入设备名称时须转义 HTML**。英文的称呼连同冠词，可直接填入句中：macOS 版为“Mac”与“the Mac”，桌面版两种语言都填设备名称。设备名称改变时，页面的版本（`X-Page`）须随之改变。
+3. `scripts/fixtures.py` 以原版的源码写出 `fixtures/settings/`（默认值与导出文件）、`fixtures/phone/`（手机各接口的应答，中英文各一份）、`fixtures/format.json`（数字与时间的写法）、`fixtures/themes.json`（主题与强调色的推算）与 `fixtures/demo/`。原版的规则改变后重新运行；其中的时刻为生成时的，电脑的配置是假设的。
 
 ### 6.2 次序
 
@@ -709,30 +725,27 @@ contract ──┬─ usage ─────┐
            └─ ui-main ───┘
 ```
 
-`contract` 先行并定稿，其余九个部分同时进行，只改动各自的文件。`lib.rs`、`context.rs`、`Cargo.toml`、`package.json`、`commands.txt`、`contract.rs`、`sys/mod.rs` 在 `contract` 完成后**冻结**：确需更改的，在自己的提交说明中写明，由 `shell` 在汇总时统一改动。`shell` 自己的模块可以同时开工，最后负责把各部分接起来。
+`contract` 先行并定稿，其余九个部分同时进行，只改动各自的文件。`lib.rs`、`context.rs`、`Cargo.toml`、`package.json`、`commands.txt`、`permissions/`、`contract.rs`、`src/api/`、`sys/mod.rs` 在 `contract` 完成后**冻结**：确需更改的，在自己的提交说明中写明，由 `shell` 在汇总时统一改动。`shell` 自己的模块可以同时开工，最后负责把各部分接起来。
 
 各部分通用的验收：`cargo clippy -- -D warnings`、`tsc --noEmit` 与自己的测试通过；没有未经 `t` 的中文；没有写入 `desktop/` 以外的文件（`usage` 改 `core/`、`shell` 加工作流除外）；如实列出没有验证的部分。编译一律 `nice -n 15`，界面截图用无头浏览器。
 
 ### 6.3 各部分
 
-**1. contract：契约与骨架**
+**1. contract：契约与骨架**（已完成）
 
-- 文件：`desktop/` 根目录的配置、`locales/en.json`、`fixtures/`、`scripts/{locales,icons,kit}.py`；`src-tauri/` 的配置与 `src/{main,lib,context,i18n,contract}.rs`、`src/settings/`、`src/sys/{mod,demo}.rs`；`src/{main.tsx,api/,i18n/,lib/}`；以及其他各部分每个模块的空实现。
-- 输入：本骨架；原版 `AppSettings`、`SettingsStore`、`UsageSettings`、`Language`、`DemoSessions`、`DemoPerformance`、`DemoBackend`。
-- 输出：
-  - 可编译、可启动的空应用：全部 72 个命令已登记，返回演示数据；`cargo check` 在 macOS 上也通过（`sys/demo.rs` 用于 Windows、Linux 以外的系统与 `--demo`）。
-  - `settings/`：读写、合并、限制、界面记忆，第 4 节的全部规则与测试。
-  - `src/api/demo.ts` 与 `fixtures/demo/`：时刻以文件中的 `now` 为准整体平移；内容与原版的演示数据相同，便于并排比较。
-  - `src/lib/format.ts` 与 Rust 的 `usage::format`、`sources::model_name` 共用 `fixtures/format.json`；格式化的 TypeScript 一侧由本部分完成。
-  - 图标：`scripts/icons.py` 从 `Sources/ToolIcons.swift` 取出内置图标存为 `src-tauri/assets/icons/*.svg`；应用图标以 `tauri icon` 由 `AppIcon.icns` 生成。
-- 验收：`npm run build`、`npm test`、`cargo test` 通过；在浏览器中以演示数据打开两个窗口不报错；`macos.json` 导入再导出后内容相同。
-- 依赖：无。
+- 文件：`desktop/` 根目录的配置、`locales/{en,recorded}.json`、`locales/desktop.en.json`、`fixtures/`、`scripts/{locales,icons,kit,fixtures}.py`；`src-tauri/` 的配置与 `src/{main,lib,context,i18n,files,demo,contract}.rs`、`src/settings/`、`src/sys/{mod,demo}.rs`；`src/{main.tsx,api/,i18n/,lib/}`、`src/glass/kit/`；以及其他各部分每个模块的空实现。
+- 状态：
+  - 可启动的应用：全部 73 个命令已登记并返回演示数据，权限按窗口区分，状态改变时发出事件。`sys/demo.rs` 用于 Windows、Linux 以外的系统与 `--demo`；演示时窗口建立而不显示，页面就绪后在标准错误中写明。
+  - 已完成而不只是空实现的：`settings/`、`i18n.rs`、`files.rs`、`sys/demo.rs`、`themes/` 的内置主题与颜色换算、`usage/format.rs`、`sources` 的 `summary`、`tally`、`model_name`、`icons/` 的内置图标、`src/i18n/`、`src/lib/format.ts`、`src/api/demo.ts`。
+  - `src/app/store.ts` 的各状态、`useNow`、`useReport`、`useUi` 可直接使用。`src/ui/index.tsx` 有 6.4 的全部部件与 `src/app/index.tsx` 的 `FormView`，为没有样式的朴素实现，使 `ui-main` 不必等待；由 `ui-base` 整个替换，签名保留。
+  - `src/main/`、`src/panel/` 现为占位（`src/lib/placeholder.tsx`），`src/usage/PanelUsage.tsx` 只列出合计；两个窗口的界面完成后删除占位。
+- `fixtures/demo/` 中的时刻以 `clock.json` 的 `now` 为准整体平移到现在；用量的时段按整天平移，其日期文字不随之改变。英文时按 `en.json` 逐条替换。
 
 **2. usage：用量核心与用量**
 
 - 文件：`core/**`；`src-tauri/src/usage/`、`src/commands/{usage,pricing}.rs`；`locales/usage.en.json`。
 - 输入：第 8.8 节；原版 `Sources/Usage/`；`contract` 的类型。
-- 输出：核心库在三个系统上编译并通过测试，增加 `open`、`call` 两个 Rust 函数（C 接口与原版行为不变）；`Usage` 的全部方法；汇率、目录、价格、CC Switch 导入。
+- 输出：核心库在三个系统上编译并通过测试，增加 `open`、`call` 两个 Rust 函数（C 接口与原版行为不变）；`Usage` 的全部方法；汇率、目录、价格、CC Switch 导入。演示时的 `Usage::demo` 目前只按查询条件取现成的结果，可改为移植 `DemoBackend`。
 - 要点：`UsageReport` 是 `UsageModel` 与 `UsageBuckets`、`UsageAxis` 的移植，手机的 `/api/usage` 也由它得出；联网只有原版所列的几处，15 秒没有进展即放弃，总计 60 秒，至多 32 MB。
 - 验收：原版 `buckets.swift`、`usage/main.swift` 的各项全部移植并通过；重跑原版的 `core/build.sh` 与核心库测试；以同一份数据库，`UsageReport` 与原版手机接口的数值一致。
 - 依赖：contract。
@@ -773,7 +786,7 @@ contract ──┬─ usage ─────┐
 
 - 文件：`src-tauri/src/{form,themes,icons,phone}/`、`src/commands/{settings,theme,phone}.rs`；`locales/phone.en.json`。
 - 输入：第 2.5、7.1、8.5 节；原版 `PhoneForm`、`ThemeModel`、`ToolIcons`、`Sources/Web/`；`phone/`。
-- 输出：两种 `Audience` 的清单；`ThemeState` 与 `/theme.css`；图标；HTTPS 服务、证书、通行密钥、推送、名称应答。
+- 输出：两种 `Audience` 的清单；主题的编辑与 `/theme.css`；图标；HTTPS 服务、证书、通行密钥、推送、名称应答。
 - 验收：`phoneform.swift`、`phone.swift`、`push.swift` 全部移植；与 `fixtures/phone/*.json` 的结构一致；用 `phone/` 现有的页面在无头浏览器中走完登记、登录、三页与设置（虚拟认证器）；证书与原版逐字段对照；测试只监听 127.0.0.1。
 - 依赖：contract。用量与会话的数据取自状态通道，先以演示数据完成。
 
@@ -782,9 +795,9 @@ contract ──┬─ usage ─────┐
 - 文件：`src/{glass,ui,styles,app,panel}/`；`locales/ui.en.json`。
 - 输入：第 1.4、1.5、2.4、7 节；原版 `Parts`、`Theme`、`Views`、`Performance` 的视图。
 - 输出：
-  - `glass/`：原样复制的源文件与摘要、`look.ts`、`level.ts`。
+  - `glass/`：`look.ts`、`level.ts`（原样复制的源文件与摘要已在 `glass/kit/`）。
   - `ui/`：`Card StatTile Segments GlassButton Button PrimaryButton QuietButton Switch Select Menu Popover HelpTip Dialog Chip Badge SearchField NumberField TextField Pager DataTable ToolIcon StateDot Page Toast`，每个都有玻璃与普通两种外观。
-  - `app/`：状态、`useNow`、`useReport`、`FormView`（绘制清单，`slots` 由使用者传入）。
+  - `app/`：`FormView`（绘制清单，`slots` 由使用者传入）、把主题写入样式变量；状态与各 `use…` 已由 contract 写好，由本部分接手。
   - 面板的框架与会话、性能两页；用量页引用 `src/usage/PanelUsage.tsx`。
 - 验收：演示数据下的面板与原版截图并排比较，排版一致；玻璃三档各截一组；只用键盘可完成全部操作；会话 0、1、100 个，单会话 300 个代理，名称 200 字时不错位；面板隐藏后不再重绘。
 - 依赖：contract。
@@ -807,18 +820,22 @@ contract ──┬─ usage ─────┐
 
 ### 6.4 ui-base 提供给 ui-main 的签名
 
+部件由 `@/ui` 引入，状态与 `FormView` 由 `@/app` 引入，文字与写法由 `@/i18n`、`@/lib/format` 引入。以代码中的为准：
+
 ```ts
 Segments<T extends string>({ label, items: { value: T; title: string; icon?: ReactNode; iconOnly?: boolean; count?: number }[], value, onChange, floating?, compact?, fills? })
 GlassButton({ icon?, label, children?, busy?, disabled?, onClick })            // 只有图标时为圆形，label 供提示与读屏
 Button({ small?, danger?, busy?, … })   PrimaryButton({ … })   QuietButton({ label, … })
 Switch({ checked, onChange, label, disabled? })   Select<T extends string>({ label, value, options: Choice[], onChange, width?, disabled? })
 NumberField({ label, value, min, max, step, unit, zero?, onChange, disabled? })   SearchField({ prompt, value, onChange, onSubmit?, floating? })
-Popover({ trigger, label, children })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert? })
+Popover({ trigger, label, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert? })
 Page({ title, bar?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
 DataTable<R>({ columns: { id; title; width; help?; sorts?; cell: (row: R) => ReactNode }[], rows, rowKey, order, onOrder, isChild?, onOpen?, onDelete?, menu?, below? })
 Pager({ total, unit, page, size, sizes, onPage, onSize })   ToolIcon({ app, size })
 FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>> })
-useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup() useCatalog() useReport(query) useNow() useUi(): [UiState, (patch: UiPatch) => void]
+Menu({ trigger, label, items: MenuItem[] })   TextField({ … })   StateDot({ state, label })   Toast({ children })
+useApp() useSettings() useTheme() useIcons() useSessions() useUsageStatus() useNavigation() usePhone() useBackup() useCatalog()        // 面板另有 usePanel() usePerformance()
+useReport(query): { report, problem, loading }   useNow()   useUi(): [UiState, (patch: UiPatch) => void]
 ```
 
 ---
@@ -843,7 +860,7 @@ useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup()
 
 字号按原版 `Layout.points`：11 及以下为 `note + n − 11`，12 为 `max(note, body − 1)`，13 及以上为 `body + n − 13`；写成 `--f8` 至 `--f20` 供各处使用。列宽与行高乘以 `--scale`。
 
-主题可自由填写，写入样式之前在 Rust 端一律重新生成为 `#rrggbb[aa]`。
+主题可自由填写，写入样式之前在 Rust 端一律重新生成为 `#rrggbb[aa]`。以上颜色由 `themes::theme_state` 给出（`fixtures/themes.json` 与原版核对）；手机的 `/theme.css` 只写前十三项，另有 `--dark`、`color-scheme` 与 `--corner`。
 
 ### 7.2 排版要点
 
@@ -968,11 +985,12 @@ useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup()
 ### 8.5 手机访问
 
 - **名称**：首次开启时生成 `sessions-<四位>.local`，存入 `phone.json`，此后不变。通行密钥与证书都绑定名称，而 Windows 与 Linux 的主机名可能含中文、可能更改，也不一定有系统服务应答。以 `mdns-sd` 自行应答，排除虚拟网卡（WSL、Hyper-V、Docker）。收到 `NameChange`（重名）时停止服务并提示重新生成名称。`mdns-sd` 不支持单播应答，iPhone 能否解析须在真机确认〔测〕；不能时改为自行实现应答，不改用地址访问——通行密钥不能用于 IP 地址。
+- **页面**：文件清单以原版 `PhoneAccess.load` 为准，其中 `en.json` 与两个证书页不直接提供；`/strings.js` 由程序给出（见 6.1）。证书的名称随证书而定，说明文字以 `@name@` 代入。
 - **服务**：`hyper` 的 http1 加 `tokio-rustls`，逐项实现原版 `WebServer` 的限制：只接受私有网段的 IPv4；连接 48 条、每地址 12 条，已满时让出空闲最久的；请求头 16 KB、正文 64 KB、80 行；首个请求 10 秒、处理 30 秒、闲置 40 秒；每地址每秒约 40 次；登录类每分钟 20 次；拒绝分块传输与重复的 `Host`、`Content-Length`。TLS 1.2 以上，ALPN 只有 `http/1.1`。
 - **证书**：`rcgen` 0.14.12，与 `DER.swift` 相同：根证书以名称限制只对本机名称有效，签发五张前后衔接的证书（各 800 天，重叠 40 天）后丢弃私钥。
 - **通行密钥**：移植 `Passkeys.swift`，验签用 `ring::signature::ECDSA_P256_SHA256_ASN1`；CBOR 沿用原版限制深度与长度的小解析器，不引入库。
 - **推送**：移植 `WebPush.swift`，所需算法 `ring` 都有；以 `ureq` 发送，禁止重定向，保留推送服务的域名名单。“离开”指已锁定，或五分钟没有键盘与鼠标操作；得不到这两项时视为离开，宁可多发。
-- 启动时安装 `rustls::crypto::ring::default_provider()`，`ureq` 也用它。
+- 启动时安装 `rustls::crypto::ring::default_provider()`，`ureq` 也用它。rustls 0.23.49 把它标为弃用（不含抗量子算法），仍可使用；换用 `aws-lc-rs` 的条件见第 9 节。
 - **防火墙**：Windows 首次监听时系统会询问，点“取消”会生成阻止规则且不再询问。开启之前先在页面上说明；之后检查规则，被阻止时提供“修复”（以管理员权限运行一次 `--firewall`，只为本程序放行专用网络）。Linux 检测到 `firewalld` 或 `ufw` 时显示须执行的命令，不代为更改。能否连通以手机曾成功访问为准。
 - 与原版相同：证书下载用下一个端口，只在添加期间开放；`phone.json` 损坏时改名保留；每次添加都发通知。
 
@@ -985,7 +1003,7 @@ useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup()
 | 环境 | 行为 |
 | --- | --- |
 | KDE | `activate(x, y)` 打开面板；Wayland 下以 `gtk-layer-shell` 定位（用 `libloading` 调用 C 库，没有时按普通窗口打开） |
-| GNOME 加 AppIndicator 扩展 | 单击为菜单；`x_ayatana_label` 显示在图标旁。Wayland 不允许应用自行定位，面板当作普通小窗口打开 |
+| GNOME 加 AppIndicator 扩展 | 单击为菜单；`x_ayatana_label` 显示在图标旁（须开启 `ksni` 的 `ayatana` 特性）。Wayland 不允许应用自行定位，面板当作普通小窗口打开 |
 | 没有托盘（总线上没有 `org.kde.StatusNotifierWatcher`） | 关闭主窗口改为最小化；再次启动应用时唤出窗口；首次运行说明可安装扩展 |
 
 `ksni` 以 `assume_sni_available(true)` 启动，扩展稍后启用时图标随即出现。菜单本身要有用：列出等待处理与运行中的会话（至多八个）、代理数量，其后为“打开面板”“打开主窗口”“退出”。
@@ -1004,14 +1022,14 @@ useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup()
 
 ### 8.8 用量核心的改动（`core/`）
 
-不改则 Windows 无法编译、Linux 无法链接：
+以下四项不改则 Windows 无法编译、Linux 无法链接，已在契约阶段改好（macOS 上的测试照常通过），由 `usage` 在两个系统上核对：
 
 | 位置 | 改法 |
 | --- | --- |
 | `services/session_usage.rs` 的 QoS（约 225–257 行） | 声明与两处调用加 `cfg(target_os = "macos")`。`cargo check` 查不出来，链接时才失败。Windows 的线程不继承优先级：读取调用线程的值再设到工作线程；Linux 的新线程会继承，不必改 |
 | `database/mod.rs` 的 `PermissionsExt` | 加 `cfg(unix)` |
 | `database/mod.rs` 的 `sqlite_uri` | 先换成正斜杠，再处理前缀：`\\?\C:\x.db` → `file:///C:/x.db`；`\\?\UNC\主机\…` → `file:////主机/…`（四个斜杠）。冒号不转义。涉及 CC Switch、OpenCode、ZCode、MiniMax Code、Antigravity 五处 |
-| `services/session_usage_codex.rs` | `Cargo.toml` 补 `[target.'cfg(windows)'.dependencies] windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }` |
+| `services/session_usage_codex.rs` | `Cargo.toml` 补 `[target.'cfg(windows)'.dependencies] windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading"] }` |
 
 能编译但结果不对：
 
@@ -1019,7 +1037,7 @@ useSettings() useTheme() useUsageStatus() useNavigation() usePhone() useBackup()
 - `omp_config.rs`：Windows 不看 `XDG_DATA_HOME`。`pi_config`：接受以 `~\` 开头的路径。
 - `config.rs` 的替换文件遇 `PermissionDenied` 时稍候重试三次。
 
-供 Rust 直接调用的函数，`ffi.rs` 改为调用它们，`catch_unwind` 移到这一层：
+供 Rust 直接调用的函数，`ffi.rs` 改为调用它们，`catch_unwind` 移到这一层（`set_language` 已加入）：
 
 ```rust
 pub fn open(db_path: &Path) -> Result<(), String>;
@@ -1034,7 +1052,7 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 
 ## 9. 依赖版本
 
-取 2026-12-23 时的最新稳定版。前端的版本写死；Rust 写最低版本，由 `Cargo.lock` 固定。两个锁文件已生成：前端按此安装后通过了类型检查与打包；Rust 只解析了依赖关系（Windows 约 430 个包，Linux 约 550 个，均不含 OpenSSL 与 aws-lc），**尚未编译**。
+取 2026-12-23 时的最新稳定版。前端的版本写死；Rust 写最低版本，由 `Cargo.lock` 固定。两个锁文件已入库：前端按此安装后通过了类型检查、测试与打包；Rust 的各依赖在 macOS 上编译并运行过，另以 `x86_64-pc-windows-msvc` 与 `x86_64-unknown-linux-gnu` 为目标通过了 `cargo clippy`（C 依赖以空的编译器代替，未链接），均不含 OpenSSL 与 aws-lc。
 
 不取最新版的，及其理由：
 
@@ -1050,7 +1068,7 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 选用与不选用：
 
 - Tauri 2.13.1、React 19.3.1、TypeScript 7.1.2、Vite 8.4.5、Tailwind CSS 4.3.5（只供玻璃组件）、Vitest 5.1.2。
-- 加密一律用 `ring`；`aws-lc-rs` 在 Windows 上另需 C 与汇编工具。`rcgen` 锁定 0.14.12，其下一版接口不同。
+- 加密一律用 `ring`；`aws-lc-rs` 在 Windows 上另需 C 与汇编工具。rustls 日后去掉 `ring` 时再换。`rcgen` 锁定 0.14.12，其下一版接口不同。
 - 类型由 `ts-rs` 12 生成；`tauri-specta` 的 2.x 仍是预发布版。
 - 联网用 `ureq` 3.6，只有几处简单请求，不需要 `reqwest`。
 - 不用 `tauri-plugin-notification`（桌面没有按钮）、`tauri-plugin-sql`（会带来第二份 SQLite）、`sysinfo`、`axum`、`webauthn-rs`。

@@ -1,0 +1,34 @@
+{
+  "available" : true,
+  "ccSwitch" : true,
+  "firstScan" : false,
+  "job" : null,
+  "lastResult" : {
+    "deferred" : 0,
+    "duplicates" : 0,
+    "errors" : [
+
+    ],
+    "files" : 86,
+    "imported" : 12,
+    "skipped" : 0
+  },
+  "lastSync" : 1797976618509,
+  "money" : {
+    "currency" : "USD",
+    "fewerDigits" : 0,
+    "rate" : 1,
+    "symbol" : "$"
+  },
+  "problem" : null,
+  "rate" : {
+    "fetchedAt" : null,
+    "problem" : null,
+    "provider" : null
+  },
+  "revision" : 1,
+  "syncing" : false,
+  "today" : [
+    "$20.45"
+  ]
+}

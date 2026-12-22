@@ -111,6 +111,7 @@ impl StagedWrite {
 
 /// 写入临时文件：Unix 下 `unix_mode` 为 `None` 时沿用目标文件现有的权限位。
 /// `durable` 为真时写完先 fsync，崩溃恢复要靠这份临时文件前滚。
+#[cfg_attr(not(unix), allow(unused_variables))]
 fn stage_write(
     path: &Path,
     data: &[u8],

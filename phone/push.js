@@ -7,7 +7,7 @@
 //   Push.refresh()  登录后调用一次：先前已开启而订阅缺失或失效时补上，不询问、不报错，返回 state()
 
 window.Push = (() => {
-  const T = (text) => window.STRINGS?.[text] ?? text;
+  const T = (text) => (window.STRINGS?.[text] ?? text).replace("{device}", () => window.DEVICE ?? "");
   const supported = () => window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const installed = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
@@ -22,7 +22,7 @@ window.Push = (() => {
     let response;
     try {
       response = await fetch(path, { signal: AbortSignal.timeout(30000), ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
-    } catch { throw new Error(T("无法连接 Mac，请稍后重试")); }
+    } catch { throw new Error(T("无法连接 {device}，请稍后重试")); }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || T("请求失败，请重试"));
     return result;

@@ -46,6 +46,7 @@ pricing_reveal
 catalog_get
 catalog_load
 catalog_search
+catalog_pick
 catalog_import
 catalog_configure
 catalog_sync

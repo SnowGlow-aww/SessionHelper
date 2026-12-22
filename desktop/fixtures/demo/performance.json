@@ -1,0 +1,241 @@
+{
+  "cores" : 10,
+  "history" : [
+    {
+      "at" : 1797976509617,
+      "automatic" : true,
+      "id" : "history-1",
+      "kind" : "pause",
+      "memory" : 6186598400,
+      "reason" : "系统内存吃紧，且该进程的内存持续增长",
+      "session" : "文档站改版",
+      "title" : "已暂停 node · 文档站改版"
+    }
+  ],
+  "measured" : true,
+  "memory" : 34359738368,
+  "paused" : [
+    {
+      "at" : 1797976509617,
+      "count" : 1,
+      "endsAt" : null,
+      "id" : "paused-1",
+      "memory" : 6186598400,
+      "process" : "node",
+      "reason" : "系统内存吃紧，且该进程的内存持续增长",
+      "session" : "文档站改版"
+    }
+  ],
+  "pressure" : {
+    "level" : "normal",
+    "percent" : 38,
+    "text" : "内存压力 38%"
+  },
+  "revision" : 1,
+  "rows" : [
+    {
+      "figures" : {
+        "cpu" : 441.19999999999999,
+        "gpu" : 0,
+        "memory" : 2766143488
+      },
+      "id" : "4101",
+      "name" : "重构登录流程",
+      "otherFigures" : {
+        "cpu" : 0,
+        "gpu" : 0,
+        "memory" : 0
+      },
+      "others" : 0,
+      "processes" : [
+        {
+          "figures" : {
+            "cpu" : 412,
+            "gpu" : 0,
+            "memory" : 1929379840
+          },
+          "isCommand" : true,
+          "key" : {
+            "pid" : 4210,
+            "started" : "4210"
+          },
+          "name" : "swift-frontend",
+          "paused" : false
+        },
+        {
+          "figures" : {
+            "cpu" : 23,
+            "gpu" : 0,
+            "memory" : 325058560
+          },
+          "isCommand" : true,
+          "key" : {
+            "pid" : 4211,
+            "started" : "4211"
+          },
+          "name" : "swift-build",
+          "paused" : false
+        },
+        {
+          "figures" : {
+            "cpu" : 6,
+            "gpu" : 0,
+            "memory" : 440401920
+          },
+          "isCommand" : false,
+          "key" : {
+            "pid" : 4101,
+            "started" : "4101"
+          },
+          "name" : "claude",
+          "paused" : false
+        },
+        {
+          "figures" : {
+            "cpu" : 0.20000000000000001,
+            "gpu" : 0,
+            "memory" : 71303168
+          },
+          "isCommand" : false,
+          "key" : {
+            "pid" : 4120,
+            "started" : "4120"
+          },
+          "name" : "node",
+          "paused" : false
+        }
+      ],
+      "tool" : "claude"
+    },
+    {
+      "figures" : {
+        "cpu" : 2,
+        "gpu" : 0,
+        "memory" : 6595543040
+      },
+      "id" : "4102",
+      "name" : "文档站改版",
+      "otherFigures" : {
+        "cpu" : 0,
+        "gpu" : 0,
+        "memory" : 0
+      },
+      "others" : 0,
+      "processes" : [
+        {
+          "figures" : {
+            "cpu" : 0,
+            "gpu" : 0,
+            "memory" : 6186598400
+          },
+          "isCommand" : true,
+          "key" : {
+            "pid" : 4305,
+            "started" : "4305"
+          },
+          "name" : "node",
+          "paused" : true
+        },
+        {
+          "figures" : {
+            "cpu" : 2,
+            "gpu" : 0,
+            "memory" : 408944640
+          },
+          "isCommand" : false,
+          "key" : {
+            "pid" : 4102,
+            "started" : "4102"
+          },
+          "name" : "claude",
+          "paused" : false
+        }
+      ],
+      "tool" : "claude"
+    },
+    {
+      "figures" : {
+        "cpu" : 1,
+        "gpu" : 0,
+        "memory" : 272629760
+      },
+      "id" : "4103",
+      "name" : "修复分页边界",
+      "otherFigures" : {
+        "cpu" : 0,
+        "gpu" : 0,
+        "memory" : 0
+      },
+      "others" : 0,
+      "processes" : [
+        {
+          "figures" : {
+            "cpu" : 1,
+            "gpu" : 0,
+            "memory" : 272629760
+          },
+          "isCommand" : false,
+          "key" : {
+            "pid" : 4103,
+            "started" : "4103"
+          },
+          "name" : "codex",
+          "paused" : false
+        }
+      ],
+      "tool" : "codex"
+    },
+    {
+      "figures" : {
+        "cpu" : 92,
+        "gpu" : 46,
+        "memory" : 2736783360
+      },
+      "id" : "4104",
+      "name" : "图表配色方案",
+      "otherFigures" : {
+        "cpu" : 0,
+        "gpu" : 0,
+        "memory" : 0
+      },
+      "others" : 0,
+      "processes" : [
+        {
+          "figures" : {
+            "cpu" : 88,
+            "gpu" : 46,
+            "memory" : 2411724800
+          },
+          "isCommand" : true,
+          "key" : {
+            "pid" : 4410,
+            "started" : "4410"
+          },
+          "name" : "python3.13",
+          "paused" : false
+        },
+        {
+          "figures" : {
+            "cpu" : 4,
+            "gpu" : 0,
+            "memory" : 325058560
+          },
+          "isCommand" : false,
+          "key" : {
+            "pid" : 4104,
+            "started" : "4104"
+          },
+          "name" : "agy",
+          "paused" : false
+        }
+      ],
+      "tool" : "antigravity"
+    }
+  ],
+  "swap" : 1610612736,
+  "total" : {
+    "cpu" : 536.20000000000005,
+    "gpu" : 46,
+    "memory" : 12371099648
+  }
+}

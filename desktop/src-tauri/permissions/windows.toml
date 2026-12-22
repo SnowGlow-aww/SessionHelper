@@ -10,7 +10,7 @@ permissions = [
   "allow-theme-delete", "allow-glass-block", "allow-icons-get", "allow-sessions-get", "allow-session-open", "allow-usage-status",
   "allow-usage-watch", "allow-usage-report", "allow-usage-requests", "allow-usage-sync", "allow-usage-rebuild-codex", "allow-usage-import-cc-switch",
   "allow-usage-adopt-cc-switch", "allow-usage-refresh-rates", "allow-pricing-list", "allow-pricing-save", "allow-pricing-delete",
-  "allow-pricing-reload", "allow-pricing-reveal", "allow-catalog-get", "allow-catalog-load", "allow-catalog-search", "allow-catalog-import",
+  "allow-pricing-reload", "allow-pricing-reveal", "allow-catalog-get", "allow-catalog-load", "allow-catalog-search", "allow-catalog-pick", "allow-catalog-import",
   "allow-catalog-configure", "allow-catalog-sync", "allow-phone-get", "allow-phone-pair", "allow-phone-pair-end", "allow-phone-offer",
   "allow-phone-save-certificate", "allow-phone-rename", "allow-phone-remove", "allow-phone-sign-out", "allow-phone-firewall", "allow-backup-get",
   "allow-backup-refresh", "allow-backup-create", "allow-backup-restore", "allow-backup-reveal", "allow-notify-get", "allow-notify-settings",

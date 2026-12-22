@@ -1,0 +1,13 @@
+{
+ "Claude Code 的数据文件夹“{0}”在本机不存在，已改用默认位置": "The Claude Code data folder “{0}” doesn’t exist on this computer. The default location is used instead.",
+ "即时消息": "Instant Message",
+ "图片": "Images",
+ "备份文件夹“{0}”在本机不存在，须重新选择": "The backup folder “{0}” doesn’t exist on this computer. Choose another one.",
+ "本系统不支持此操作": "This system doesn’t support this operation.",
+ "正在进行同类操作，请稍候": "The same operation is already in progress. Please wait.",
+ "此会话没有可以打开的链接": "This session has no link to open.",
+ "没有找到此项，请刷新后再试": "This item wasn’t found. Refresh and try again.",
+ "短信": "Text Message",
+ "设置未能保存：{0}": "Couldn’t save the settings: {0}",
+ "邮件": "Mail"
+}
