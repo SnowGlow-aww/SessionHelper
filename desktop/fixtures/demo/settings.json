@@ -75,7 +75,7 @@
     },
     "phone" : {
       "canChange" : true,
-      "enabled" : false,
+      "enabled" : true,
       "loginDays" : 30,
       "notify" : "always",
       "port" : 8443

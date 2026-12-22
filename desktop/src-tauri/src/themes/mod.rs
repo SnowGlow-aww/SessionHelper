@@ -1,11 +1,11 @@
 //! 主题：内置的五种、自定义主题、强调色，以及由此得出的样式变量。移植自 macOS 版的 `Live/ThemeModel.swift`。
 //!
-//! 颜色换算与 [`theme_state`] 已完成；[`Themes`] 的编辑（复制、更改、对比度提示）与手机的 `/theme.css` 由“phone”部分实现。
+//! [`Themes`] 持有当前外观的状态，并负责自定义主题的编辑（复制、更改、对比度提示）与手机的 `/theme.css`。
 
 pub mod colors;
 
 use crate::context::{Reply, State};
-use crate::contract::{Appearance, Fonts, GlassBlock, GlassState, Palette, Series, Theme, ThemeChange, ThemeEditor, ThemeState};
+use crate::contract::{Appearance, AppearanceMode, ErrorCode, ErrorInfo, Fonts, GlassBlock, GlassState, Palette, Series, Side, Slot, SlotValue, Theme, ThemeChange, ThemeEditor, ThemeState};
 use crate::settings::Store;
 use crate::sys::System;
 use crate::t;
@@ -188,33 +188,167 @@ impl Themes {
     }
 
     /// 自定义主题的各色与对比度提示；内置主题为 `Disabled`
-    pub fn edit(&self, _id: &str) -> Reply<ThemeEditor> {
-        Ok(crate::demo::theme_editor())
+    pub fn edit(&self, id: &str) -> Reply<ThemeEditor> {
+        custom(&self.settings.get().app.appearance, id).map(editor)
     }
 
     /// 复制当前主题（含强调色）并选用，返回新主题
     pub fn duplicate(&self) -> Reply<ThemeEditor> {
-        Ok(crate::demo::theme_editor())
+        let mut result = Err(ErrorInfo::not_found());
+        let saved = self.settings.update(|app, _| {
+            let appearance = &mut app.appearance;
+            let base = t!("{0} 副本", title(selected(appearance)));
+            let taken = |name: &String| all(appearance).any(|theme| title(theme) == *name);
+            let name = std::iter::once(base.clone()).chain((2..).map(|number| format!("{base} {number}"))).find(|name| !taken(name)).unwrap_or(base);
+            let copy = Theme { id: uuid::Uuid::new_v4().to_string().to_uppercase(), name, ..current(appearance) };
+            result = Ok(editor(&copy));
+            (appearance.theme, appearance.accent) = (copy.id.clone(), None);
+            appearance.themes.push(copy);
+        });
+        self.finish(saved, result)
     }
 
-    pub fn change(&self, _id: &str, _change: ThemeChange) -> Reply<ThemeEditor> {
-        Ok(crate::demo::theme_editor())
+    pub fn change(&self, id: &str, change: ThemeChange) -> Reply<ThemeEditor> {
+        custom(&self.settings.get().app.appearance, id)?;
+        let mut result = Err(ErrorInfo::not_found());
+        let saved = self.settings.update(|app, _| {
+            if let Some(theme) = app.appearance.themes.iter_mut().find(|theme| theme.id == id) {
+                result = apply(theme, change).map(|()| editor(theme));
+            }
+        });
+        self.finish(saved, result)
     }
 
     /// 删除自定义主题；正在使用的改用默认主题
-    pub fn delete(&self, _id: &str) -> Reply<()> {
-        Ok(())
+    pub fn delete(&self, id: &str) -> Reply<()> {
+        custom(&self.settings.get().app.appearance, id)?;
+        let saved = self.settings.update(|app, _| {
+            app.appearance.themes.retain(|theme| theme.id != id);
+            if app.appearance.theme == id {
+                app.appearance.theme = STANDARD.into();
+            }
+        });
+        self.finish(saved, Ok(()))
+    }
+
+    fn finish<T>(&self, saved: Reply<()>, result: Reply<T>) -> Reply<T> {
+        self.refresh();
+        result.and_then(|value| saved.map(|()| value))
     }
 
     /// 手机的 `/theme.css`：变量、`--dark`、`color-scheme` 与圆角，按 mode 写为一组或两组
     pub fn css(&self) -> String {
-        String::new()
+        css(&self.settings.get().app.appearance)
     }
 
-    /// 主题或图标改变后随之改变，手机据此重新载入样式
+    /// 主题改变后随之改变，手机据此重新载入样式；图标另见 `Icons::mark`
     pub fn mark(&self) -> String {
-        String::new()
+        crate::phone::digest(self.css().as_bytes())
     }
+}
+
+/// 只写手机页面用到的十三种颜色，次序与原版相同
+fn css(appearance: &Appearance) -> String {
+    let theme = current(appearance);
+    let rules = |p: &Palette, dark: bool| {
+        let colors = [
+            ("ground", &p.ground), ("surface", &p.surface), ("text", &p.text), ("secondary", &p.secondary), ("tertiary", &p.tertiary), ("line", &p.line), ("selection", &p.selection),
+            ("accent", &p.accent), ("accent-text", &p.accent_text), ("running", &p.running), ("background", &p.background), ("waiting", &p.waiting), ("idle", &p.idle),
+        ];
+        let colors: String = colors.into_iter().map(|(name, color)| format!("--{name}:{};", safe(color))).collect();
+        format!("{colors}--dark:{};color-scheme:{};", u8::from(dark), if dark { "dark" } else { "light" })
+    };
+    let (light, dark) = (rules(&theme.light, false), rules(&theme.dark, true));
+    let text = match appearance.mode {
+        AppearanceMode::Light => format!(":root{{{light}}}"),
+        AppearanceMode::Dark => format!(":root{{{dark}}}"),
+        AppearanceMode::System => format!(":root{{{light}}}@media(prefers-color-scheme:dark){{:root{{{dark}}}}}"),
+    };
+    format!("{text}:root{{--corner:{}px}}", theme.corner.clamp(0, 28))
+}
+
+fn custom<'a>(appearance: &'a Appearance, id: &str) -> Reply<&'a Theme> {
+    if BUILT_IN.iter().any(|theme| theme.id == id) {
+        return Err(ErrorInfo::new(ErrorCode::Disabled, t!("内置主题不可修改，请先复制")));
+    }
+    appearance.themes.iter().find(|theme| theme.id == id).ok_or_else(ErrorInfo::not_found)
+}
+
+fn apply(theme: &mut Theme, change: ThemeChange) -> Reply<()> {
+    let invalid = || ErrorInfo::new(ErrorCode::Invalid, t!("填写的内容无效"));
+    match change {
+        ThemeChange::Name { name } => {
+            let name: String = name.trim().chars().take(60).collect();
+            theme.name = Some(name).filter(|name| !name.is_empty()).ok_or_else(invalid)?;
+        }
+        ThemeChange::Corner { corner } => theme.corner = Some(corner).filter(|corner| (0..=28).contains(corner)).ok_or_else(invalid)?,
+        ThemeChange::Color { side, slot, value } => {
+            let color = components(&value).ok_or_else(invalid)?;
+            *slot_mut(if side == Side::Light { &mut theme.light } else { &mut theme.dark }, slot) = hex([color[0], color[1], color[2]], color[3]);
+        }
+    }
+    Ok(())
+}
+
+const SLOTS: [Slot; 14] = [
+    Slot::Ground, Slot::Surface, Slot::Text, Slot::Secondary, Slot::Tertiary, Slot::Line, Slot::Track, Slot::Selection, Slot::Accent, Slot::AccentText, Slot::Running, Slot::Background, Slot::Waiting, Slot::Idle,
+];
+
+fn slot_title(slot: Slot) -> String {
+    match slot {
+        Slot::Ground => t!("底色"),
+        Slot::Surface => t!("内容底色"),
+        Slot::Text => t!("主要文字"),
+        Slot::Secondary => t!("次要文字"),
+        Slot::Tertiary => t!("辅助文字"),
+        Slot::Line => t!("分隔线"),
+        Slot::Track => t!("控件凹槽"),
+        Slot::Selection => t!("选中底色"),
+        Slot::Accent => t!("图表与进度"),
+        Slot::AccentText => t!("强调文字"),
+        Slot::Running => t!("运行中"),
+        Slot::Background => t!("后台运行"),
+        Slot::Waiting => t!("等待与预警"),
+        Slot::Idle => t!("空闲"),
+    }
+}
+
+fn slot_mut(p: &mut Palette, slot: Slot) -> &mut String {
+    match slot {
+        Slot::Ground => &mut p.ground,
+        Slot::Surface => &mut p.surface,
+        Slot::Text => &mut p.text,
+        Slot::Secondary => &mut p.secondary,
+        Slot::Tertiary => &mut p.tertiary,
+        Slot::Line => &mut p.line,
+        Slot::Track => &mut p.track,
+        Slot::Selection => &mut p.selection,
+        Slot::Accent => &mut p.accent,
+        Slot::AccentText => &mut p.accent_text,
+        Slot::Running => &mut p.running,
+        Slot::Background => &mut p.background,
+        Slot::Waiting => &mut p.waiting,
+        Slot::Idle => &mut p.idle,
+    }
+}
+
+fn editor(theme: &Theme) -> ThemeEditor {
+    let side = |palette: &Palette| {
+        let mut palette = palette.clone();
+        let backs = [rgb(&palette.ground), rgb(&palette.surface)];
+        let slot = |slot: Slot| {
+            let value = slot_mut(&mut palette, slot).clone();
+            // 文字与两种底色的对比度，取较低的一个
+            let ratio = [Slot::Text, Slot::Secondary, Slot::Tertiary, Slot::AccentText, Slot::Waiting].contains(&slot).then(|| {
+                let ink = rgb(&value)?;
+                Some(contrast(ink, backs[0]?).min(contrast(ink, backs[1]?)))
+            });
+            let warning = ratio.flatten().filter(|ratio| *ratio < 4.5).map(|ratio| t!("对比度 {0}，偏低", format!("{ratio:.1}")));
+            SlotValue { slot, title: slot_title(slot), value, warning }
+        };
+        SLOTS.into_iter().map(slot).collect()
+    };
+    ThemeEditor { id: theme.id.clone(), name: theme.name.clone(), corner: theme.corner, light: side(&theme.light), dark: side(&theme.dark) }
 }
 
 #[cfg(test)]
@@ -260,5 +394,77 @@ mod tests {
         let state = theme_state(&appearance, &crate::settings::defaults().panel.fonts, None);
         assert_eq!(state.light["ground"], "#808080");
         assert!(state.light.len() == 17 && state.light.values().chain(state.dark.values()).all(|color| color.starts_with('#') && [7, 9].contains(&color.len())));
+    }
+
+    fn themes() -> (Arc<Store>, Arc<Themes>) {
+        let settings = Arc::new(Store::memory(crate::settings::defaults(), crate::settings::usage_defaults()));
+        (settings.clone(), Themes::start(&crate::sys::demo::Machine::new().system(), settings))
+    }
+
+    #[test]
+    fn the_style_sheet_is_the_same_as_the_original() {
+        let (settings, themes) = themes();
+        assert_eq!(themes.css(), include_str!("../../../fixtures/phone/theme.css"));
+        let before = themes.mark();
+        settings.update(|app, _| app.appearance.mode = AppearanceMode::Dark).unwrap();
+        assert!(themes.css().starts_with(":root{--ground:#141119;") && !themes.css().contains("@media") && themes.mark() != before);
+        // 颜色由用户填写，不得借此写入其他样式
+        settings.update(|app, _| {
+            let mut theme = standard().clone();
+            (theme.id, theme.dark.ground) = ("x".into(), "red;}body{display:none".into());
+            (app.appearance.theme, app.appearance.themes) = ("x".into(), vec![theme]);
+        }).unwrap();
+        assert!(!themes.css().contains("display"));
+    }
+
+    #[test]
+    fn custom_themes_are_edited() {
+        let (settings, themes) = themes();
+        settings.update(|app, _| app.appearance.accent = Some("#3366cc".into())).unwrap();
+        let first = themes.duplicate().unwrap();
+        let now = settings.get();
+        assert_eq!((first.name.as_str(), &now.app.appearance.theme, &now.app.appearance.accent), ("冷灰 副本", &first.id, &None)); // 不译
+        // 强调色已写入副本的各色
+        assert_ne!(now.app.appearance.themes[0].light.accent, standard().light.accent);
+        assert_eq!(themes.state().borrow().light["accent"], now.app.appearance.themes[0].light.accent);
+        settings.update(|app, _| app.appearance.theme = STANDARD.into()).unwrap();
+        assert_eq!(themes.duplicate().unwrap().name, "冷灰 副本 2"); // 不译
+
+        let color = |slot, value: &str| ThemeChange::Color { side: Side::Light, slot, value: value.into() };
+        let edited = themes.change(&first.id, color(Slot::Tertiary, "#CCC")).unwrap();
+        let tertiary = edited.light.iter().find(|item| item.slot == Slot::Tertiary).unwrap();
+        assert_eq!((tertiary.value.as_str(), tertiary.warning.as_deref()), ("#cccccc", Some("对比度 1.4，偏低"))); // 不译
+        assert!(edited.dark.iter().all(|item| item.warning.is_none()) && edited.light.len() == 14);
+        assert_eq!(themes.change(&first.id, ThemeChange::Name { name: "  晨雾 ".into() }).unwrap().name, "晨雾"); // 不译
+        assert_eq!(themes.change(&first.id, ThemeChange::Corner { corner: 0 }).unwrap().corner, 0);
+        for change in [color(Slot::Text, "red"), ThemeChange::Name { name: " ".into() }, ThemeChange::Corner { corner: 29 }] {
+            assert_eq!(themes.change(&first.id, change).unwrap_err().code, ErrorCode::Invalid);
+        }
+        assert_eq!(themes.edit(&first.id).unwrap(), settings.get().app.appearance.themes.iter().find(|theme| theme.id == first.id).map(editor).unwrap());
+        for id in [STANDARD, "none"] {
+            let code = if id == STANDARD { ErrorCode::Disabled } else { ErrorCode::NotFound };
+            assert_eq!([themes.edit(id).unwrap_err().code, themes.change(id, color(Slot::Text, "#000")).unwrap_err().code, themes.delete(id).unwrap_err().code], [code; 3]);
+        }
+
+        settings.update(|app, _| app.appearance.theme = first.id.clone()).unwrap();
+        themes.delete(&first.id).unwrap();
+        let now = settings.get();
+        assert!(now.app.appearance.theme == STANDARD && now.app.appearance.themes.len() == 1 && themes.state().borrow().light["accent"] == standard().light.accent);
+    }
+
+    #[test]
+    fn glass_is_blocked_by_the_system_first() {
+        let machine = crate::sys::demo::Machine::new();
+        let settings = Arc::new(Store::memory(crate::settings::defaults(), crate::settings::usage_defaults()));
+        let themes = Themes::start(&machine.clone().system(), settings);
+        let blocked = || themes.state().borrow().glass.blocked;
+        themes.block(Some(GlassBlock::Slow));
+        assert_eq!(blocked(), Some(GlassBlock::Slow));
+        *machine.glass_block.lock().unwrap() = Some(GlassBlock::Contrast);
+        themes.refresh();
+        assert_eq!(blocked(), Some(GlassBlock::Contrast));
+        *machine.glass_block.lock().unwrap() = None;
+        themes.block(None);
+        assert_eq!(blocked(), None);
     }
 }

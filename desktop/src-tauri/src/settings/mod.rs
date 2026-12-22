@@ -8,7 +8,7 @@ mod store;
 mod ui;
 
 pub use defaults::{defaults, usage_defaults, FONTS};
-pub use merge::{clamp, clamp_usage, merge, merge_usage};
+pub use merge::{clamp, clamp_usage, merge, merge_usage, TODAY_LIMIT};
 pub use store::Store;
 pub use ui::UiStore;
 
