@@ -1,0 +1,68 @@
+# 第三方代码与素材
+
+## cc-switch
+
+以下部分移植自 [cc-switch](https://github.com/farion1231/cc-switch) 4.0.60（6c5f88a）：
+
+- `core/` 中的用量统计核心库，按会话的统计查询除外
+- `Sources/Usage/` 中的数据类型与显示格式，以及 `Sources/Usage/Settings/` 中的用量设置、汇率、模型定价与价格目录同步
+
+用量窗口与面板的界面为本项目自行编写，其中走势图纵轴刻度的取法移植自 cc-switch。
+
+```
+MIT License
+
+Copyright (c) 2025 Jason Young
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 工具图标
+
+`Sources/ToolIcons.swift` 中的图标经由 cc-switch 取得，其中 Claude、OpenAI、Gemini、Grok、MiniMax、Kimi、DeepSeek、Antigravity、GitHub Copilot、WorkBuddy、CodeBuddy 与 Qoder 的图标出自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。
+
+各工具的名称与标志归各自的权利人所有，此处仅用于指明对应的工具，不表示与其存在关联或获得其认可。
+
+```
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Rust 依赖
+
+编入应用的 Rust 依赖及其许可文本见 [core/LICENSES.txt](core/LICENSES.txt)，由 `core/licenses.py` 根据 `Cargo.lock` 生成。

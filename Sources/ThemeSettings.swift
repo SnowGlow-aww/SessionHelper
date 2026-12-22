@@ -1,0 +1,165 @@
+import SwiftUI
+
+/// 主题：选择、改强调色，或复制后逐项修改。
+struct ThemeSettings: View {
+    @ObservedObject var settings: SettingsStore
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.tones) private var tones
+    @State private var side = Side.light
+
+    private enum Side: Hashable { case light, dark }
+
+    private var appearance: AppSettings.Appearance { settings.value.appearance }
+    private var custom: Int? { appearance.themes.firstIndex { $0.id == appearance.theme } }
+
+    var body: some View {
+        ThemedForm {
+            Section("外观") {
+                ChoiceRow("明暗", selection: $settings.value.appearance.mode) {
+                    ForEach(AppSettings.AppearanceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            }
+            Section("主题") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
+                    ForEach(appearance.all) { theme in
+                        Button { settings.value.appearance.theme = theme.id } label: { ThemeCard(theme: theme, chosen: theme.id == appearance.selected.id) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(theme.name)
+                            .accessibilityAddTraits(theme.id == appearance.selected.id ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 4)
+                HStack {
+                    Button("复制并自定义") { duplicate() }
+                    if custom != nil { Button("删除此主题", role: .destructive) { remove() } }
+                    Spacer()
+                }
+            }
+            Section {
+                HStack(spacing: 8) {
+                    Text("强调色")
+                    Spacer()
+                    if appearance.accent != nil { Button("使用主题自带的颜色") { settings.value.appearance.accent = nil } }
+                    HexColor(title: "强调色", hex: Binding(get: { appearance.accent ?? appearance.selected.light.accent }, set: { settings.value.appearance.accent = $0 }))
+                }
+            } footer: {
+                Text("图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。").font(Layout.font(11)).foregroundStyle(.muted).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let custom {
+                Section("自定义“\(appearance.themes[custom].name)”") {
+                    TextField("名称", text: $settings.value.appearance.themes[custom].name)
+                    NumberRow(title: "圆角", value: $settings.value.appearance.themes[custom].corner, range: 0...20, unit: "点", zero: "直角")
+                    Segments(label: "明暗", items: [.init(value: Side.light, title: "浅色"), .init(value: Side.dark, title: "深色")], selection: $side)
+                    ForEach(Palette.Slot.allCases) { slot in row(slot, custom) }
+                }
+            }
+        }
+        .onChange(of: scheme, initial: true) { side = scheme == .dark ? .dark : .light }
+    }
+
+    private func palette(_ index: Int) -> Binding<Palette> {
+        side == .light ? $settings.value.appearance.themes[index].light : $settings.value.appearance.themes[index].dark
+    }
+
+    private func row(_ slot: Palette.Slot, _ index: Int) -> some View {
+        let current = palette(index)
+        return HStack(spacing: 8) {
+            Text(slot.title)
+            if let warning = warning(slot, current.wrappedValue) {
+                Label(warning, systemImage: "exclamationmark.triangle.fill").font(Layout.font(11)).foregroundStyle(tones.waiting)
+            }
+            Spacer()
+            HexColor(title: slot.title, hex: Binding(get: { current.wrappedValue[keyPath: slot.path] }, set: { current.wrappedValue[keyPath: slot.path] = $0 }))
+        }
+    }
+
+    /// 文字与底色的对比度不足时提示。
+    private func warning(_ slot: Palette.Slot, _ palette: Palette) -> String? {
+        guard [.text, .secondary, .tertiary, .accentText, .waiting].contains(slot), let ink = Colors.rgb(palette[keyPath: slot.path]),
+              let ground = Colors.rgb(palette.ground), let surface = Colors.rgb(palette.surface) else { return nil }
+        let ratio = min(Colors.contrast(ink, ground), Colors.contrast(ink, surface))
+        return ratio < 4.5 ? String(format: "对比度 %.1f，偏低", ratio) : nil
+    }
+
+    private func duplicate() {
+        var copy = appearance.current
+        copy.id = UUID().uuidString
+        let base = appearance.selected.name + " 副本"
+        var name = base, number = 2
+        while appearance.all.contains(where: { $0.name == name }) { name = "\(base) \(number)"; number += 1 }
+        copy.name = name
+        settings.value.appearance.themes.append(copy)
+        settings.value.appearance.theme = copy.id
+        settings.value.appearance.accent = nil
+    }
+
+    private func remove() {
+        settings.value.appearance.themes.removeAll { $0.id == appearance.theme }
+        settings.value.appearance.theme = Theme.standard
+    }
+}
+
+/// 色板加十六进制输入。
+private struct HexColor: View {
+    var title: String
+    @Binding var hex: String
+    @State private var draft: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TextField("", text: Binding(get: { draft ?? hex }, set: { draft = $0 }))
+                .textFieldStyle(.roundedBorder).labelsHidden().font(.system(size: Layout.points(12), design: .monospaced)).frame(width: Layout.size(96))
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { if !focused { commit() } }
+                .accessibilityLabel("\(title) 色值")
+            ColorPicker("", selection: Binding(get: { Color(nsColor: NSColor(hex: hex)) }, set: { hex = NSColor($0).hexText; draft = nil }), supportsOpacity: true)
+                .labelsHidden().accessibilityLabel(title)
+        }
+        .onChange(of: hex) { draft = nil }
+    }
+
+    private func commit() {
+        if let draft, let color = Colors.components(draft) { hex = Colors.hex((color.r, color.g, color.b), alpha: color.a) }
+        draft = nil
+    }
+}
+
+/// 主题缩略图：左浅右深。
+private struct ThemeCard: View {
+    var theme: Theme
+    var chosen: Bool
+    @Environment(\.tones) private var tones
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
+                half(theme.light)
+                half(theme.dark)
+            }
+            .frame(height: 58)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(chosen ? tones.accentText : tones.line, lineWidth: chosen ? 2 : 1))
+            Text(theme.name).fontWeight(chosen ? .semibold : .regular).lineLimit(1)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func half(_ p: Palette) -> some View {
+        func color(_ hex: String) -> Color { Color(nsColor: NSColor(hex: hex)) }
+        return VStack(alignment: .leading, spacing: 4) {
+            RoundedRectangle(cornerRadius: 3).fill(color(p.selection)).frame(width: 24, height: 9)
+            VStack(alignment: .leading, spacing: 3) {
+                Capsule().fill(color(p.text)).frame(width: 30, height: 3)
+                Capsule().fill(color(p.secondary)).frame(width: 20, height: 3)
+                Capsule().fill(color(p.accent)).frame(width: 36, height: 4)
+            }
+            .padding(5).frame(maxWidth: .infinity, alignment: .leading)
+            .background(color(p.surface), in: RoundedRectangle(cornerRadius: 4))
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(color(p.ground))
+    }
+}

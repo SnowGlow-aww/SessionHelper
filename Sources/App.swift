@@ -1,0 +1,245 @@
+import Combine
+import ServiceManagement
+import SwiftUI
+
+#if !TESTING
+@main
+#endif
+enum Main {
+    @MainActor static func main() {
+        let arguments = CommandLine.arguments
+        if arguments.contains("--json") {
+            CommandTools.printJSON()
+        } else if arguments.contains("--import-cc-switch") {
+            guard InstanceLock.acquire() else { return print("SessionHelper 正在运行，请先退出，或在设置中导入") }
+            CommandTools.importCCSwitch()
+        } else if let flag = arguments.firstIndex(of: "--render"), arguments.count > flag + 1 {
+            CommandTools.render(to: arguments[flag + 1], Set(arguments))
+        } else {
+            // 两份应用同时运行会互相覆盖设置，也会重复干预；后启动的直接退出。
+            guard InstanceLock.acquire() else { return }
+            // 待恢复的备份须在打开数据库之前换入。
+            Backup(data: UsageStore.folder, folder: "").finishRestore()
+            SessionHelperApp.main()
+        }
+    }
+}
+
+/// 保证同一时间只有一个进程使用数据文件夹。锁随进程退出自动释放。
+enum InstanceLock {
+    static func acquire() -> Bool {
+        try? FileManager.default.createDirectory(atPath: UsageStore.folder, withIntermediateDirectories: true)
+        let handle = open(UsageStore.folder + "/lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        // 文件夹不可写时不阻止启动，由后续步骤报告问题。
+        return handle < 0 || flock(handle, LOCK_EX | LOCK_NB) == 0
+    }
+}
+
+struct SessionHelperApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        MenuBarExtra {
+            Themed(settings: model.settings) { PanelView(app: model, panel: model.panel, settings: model.settings) }
+        } label: {
+            MenuBarLabel(menu: model.menu)
+        }
+        .menuBarExtraStyle(.window)
+        .commands {
+            CommandGroup(before: .windowSize) { Button("关闭窗口") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w") }
+        }
+    }
+}
+
+/// 应用的各个部分，及其相互连接。
+@MainActor
+final class AppModel: ObservableObject {
+    let settings: SettingsStore
+    let usage: UsageStore
+    let panel: PanelModel
+    let menu: MenuBarModel
+    let notifier: Notifier
+    let performance: PerformanceModel
+    let backup: BackupModel
+    let windows = Windows()
+    let live = LiveSessions()
+    private var pausedWatch: AnyCancellable?
+
+    init() {
+        settings = SettingsStore()
+        usage = UsageStore()
+        panel = PanelModel()
+        menu = MenuBarModel(settings: settings, usage: usage)
+        notifier = Notifier(settings: settings)
+        performance = PerformanceModel(settings: settings, notifier: notifier)
+        backup = BackupModel(settings: settings, usage: usage)
+        backup.onFailure = { [weak notifier] in notifier?.backupFailed($0) }
+        performance.onSample = { [weak menu] in menu?.receive(cpu: $0, memory: $1, gpu: $2) }
+        pausedWatch = performance.$paused.map(\.count).removeDuplicates().sink { [weak menu] in menu?.receive(paused: $0) }
+        Task { [weak self] in
+            let worker = ScanWorker()
+            while !Task.isCancelled {
+                guard let current = self?.settings.value else { return }
+                let latest = await worker.scan(current)
+                guard let self else { return }
+                self.menu.receive(latest)
+                self.panel.receive(latest)
+                self.live.receive(latest)
+                self.notifier.receive(latest)
+                self.performance.receive(latest)
+                try? await Task.sleep(for: .seconds(self.settings.value.panel.refreshSeconds), tolerance: .milliseconds(500))
+            }
+        }
+    }
+
+    /// 截图与测试：固定内容，不读取本机数据，也不启动任何定时任务。
+    init(demo snapshot: Snapshot, expandAll: Bool) {
+        settings = SettingsStore(defaults: nil)
+        usage = UsageStore(client: UsageClient(backend: DemoBackend()))
+        panel = PanelModel(fixed: snapshot, expandAll: expandAll)
+        menu = MenuBarModel(settings: settings, usage: usage)
+        notifier = Notifier(settings: settings)
+        performance = DemoPerformance.model(settings)
+        backup = BackupModel(settings: settings, usage: usage, automatic: false)
+        menu.receive(snapshot)
+        live.receive(snapshot)
+    }
+}
+
+/// 面板显示的内容。面板关闭后 SwiftUI 仍会响应数据变化并重新排版，因此关闭期间不发布任何更新。
+@MainActor
+final class PanelModel: ObservableObject {
+    @Published private(set) var snapshot = Snapshot()
+    @Published private(set) var now = Date()
+    @Published private(set) var loaded = false
+    @Published private(set) var expanded: Set<String> = []
+    @Published private(set) var visible = false
+    @Published var performanceHeight: CGFloat = 0
+    /// 会话列表内容的高度
+    @Published var listHeight: CGFloat = 0
+    /// 整个面板的高度
+    var panelHeight: CGFloat = 0
+    private var shownListHeight: CGFloat = 0
+
+    /// 列表显示的高度：不超过上限，且整个面板不超出屏幕。列表以外部分的高度由上一次排版得出。
+    func visibleHeight(of content: CGFloat, limit: Int) -> CGFloat {
+        let screen = (window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
+        let others = panelHeight > shownListHeight && shownListHeight > 0 ? panelHeight - shownListHeight : 260
+        shownListHeight = max(120, min(max(content, 40), CGFloat(limit), screen - others - 12))
+        if content < 120 { shownListHeight = max(content, 40) }
+        return shownListHeight
+    }
+
+    private var latest: Snapshot?
+    private var clock: Timer?
+    private weak var window: NSWindow?
+    private var observers: [NSObjectProtocol] = []
+
+    init() {}
+
+    init(fixed: Snapshot, expandAll: Bool) {
+        snapshot = fixed
+        loaded = true
+        if expandAll { expanded = Set(fixed.sessions.flatMap(\.workflows).map(\.id)) }
+    }
+
+    func toggle(_ id: String) {
+        if expanded.remove(id) == nil { expanded.insert(id) }
+    }
+
+    func receive(_ snapshot: Snapshot) {
+        latest = snapshot
+        refresh()
+    }
+
+    func attach(to window: NSWindow?) {
+        guard window !== self.window else { return }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        self.window = window
+        guard let window else { return refresh() }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            })
+        }
+        refresh()
+    }
+
+    /// 面板可见时发布最新内容并每秒更新时长；不可见时停止。
+    private func refresh() {
+        let shown = window?.isVisible == true
+        if visible != shown { visible = shown }
+        guard shown else {
+            clock?.invalidate()
+            clock = nil
+            return
+        }
+        if let latest {
+            if snapshot != latest { snapshot = latest }
+            if !loaded { loaded = true }
+        }
+        now = Date()
+        if clock == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
+            timer.tolerance = 0.1
+            RunLoop.main.add(timer, forMode: .common)
+            clock = timer
+        }
+    }
+}
+
+/// 取得面板所在的窗口。
+struct WindowReader: NSViewRepresentable {
+    var found: (NSWindow?) -> Void
+
+    final class Probe: NSView {
+        var found: ((NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            found?(window)
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe {
+        let view = Probe()
+        view.found = found
+        return view
+    }
+
+    func updateNSView(_ view: Probe, context: Context) {}
+}
+
+private actor ScanWorker {
+    private let scanner = Scanner()
+    func scan(_ settings: AppSettings) -> Snapshot { scanner.scan(settings: settings) }
+}
+
+@MainActor
+final class LoginItem: ObservableObject {
+    @Published private(set) var enabled = false
+    @Published private(set) var message: String?
+
+    func refresh() {
+        let status = SMAppService.mainApp.status
+        enabled = status == .enabled
+        message = status == .requiresApproval ? "请在系统设置中允许此登录项" : nil
+    }
+
+    func set(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            refresh()
+        } catch {
+            refresh()
+            // 用户曾在系统设置中关闭此项：只能在那里重新允许。
+            if SMAppService.mainApp.status == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            } else {
+                message = "设置失败：\(error.localizedDescription)"
+            }
+        }
+    }
+}

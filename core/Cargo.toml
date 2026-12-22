@@ -1,0 +1,49 @@
+[package]
+name = "usage-core"
+version = "0.1.0"
+description = "SessionHelper 的用量统计核心库，移植自 cc-switch（MIT）"
+license = "MIT"
+edition = "2021"
+rust-version = "1.89.0"
+publish = false
+
+[lib]
+name = "usage_core"
+# staticlib 供 Swift 链接，rlib 供 tests/ 与 examples/ 使用
+crate-type = ["staticlib", "rlib"]
+doctest = false
+
+[features]
+# 供 tests/ 触发 panic 的命令，发布构建不含
+test-hooks = []
+
+[dependencies]
+serde_json = { version = "1.0", features = ["preserve_order"] }
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+chrono = "0.4"
+zstd = "0.13"
+thiserror = "2.0"
+tempfile = "3"
+rusqlite = { version = "0.31", features = ["bundled", "backup", "hooks"] }
+rust_decimal = "1.33"
+uuid = { version = "1.11", features = ["v4"] }
+sha2 = "0.10"
+json5 = "0.4"
+prost = "0.14"
+
+[dev-dependencies]
+serial_test = "3"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# 边界处用 catch_unwind 接住 panic，不能用 abort
+panic = "unwind"
+# 静态库的符号由最终链接应用时去掉。这里若去除，过程宏的动态库也会被处理，
+# 与 MACOSX_DEPLOYMENT_TARGET 一起使用时新版 dyld 会因 LINKEDIT 未对齐而拒绝加载
+strip = "none"

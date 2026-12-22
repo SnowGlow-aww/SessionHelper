@@ -1,0 +1,4 @@
+[env]
+# 内置 SQLite 的两个编译选项：各连接使用自己的页缓存，也不统计内存用量。
+# 默认情况下它们各有一把全局锁，扫描与多个查询并行时大部分 CPU 都耗在争用上。
+LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_MEMORY_MANAGEMENT -DSQLITE_DEFAULT_MEMSTATUS=0"

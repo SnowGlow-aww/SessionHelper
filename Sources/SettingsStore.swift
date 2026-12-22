@@ -1,0 +1,53 @@
+import SwiftUI
+
+/// 设置的读写。每次改动立即保存并生效。
+@MainActor
+final class SettingsStore: ObservableObject {
+    @Published var value: AppSettings {
+        didSet {
+            guard value != oldValue else { return }
+            save()
+        }
+    }
+
+    private let defaults: UserDefaults?
+    private static let key = "settings"
+
+    init(defaults: UserDefaults? = .standard, value: AppSettings? = nil) {
+        self.defaults = defaults
+        self.value = value ?? defaults?.data(forKey: Self.key).flatMap(AppSettings.merge) ?? AppSettings()
+    }
+
+    private func save() {
+        var clean = value
+        clean.clamp()
+        if let data = try? JSONEncoder().encode(clean) { defaults?.set(data, forKey: Self.key) }
+    }
+
+    /// 导出文件同时包含本应用与用量统计的设置。
+    private struct File: Codable {
+        var version = 1
+        var app: AppSettings
+        var usage: UsageSettings
+    }
+
+    func export(usage: UsageSettings) -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(File(app: value, usage: usage))) ?? Data()
+    }
+
+    /// 导入成功时返回真。文件中没有的项采用默认值。
+    func load(_ data: Data, usage store: UsageStore) -> Bool {
+        guard let file = Files.json(data), let app = file["app"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: app),
+              let settings = AppSettings.merge(section) else { return false }
+        value = settings
+        if let usage = file["usage"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: usage),
+           var decoded = try? JSONDecoder().decode(UsageSettings.self, from: section) {
+            // 缩短保留天数会清除较早的明细，文件中没有写明时沿用现有的。
+            if usage["retainDays"] == nil { decoded.retainDays = store.settings.retainDays }
+            store.settings = decoded
+        }
+        return true
+    }
+}
