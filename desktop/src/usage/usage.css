@@ -1,0 +1,154 @@
+/* 用量统计与面板的用量页。尺寸取自 macOS 版；列宽、行高随正文字号（--scale）变化 */
+
+.u-page { display: flex; flex-direction: column; gap: 18px; padding: 2px 20px 20px; container-type: inline-size; }
+.u-card { font-size: var(--f12); }
+.u-muted, .u-heading, .u-legend, .u-empty { color: var(--secondary); }
+.u-faint { color: var(--tertiary); }
+.u-strong { font-weight: 500; }
+.u-bad { color: var(--danger, #d70015); }
+:root[data-theme="dark"] .u-bad { color: var(--danger, #ff6961); }
+.u-unit { font-size: var(--f10); font-weight: 400; color: var(--secondary); }
+.u-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.u-empty { margin: 0; padding: 40px 18px; text-align: center; }
+.u-empty > * { display: inline-flex; }
+.u-none { padding-block: 90px; }
+.u-fold { display: inline-flex; flex: none; color: var(--secondary); transition: rotate .16s ease-out; }
+.u-fold:not([data-open]) { rotate: -90deg; }
+
+/* 指标。数值很长时按字数（--n）缩小，不换行也不越出 */
+.u-metrics { position: relative; z-index: 1; }
+.u-metrics::after, .u-more .u-grid::before { content: ""; position: absolute; inset: auto 18px 0; height: 1px; background: var(--line); }
+.u-grid { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.u-metric, .u-part { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 14px 8px 18px 18px; border: 0; background: none; color: var(--secondary); font: inherit; text-align: left; container-type: inline-size; }
+.u-part { padding-block: 11px 14px; }
+.u-metric small, .u-part small { display: block; font-size: var(--f11); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-metric strong { display: block; margin-top: 3px; font-size: min(calc(var(--figure) + 3px), 165cqi / var(--n, 8)); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.01em; }
+.u-part strong { display: block; margin-top: 2px; font-size: min(var(--f13), 165cqi / var(--n, 8)); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.u-metric em { font-size: var(--f11); font-style: normal; font-weight: 400; letter-spacing: 0; color: var(--secondary); }
+.u-metrics [aria-pressed="true"], .u-metric:hover { color: var(--text); }
+.u-metrics button:focus-visible { outline-offset: -4px; border-radius: var(--inner); }
+.u-mark { position: absolute; left: 0; top: 0; pointer-events: none; transition: transform .26s cubic-bezier(.2, .8, .2, 1), width .26s cubic-bezier(.2, .8, .2, 1), height .26s; }
+.u-mark::after { content: ""; position: absolute; left: 18px; bottom: 7px; width: 22px; height: 3px; border-radius: 2px; background: var(--accent); }
+.u-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s ease-out, opacity .2s; }
+.u-more[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.u-more > * { min-height: 0; overflow: hidden; }
+.u-more .u-grid::before { inset: 0 18px auto; }
+.u-toggle { position: absolute; z-index: 1; left: 50%; bottom: .5px; translate: -50% 50%; }
+.u-toggle svg { transition: rotate .2s ease-out; }
+.u-toggle[data-open] svg { rotate: 180deg; }
+@container (max-width: 819px) {
+  .u-metrics .u-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .u-metrics .u-grid::after { content: ""; position: absolute; inset: 50% 18px auto; height: 1px; background: var(--line); }
+}
+
+/* 走势图 */
+.u-overview { display: flex; flex-direction: column; gap: 14px; padding: 24px 18px 16px; }
+.u-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: var(--f11); font-variant-numeric: tabular-nums; }
+.u-heading > :first-child { font-weight: 500; white-space: nowrap; }
+.u-trend { min-width: 0; }
+.u-plot { position: relative; font-size: var(--f11); font-variant-numeric: tabular-nums; }
+.u-plot svg { display: block; overflow: visible; }
+.u-hit { height: 100%; outline-offset: 4px; border-radius: var(--inner); cursor: default; }
+.u-hit line { stroke: var(--line); }
+.u-hit text { fill: var(--secondary); }
+.u-hit .u-rule { stroke: var(--secondary); stroke-dasharray: 3 3; }
+.u-hit .u-rule + circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.u-band { fill: var(--text); opacity: .08; }
+.u-layer { fill: currentColor; }
+.u-area { opacity: .24; }
+.u-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+/* 放得下几个显示几个：余下的落到第二行，随即被裁去 */
+.u-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; height: calc(var(--f11) * 1.4); margin: 10px 0 0; padding: 0; overflow: hidden; list-style: none; font-size: var(--f11); line-height: 1.4; }
+.u-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.u-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.u-legend b { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--text); }
+.u-tip { position: absolute; z-index: 5; top: 0; display: flex; flex-direction: column; gap: 4px; width: calc(196px * var(--scale)); padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 16px rgb(0 0 0 / .2); pointer-events: none; }
+.u-tip strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-tip div { display: flex; align-items: center; gap: 6px; }
+.u-tip i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.u-tip span { flex: 1; min-width: 0; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-tip b { font-weight: 400; }
+.u-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 明细 */
+.u-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 14px 14px 6px; }
+.u-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.u-name > .u-strong, .u-name > .u-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-name > .u-fixed { flex: none; }
+.u-name[data-child] { padding-left: 16px; }
+.u-name[data-child][data-icon] { padding-left: 39px; }
+.u-share { display: flex; align-items: center; gap: 8px; }
+.u-share i { flex: none; width: calc(40px * var(--scale)); height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
+.u-share b { display: block; height: 100%; border-radius: 2px; }
+.u-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; }
+.u-link:hover { text-decoration: underline; }
+.u-rest { display: flex; justify-content: center; padding: 6px; border-top: 1px solid var(--line); color: var(--secondary); }
+.u-detail { margin: 0 12px 10px; padding: 12px 14px; border-radius: var(--inner); background: var(--fill); font-variant-numeric: tabular-nums; }
+.u-parts { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.u-parts > div { display: flex; flex-direction: column; gap: 2px; }
+.u-parts strong { font-weight: 600; }
+.u-parts small, .u-detail p { font-size: var(--f11); color: var(--secondary); }
+.u-detail p { margin: 10px 0 0; line-height: 1.5; user-select: text; overflow-wrap: anywhere; }
+.u-detail p span:not(:last-child) { margin-right: 14px; }
+.u-detail .u-bad { color: var(--danger, #d70015); }
+/* 列较多，窗口较矮时在其中滚动 */
+.u-columns { display: flex; flex-direction: column; gap: 4px; width: calc(208px * var(--scale)); max-height: 42vh; margin-right: -8px; padding-right: 8px; overflow-y: auto; font-size: var(--f12); }
+.u-columns header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; background: var(--surface); }
+.u-columns > div { flex: none; display: flex; align-items: center; gap: 2px; min-height: calc(26px * var(--scale)); }
+.u-columns > div > :first-child { flex: 1; min-width: 0; }
+
+/* 顶栏 */
+.u-session { display: inline-flex; align-items: center; gap: 6px; max-width: calc(260px * var(--scale)); height: calc(28px * var(--scale)); padding: 0 3px 0 12px; border-radius: var(--pill); background: var(--selection); font-size: var(--f12); font-weight: 500; }
+.u-session > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-custom { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.u-ago { font-variant-numeric: tabular-nums; }
+
+/* 自定义起止时间 */
+.u-range { display: flex; flex-direction: column; gap: 8px; width: calc(238px * var(--scale)); font-size: var(--f12); }
+.u-end { display: flex; align-items: center; gap: 8px; }
+.u-end > span { flex: 1; font-weight: 500; }
+.u-end[data-off] { opacity: .45; }
+.u-end button, .u-clock { height: calc(26px * var(--scale)); padding: 0 10px; border: 0; border-radius: var(--inner); background: var(--fill); color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.u-end button[aria-pressed="true"] { background: var(--selection); }
+.u-clock { width: calc(56px * var(--scale)); text-align: center; }
+.u-month { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.u-month strong { font-weight: 600; }
+.u-days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
+.u-days small { padding-bottom: 2px; font-size: var(--f10); color: var(--tertiary); }
+.u-days button { height: calc(26px * var(--scale)); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.u-days button:hover:enabled { background: var(--fill); border-radius: var(--inner); }
+.u-days button[data-out] { color: var(--tertiary); }
+.u-days button:disabled { opacity: .35; }
+.u-days button[data-within] { background: var(--selection); border-radius: 0; }
+.u-days button[data-first] { border-radius: var(--inner) 0 0 var(--inner); }
+.u-days button[data-last] { border-radius: 0 var(--inner) var(--inner) 0; }
+.u-days button[data-first][data-last] { border-radius: var(--inner); }
+.u-days button[data-edge][aria-pressed="true"] { background: var(--accent-text); color: var(--surface); font-weight: 600; }
+.u-live { display: flex; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 500; }
+.u-range p { margin: 0; font-size: var(--f11); color: var(--danger, #d70015); }
+.u-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* 面板 */
+.u-panel { display: flex; flex-direction: column; gap: 8px; font-size: var(--f12); }
+.u-panel > .u-empty { padding-block: 60px; }
+.u-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-variant-numeric: tabular-nums; }
+.u-tiles .u-unit { display: inline; font-size: var(--f11); }
+.u-small { display: flex; flex-direction: column; gap: 10px; padding: 11px 12px 12px 14px; }
+.u-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; color: var(--waiting); }
+.u-hint span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-models, .u-efforts { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.u-models > li + li { border-top: 1px solid transparent; background: linear-gradient(var(--line), var(--line)) no-repeat 14px 0 / calc(100% - 28px) 1px border-box; }
+.u-model { display: flex; align-items: center; gap: 7px; width: 100%; height: calc(30px * var(--scale)); padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.u-model:focus-visible { outline-offset: -3px; border-radius: var(--inner); }
+.u-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-model .u-muted { white-space: nowrap; }
+.u-space { flex: 1; }
+.u-amount { flex: none; width: calc(64px * var(--scale)); text-align: right; white-space: nowrap; }
+.u-cost { width: calc(88px * var(--scale)); color: var(--secondary); }
+.u-efforts { color: var(--secondary); }
+.u-efforts li:last-child { margin-bottom: 5px; }
+.u-efforts li { display: flex; align-items: center; gap: 7px; height: calc(24px * var(--scale)); padding: 0 14px 0 30px; }
+.u-efforts[data-icon] li { padding-left: 53px; }
+
+@media (prefers-reduced-motion: reduce) { .u-mark, .u-more, .u-fold, .u-toggle svg { transition: none; } }
+@media (forced-colors: active) { .u-share i, .u-tip, .u-detail, .u-days button[data-within] { outline: 1px solid CanvasText; } .u-layer, .u-dot, .u-legend i, .u-tip i, .u-share b { forced-color-adjust: none; } .u-mark::after { background: Highlight; } }
