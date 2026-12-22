@@ -14,12 +14,14 @@ pub async fn settings_get(app: State<'_, App>) -> Reply<SettingsState> {
 
 #[tauri::command]
 pub async fn settings_form(app: State<'_, App>, section: String) -> Reply<Form> {
-    Ok(form::form(&app, Audience::Desktop, Some(&section)))
+    let app = app.inner().clone();
+    blocking(move || form::form(&app, Audience::Desktop, Some(&section))).await
 }
 
 #[tauri::command]
 pub async fn settings_change(app: State<'_, App>, path: String, value: FormValue) -> Reply<()> {
-    form::change(&app, Audience::Desktop, &path, value)
+    let app = app.inner().clone();
+    blocking(move || form::change(&app, Audience::Desktop, &path, value)).await?
 }
 
 /// 演示时不打开系统的对话框
@@ -33,7 +35,7 @@ async fn choose(app: &App, work: impl FnOnce() -> Option<FilePath> + Send + 'sta
 #[tauri::command]
 pub async fn settings_choose(app: State<'_, App>, handle: AppHandle, path: String) -> Reply<Outcome> {
     let folder = ["tools.claudeFolder", "backups.folder"].contains(&path.as_str());
-    if !folder && !path.starts_with("appearance.icons.") {
+    if !folder && !crate::icons::TOOLS.iter().any(|(key, _)| path.strip_prefix("appearance.icons.") == Some(key)) {
         return Err(ErrorInfo::not_found());
     }
     let chosen = choose(&app, move || {
@@ -45,8 +47,10 @@ pub async fn settings_choose(app: State<'_, App>, handle: AppHandle, path: Strin
     match path.as_str() {
         "tools.claudeFolder" => app.settings.update(|settings, _| settings.tools.claude_folder = text)?,
         "backups.folder" => app.settings.update(|settings, _| settings.backups.folder = text)?,
-        // 图片的读取与裁剪由 icons 与 form 部分完成
-        _ => return Err(ErrorInfo::unsupported()),
+        _ => {
+            let app = app.inner().clone();
+            blocking(move || form::choose_icon(&app, &path, &chosen)).await??;
+        }
     }
     Ok(Outcome::Done)
 }

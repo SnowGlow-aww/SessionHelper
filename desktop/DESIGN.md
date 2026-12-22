@@ -135,7 +135,7 @@ desktop/
   locales/en.json recorded.json  由原版的 English*.swift 生成；后者为会存盘的文字     (contract)
   locales/<部分>.en.json         桌面版另有的文字，各部分一份，优先于上述文件；desktop.en.json 属 contract
   fixtures/                      演示与测试数据，两端共用         (contract；各部分可在自己的子目录中增加)
-  scripts/                       生成词典、图标与 fixtures，核对复制的文件   (contract)
+  scripts/                       生成词典、图标与 fixtures，核对复制的文件   (contract；phone.mjs 属 phone)
   src-tauri/
     Cargo.toml build.rs commands.txt tauri*.conf.json capabilities/ permissions/   (contract)
     src/lib.rs main.rs contract.rs                              (contract)
@@ -152,7 +152,7 @@ desktop/
     src/alerts/                  tracker notes tokens            (watch)
     src/usage/                   store model buckets axis format rates catalog pricing cc_switch   (usage)
     src/form/ themes/ icons/     设置清单、主题、工具图标         (phone；内置主题、颜色换算与 theme_state 已由 contract 完成)
-    src/phone/                   server certificate passkeys push mdns data access   (phone)
+    src/phone/                   access api server certificate passkeys push mdns data pages record vault   (phone)
     src/backup/                                                 (shell)
     src/shell/                   生命周期、窗口、面板定位、托盘内容、演示与截图、命令行   (shell)
     src/commands/                每个部分一个文件                 (见 3.1 的“负责”)
@@ -247,7 +247,7 @@ fn form(app: &App, audience: Audience, section: Option<&str>) -> Form;   // Audi
 fn change(app: &App, audience: Audience, path: &str, value: FormValue) -> Reply<()>;
 fn theme_state(appearance: &Appearance, fonts: &Fonts, block: Option<GlassBlock>) -> ThemeState;   // 已完成
 impl Themes { fn state(&self);   fn block(&self, Option<GlassBlock>);   fn css(&self) -> String;   fn mark(&self) -> String; }        // css、mark 供手机
-impl Icons { fn state(&self);   fn file(&self, app: &str) -> Option<(&'static str, Vec<u8>)>; }
+impl Icons { fn state(&self);   fn look(&self, app: &str) -> IconLook;   fn has_application(&self, app: &str) -> bool;   fn mark(&self) -> String;   fn file(&self, app: &str) -> Option<(&'static str, Vec<u8>)>; }
 
 // phone、backup
 impl Phone { fn open(paths: &Paths);   fn run(self: &Arc<Self>, app: WeakApp);   fn stop(&self);   fn state(&self);   … }   // 各部分建立之后才 run
@@ -283,6 +283,8 @@ impl Backups { fn start(paths, settings, usage, alerts);   fn state(&self);   as
 | `backupActions`、`backupItems` | 立即备份；已有的备份与恢复 | backups |
 | `loginItem`、`settingsFile`、`dataFolder`、`about` | 通用页各项 | general |
 
+- 本机做不到的（`Abilities`）不列出：不能自动干预时，处理方式只有“不处理”与“仅提醒”；设置中已有的值原样保留，只显示实际生效的。`form` 与 `change` 会询问系统、写入磁盘，只在后台线程调用。
+- 浏览器演示所用的 `fixtures/demo/form.json` 由 Rust 的清单写出，`form/tests.rs` 核对；清单改变后以 `UPDATE_FIXTURES=1 cargo test --lib current` 重新写出。
 - 写回 `settings_change(path, value)`：在清单中找到该项，核对是否可改、类型与范围，再写入。JSON 的真假与数字不互相代替。清单之外的路径一律拒绝。
 - 名称列表与目录在停止输入一秒、移开焦点或离开页面时才提交（原版 `SettledText`）。
 - 手机页面用到的样式变量由同一个 `theme_state` 得出（7.1）；格式化、模型名称、分段图的数据同样只有 Rust 一份。`phone/` 的文件原样随附，不另写一份。
@@ -710,7 +712,7 @@ jobs:
 
 1. 英文界面、手机推送、手机页面、手机玻璃与测试已合入 `main`。本文引用的 `Web/WebPush.swift`、`tests/push.swift` 与 `phone.notify` 都在主线。
 2. 手机页面与接口中不再写明是什么电脑。对本机的称呼由 `/strings.js` 给出（`window.DEVICE`，先于页面的脚本载入，因此首个请求失败时也能使用），页面文字中以 `{device}` 引用；证书页中为 `@device@`，由提供该页的一方替换，**桌面版填入设备名称时须转义 HTML**。英文的称呼连同冠词，可直接填入句中：macOS 版为“Mac”与“the Mac”，桌面版两种语言都填设备名称。设备名称改变时，页面的版本（`X-Page`）须随之改变。
-3. `scripts/fixtures.py` 以原版的源码写出 `fixtures/settings/`（默认值与导出文件）、`fixtures/phone/`（手机各接口的应答，中英文各一份）、`fixtures/format.json`（数字与时间的写法）、`fixtures/themes.json`（主题与强调色的推算）与 `fixtures/demo/`。原版的规则改变后重新运行；其中的时刻为生成时的，电脑的配置是假设的。
+3. `scripts/fixtures.py` 以原版的源码写出 `fixtures/settings/`（默认值与导出文件）、`fixtures/phone/`（手机各接口的应答，中英文各一份）、`fixtures/format.json`（数字与时间的写法）、`fixtures/themes.json`（主题与强调色的推算）、`fixtures/certificate.json`（供逐字段对照的证书，不含私钥）与 `fixtures/demo/`（其中 `form.json`、`themes.json` 由 Rust 写出）。原版的规则改变后重新运行；其中的时刻为生成时的，电脑的配置是假设的。
 
 ### 6.2 次序
 
@@ -984,14 +986,17 @@ useReport(query): { report, problem, loading }   useNow()   useUi(): [UiState, (
 
 ### 8.5 手机访问
 
-- **名称**：首次开启时生成 `sessions-<四位>.local`，存入 `phone.json`，此后不变。通行密钥与证书都绑定名称，而 Windows 与 Linux 的主机名可能含中文、可能更改，也不一定有系统服务应答。以 `mdns-sd` 自行应答，排除虚拟网卡（WSL、Hyper-V、Docker）。收到 `NameChange`（重名）时停止服务并提示重新生成名称。`mdns-sd` 不支持单播应答，iPhone 能否解析须在真机确认〔测〕；不能时改为自行实现应答，不改用地址访问——通行密钥不能用于 IP 地址。
+- **名称**：首次开启时生成 `sessions-<四位>.local`，存入 `phone.json`，此后不变。通行密钥与证书都绑定名称，而 Windows 与 Linux 的主机名可能含中文、可能更改，也不一定有系统服务应答。以 `mdns-sd` 自行应答，排除虚拟网卡（WSL、Hyper-V、Docker）与点对点的专用网。收到 `NameChange`（重名）时停止服务并说明，用户关闭后再开启即换用新的名称；不自行更换，因为已添加的手机都须重新添加。`mdns-sd` 对要求单播应答的询问仍以组播应答（标准允许），iPhone 能否解析须在真机确认〔测〕；不能时改为自行实现应答，不改用地址访问——通行密钥不能用于 IP 地址。
 - **页面**：文件清单以原版 `PhoneAccess.load` 为准，其中 `en.json` 与两个证书页不直接提供；`/strings.js` 由程序给出（见 6.1）。证书的名称随证书而定，说明文字以 `@name@` 代入。
-- **服务**：`hyper` 的 http1 加 `tokio-rustls`，逐项实现原版 `WebServer` 的限制：只接受私有网段的 IPv4；连接 48 条、每地址 12 条，已满时让出空闲最久的；请求头 16 KB、正文 64 KB、80 行；首个请求 10 秒、处理 30 秒、闲置 40 秒；每地址每秒约 40 次；登录类每分钟 20 次；拒绝分块传输与重复的 `Host`、`Content-Length`。TLS 1.2 以上，ALPN 只有 `http/1.1`。
-- **证书**：`rcgen` 0.14.12，与 `DER.swift` 相同：根证书以名称限制只对本机名称有效，签发五张前后衔接的证书（各 800 天，重叠 40 天）后丢弃私钥。
+- **记录**：`phone.json` 逐项读取，某一项无法识别时其余的仍保留；私钥在 Windows 上以 DPAPI 加密，换了用户或电脑而解不开时，留下 `.damaged` 副本并重新签发证书（`phone/vault.rs`、`record.rs`）。
+- **服务**：`hyper` 的 http1 加 `tokio-rustls`，时限由收发的进展统一掌握（`Link`），逐项实现原版 `WebServer` 的限制：只接受私有网段的 IPv4；连接 48 条、每地址 12 条，已满时让出空闲最久的；请求头 16 KB、正文 64 KB、80 行；首个请求 10 秒、处理 30 秒、闲置 40 秒；每地址每秒约 40 次；登录类每分钟 20 次；拒绝分块传输与重复的 `Host`、`Content-Length`。TLS 1.2 以上，ALPN 只有 `http/1.1`。
+- **证书**：`rcgen` 0.14.12，与 `DER.swift` 相同（测试以 `fixtures/certificate.json` 逐字段对照；另以 macOS 的 `SecTrust` 核对过十年内各时刻都受信任，与 iPhone 所用的规则相同）：根证书以名称限制只对本机名称有效，签发五张前后衔接的证书（各 800 天，重叠 40 天）后丢弃私钥。
 - **通行密钥**：移植 `Passkeys.swift`，验签用 `ring::signature::ECDSA_P256_SHA256_ASN1`；CBOR 沿用原版限制深度与长度的小解析器，不引入库。
 - **推送**：移植 `WebPush.swift`，所需算法 `ring` 都有；以 `ureq` 发送，禁止重定向，保留推送服务的域名名单。“离开”指已锁定，或五分钟没有键盘与鼠标操作；得不到这两项时视为离开，宁可多发。
 - 启动时安装 `rustls::crypto::ring::default_provider()`，`ureq` 也用它。rustls 0.23.49 把它标为弃用（不含抗量子算法），仍可使用；换用 `aws-lc-rs` 的条件见第 9 节。
 - **防火墙**：Windows 首次监听时系统会询问，点“取消”会生成阻止规则且不再询问。开启之前先在页面上说明；之后检查规则，被阻止时提供“修复”（以管理员权限运行一次 `--firewall`，只为本程序放行专用网络）。Linux 检测到 `firewalld` 或 `ufw` 时显示须执行的命令，不代为更改。能否连通以手机曾成功访问为准。
+- **语言**：应答随手机，`PhoneState` 中的说明随应用；失败的原因以类别保存，切换语言后重新写出。
+- **全程的核对**：`scripts/phone.mjs` 以无头浏览器与虚拟认证器走完登记、登录、四页、设置、通知、移除与证书页，服务为真正的实现（测试 `phone::tests::serve`）。
 - 与原版相同：证书下载用下一个端口，只在添加期间开放；`phone.json` 损坏时改名保留；每次添加都发通知。
 
 ### 8.6 托盘、面板与窗口

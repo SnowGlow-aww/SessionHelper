@@ -24,6 +24,7 @@ enum Fixtures {
         settings(out)
         write("format.json", formats())
         write("themes.json", themes())
+        write("certificate.json", certificate())
         await phone(out, write)
         let zh = await demo(.chinese), en = await demo(.english)
         for (name, value) in zh { write("demo/\(name).json", value, pretty: !["reports", "requests"].contains(name)) }
@@ -109,6 +110,12 @@ enum Fixtures {
 
     // MARK: 手机的接口
 
+    /// 供逐字段对照；其中只有证书，没有私钥
+    static func certificate() -> [String: Any] {
+        let now = Date(timeIntervalSince1970: 1_797_976_500), made = try! LocalCertificate(host: "sessions-0a1b.local", now: now)
+        return ["host": made.host, "now": ms(now), "name": made.name, "root": made.root.base64URL, "leaves": made.leaves.map { ["certificate": $0.data.base64URL, "from": ms($0.starts), "until": ms($0.ends)] as [String: Any] }]
+    }
+
     static func phone(_ out: String, _ write: (String, Any, Bool) -> Void) async {
         for language in [Language.Choice.chinese, .english] {
             let app = AppModel(demo: { DemoSessions.snapshot(now: clock) }, expandAll: false, language: language), tag = language == .chinese ? "" : ".en"
@@ -167,7 +174,9 @@ enum Fixtures {
         result["app"] = ["version": "0.1.0", "platform": "other", "device": "Demo PC", "cores": cores, "memory": installed, "demo": true,
                          "abilities": ["tray": "click", "pause": true, "intervene": true, "graceful": true, "gpu": true, "frontmost": true, "cloud": true, "links": ["claude", "codex"]] as [String: Any]] as [String: Any]
         var plain = Files.json(app.settings.export(usage: app.usage.settings))!, own = plain["app"] as! [String: Any], look = own["appearance"] as! [String: Any]
-        look["language"] = "system"; own["appearance"] = look; plain["app"] = own
+        look["language"] = "system"; own["appearance"] = look
+        // 演示的手机访问已开启，见下面的 phone
+        var phone = own["phone"] as! [String: Any]; phone["enabled"] = true; own["phone"] = phone; plain["app"] = own
         result["settings"] = ["revision": 1, "app": plain["app"]!, "usage": plain["usage"]!, "language": "zh-Hans"]
 
         func agent(_ a: AgentInfo) -> [String: Any] {
@@ -347,43 +356,5 @@ enum Fixtures {
         ] as [[String: Any]]] as [String: Any]
         let sounds = [("im", L("提醒")), ("mail", L("通知"))]
         result["notify"] = ["permission": "granted", "canOpenSettings": true, "sounds": sounds.map { ["value": $0.0, "title": $0.1] }] as [String: Any]
-        result["form"] = desktop(assumed(PhoneForm(settings: app.settings, usage: app.usage).json()) as! [String: Any])
-    }
-
-    /// 桌面的清单：在手机的清单上加入文件夹、手机访问、通用页与各专用部件的位置。界面据此绘制；实际的内容由 form 模块给出。
-    static func desktop(_ form: [String: Any]) -> [String: Any] {
-        func slot(_ name: String) -> [String: Any] { ["path": "", "title": "", "value": NSNull(), "enabled": true, "kind": "slot", "slot": name] }
-        func group(_ title: String?, _ items: [[String: Any]], _ note: String? = nil) -> [String: Any] { ["title": some(title), "note": some(note), "items": items] }
-        func folder(_ path: String, _ title: String, _ placeholder: String, _ note: String?) -> [String: Any] { var item: [String: Any] = ["path": path, "title": title, "value": "", "enabled": true, "kind": "folder", "placeholder": placeholder]; item["note"] = note; return item }
-        func section(_ id: String, _ title: String, _ groups: [[String: Any]]) -> [String: Any] { ["id": id, "title": title, "summary": "", "groups": groups] }
-        func toggle(_ path: String, _ title: String, _ value: Bool, _ note: String? = nil) -> [String: Any] { var item: [String: Any] = ["path": path, "title": title, "value": value, "enabled": true, "kind": "toggle"]; item["note"] = note; return item }
-        func number(_ path: String, _ title: String, _ value: Int, _ range: ClosedRange<Int>, _ unit: String, _ note: String) -> [String: Any] {
-            ["path": path, "title": title, "value": value, "enabled": true, "kind": "number", "min": range.lowerBound, "max": range.upperBound, "step": 1, "unit": unit, "note": note]
-        }
-        var sections = (form["sections"] as! [[String: Any]]).map { s -> [String: Any] in
-            var s = s, groups = s["groups"] as! [[String: Any]]
-            switch s["id"] as! String {
-            case "appearance": groups.append(group(nil, [slot("themeEditor")]))
-            case "sessions": groups.append(group(nil, [folder("tools.claudeFolder", L("Claude Code 数据目录"), "~/.claude", nil)]))
-            case "alerts", "watch": groups.insert(group(nil, [slot("notifyStatus")]), at: 0)
-            case "usage": groups.insert(group(nil, [slot("usageActions")]), at: 1); groups.append(group(nil, [slot("rateStatus")]))
-            case "backups":
-                groups[0]["items"] = (groups[0]["items"] as! [[String: Any]]) + [folder("backups.folder", L("位置"), "", nil)]
-                groups += [group(nil, [slot("backupActions")]), group(L("已有的备份"), [slot("backupItems")])]
-            default: break
-            }
-            s["groups"] = groups
-            return s
-        }
-        let notify = AppSettings.PhoneNotify.allCases.map { ["value": $0.rawValue, "title": $0.title] }
-        sections += [
-            section("phone", L("手机访问"), [
-                group(nil, [toggle("phone.enabled", L("允许手机访问"), true), slot("phoneStatus")]), group(L("手机"), [slot("phoneDevices")]),
-                group(L("通知"), [["path": "phone.notify", "title": L("发送到手机"), "value": "always", "enabled": true, "kind": "choice", "options": notify]], L("须先在手机的页面中允许通知；iPhone 须从主屏幕打开页面。内容加密后经 Apple 或 Google 的推送服务转交，对方无法读取。")),
-                group(L("选项"), [toggle("phone.canChange", L("允许手机修改设置"), true, L("关闭后，手机只能查看。")), number("phone.port", L("端口"), 8443, 1024...65534, "", L("添加手机时，下载证书的网页使用其后的一个端口。")), number("phone.loginDays", L("登录有效期"), 30, 1...365, L("天"), L("登录后在此期间不需再次验证。"))]),
-            ]),
-            section("general", L("通用"), [group(L("启动"), [slot("loginItem")]), group(L("设置文件"), [slot("settingsFile")], L("包含本应用与用量统计的全部设置，不含用量数据。")), group(L("数据"), [slot("dataFolder")]), group(L("关于"), [slot("about")])]),
-        ]
-        return ["canChange": true, "sections": sections]
     }
 }

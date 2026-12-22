@@ -2,6 +2,8 @@
 """编译 scripts/fixtures.swift 与 macOS 版的源码，写出 fixtures/ 中的数据。须在 macOS 上运行，且已编译核心库。
 
     python3 desktop/scripts/fixtures.py <libusage_core.a 所在的文件夹>     例如 .build/core-arm64
+
+demo/form.json 与 demo/themes.json 由桌面版自己的代码写出，在此之后于 src-tauri/ 中运行：UPDATE_FIXTURES=1 cargo test --lib current
 """
 import glob, os, platform, shutil, subprocess, sys, tempfile
 
