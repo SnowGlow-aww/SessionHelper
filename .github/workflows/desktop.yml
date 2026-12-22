@@ -1,0 +1,153 @@
+# 桌面版（Windows 与 Linux）：检查、测试、打包与截图。见 desktop/DESIGN.md 第 5 节。
+# 只有读取权限，不使用任何密钥，也不发布；安装包由维护者自运行结果中下载后手动上传。
+name: desktop
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
+  push:
+    branches: [main]
+    paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: 保留原有的换行符
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy && rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            core
+            desktop/src-tauri
+      - name: Linux 依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils xvfb dbus-x11 imagemagick fonts-noto-cjk
+      - name: 用量核心的测试
+        working-directory: core
+        run: cargo test --locked --features test-hooks
+      - name: 界面
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      # 页面编入可执行文件，因此须先建立界面
+      - name: Rust 的检查与测试
+        working-directory: desktop/src-tauri
+        run: |
+          cargo clippy --locked --all-targets --features process-tests -- -D warnings
+          cargo test --locked
+          cargo test --locked --features process-tests --test processes -- --test-threads=1
+      - name: 生成的文件与源码一致
+        if: runner.os == 'Linux'
+        run: |
+          python3 desktop/scripts/locales.py
+          python3 desktop/scripts/locales.py --check
+          python3 desktop/scripts/licenses.py --check
+          git diff --exit-code -- desktop/src/api/types.ts desktop/locales
+      - name: 打包
+        working-directory: desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: npm run tauri -- build --ci -- --locked
+      - name: 截图与启动检查（Linux）
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x1000x24" bash desktop/scripts/shots.sh shots
+      - name: 截图与启动检查（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: desktop/scripts/shots.ps1 shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: shots-${{ runner.os }}
+          path: shots
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: 安装包的摘要
+        working-directory: desktop/src-tauri/target/release/bundle
+        run: |
+          mkdir -p packages
+          cp nsis/*.exe msi/*.msi deb/*.deb appimage/*.AppImage packages/ 2>/dev/null || true
+          cd packages && sha256sum * | tee "SHA256-${{ runner.os }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ runner.os }}
+          path: desktop/src-tauri/target/release/bundle/packages
+          retention-days: 14
+          if-no-files-found: error
+
+  # ubuntu-latest 的系统库较新，在其上建立的包只能用于同样新的系统。发给用户的 Linux 包在 22.04 上另行建立
+  linux-packages:
+    if: ${{ !github.event.repository.private && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: 依赖
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils
+      - name: 打包
+        working-directory: desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          npm ci --ignore-scripts
+          npm run tauri -- build --ci -- --locked
+      - name: 安装包的摘要
+        working-directory: desktop/src-tauri/target/release/bundle
+        run: |
+          mkdir -p packages
+          cp deb/*.deb appimage/*.AppImage packages/
+          cd packages && sha256sum * | tee SHA256-Linux-compatible.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-Linux-compatible
+          path: desktop/src-tauri/target/release/bundle/packages
+          retention-days: 14
+          if-no-files-found: error

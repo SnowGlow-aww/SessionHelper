@@ -189,7 +189,7 @@ impl App {
             })
         };
         let phone = if demo { Phone::demo() } else { Phone::open(&paths) };
-        let backup = if demo { Backups::demo() } else { Backups::start(&paths, settings.clone(), usage.clone(), alerts.clone()) };
+        let backup = if demo { Backups::demo() } else { Backups::start(&system, &paths, settings.clone(), usage.clone(), alerts.clone()) };
         let shell = Shell::new(&system, demo);
         alerts.connect(phone.clone());
         let app = App(Arc::new(Parts { demo, paths, system, settings, ui, themes, icons, usage, alerts, monitor, sessions, phone, backup, shell }));

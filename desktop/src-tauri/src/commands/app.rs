@@ -9,7 +9,7 @@ pub async fn app_info(app: State<'_, App>) -> Reply<AppInfo> {
 
 #[tauri::command]
 pub async fn app_ready(app: State<'_, App>, window: WebviewWindow) -> Reply<()> {
-    app.shell.ready(window.label());
+    app.shell.ready(&app, window.label());
     Ok(())
 }
 
