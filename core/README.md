@@ -1,6 +1,6 @@
 # 用量统计核心库
 
-读取各编程工具的本地会话日志，计算 Token 用量与费用，保存在一个 SQLite 数据库里，供应用查询。接口是 `include/usage_core.h` 声明的三个 C 函数，参数和返回值都是 JSON。
+读取各编程工具的本地会话日志，计算 Token 用量与费用，保存在一个 SQLite 数据库里，供应用查询。接口是 `include/usage_core.h` 声明的 C 函数，参数和返回值都是 JSON。
 
 代码移植自 [cc-switch](https://github.com/farion1231/cc-switch) 4.0.60（提交 6c5f88a，MIT）。命令的名称、参数与返回值和它的 Tauri 命令（`src-tauri/src/commands/usage.rs`）一致，文件位置也与上游对应，每个移植的文件第一行注明出处。会话日志的供应商同样返回占位名（如 `Claude (Session)`），它是筛选的取值，由界面在显示时翻译。
 

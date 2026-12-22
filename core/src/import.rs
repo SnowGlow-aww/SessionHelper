@@ -26,7 +26,7 @@
 //! 按这套规则，重复导入同一个库、先扫描后导入、先导入后扫描，结果都相同。
 
 use crate::database::{lock_conn, sqlite_uri, Database, SCHEMA_VERSION};
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use crate::services::usage_stats::effective_usage_log_filter;
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
@@ -113,21 +113,32 @@ fn copy_to_stage(source: &Path, stage: &Path) -> Result<(), AppError> {
     conn.busy_timeout(Duration::from_secs(5))?;
     conn.execute_batch("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;")?;
     conn.execute("ATTACH DATABASE ?1 AS source", [source_uri(source)])
-        .map_err(|error| AppError::Database(format!("无法读取 CC Switch 的数据库：{error}")))?;
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "无法读取 CC Switch 的数据库：{error}",
+                "Couldn’t read the CC Switch database: {error}"
+            ))
+        })?;
 
     // 一个读事务内取完，明细与扫描进度才对得上
     conn.execute_batch("BEGIN")?;
     let version: i32 = conn
         .query_row("PRAGMA source.user_version", [], |row| row.get(0))
-        .map_err(|error| AppError::Database(format!("无法读取 CC Switch 的数据库：{error}")))?;
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "无法读取 CC Switch 的数据库：{error}",
+                "Couldn’t read the CC Switch database: {error}"
+            ))
+        })?;
     if !has_table(&conn, "source", "proxy_request_logs")? {
-        return Err(AppError::InvalidInput(
-            "所选文件不是 CC Switch 的数据库，或其中没有用量记录。".into(),
-        ));
+        return Err(AppError::InvalidInput(tr!(
+            "所选文件不是 CC Switch 的数据库，或其中没有用量记录。",
+            "The selected file isn’t a CC Switch database, or it contains no usage records."
+        )));
     }
     if version > SCHEMA_VERSION {
-        return Err(AppError::InvalidInput(format!(
-            "该数据库由更新版本的 CC Switch 创建（结构版本 {version}，目前支持到 {SCHEMA_VERSION}），请更新本应用后重试。"
+        return Err(AppError::InvalidInput(tr!(
+            "该数据库由更新版本的 CC Switch 创建（结构版本 {version}，目前支持到 {SCHEMA_VERSION}），请更新本应用后重试。", "This database was created by a newer version of CC Switch (schema version {version}; up to {SCHEMA_VERSION} is supported). Update Sessions Helper and try again."
         )));
     }
     for table in TABLES {
@@ -173,8 +184,12 @@ fn copy_to_stage(source: &Path, stage: &Path) -> Result<(), AppError> {
             HAVING MAX(COALESCE(data_source, 'proxy') = 'proxy');",
         day_totals_sql(&effective)
     ))?;
-    conn.close()
-        .map_err(|(_, error)| AppError::Database(format!("关闭导入用的临时库失败：{error}")))
+    conn.close().map_err(|(_, error)| {
+        AppError::Database(tr!(
+            "关闭导入用的临时库失败：{error}",
+            "Couldn’t close the temporary import database: {error}"
+        ))
+    })
 }
 
 /// 每日每工具的请求数与费用，以及是否含有汇总。明细按汇总时的口径剔除跨来源的重复。
@@ -326,9 +341,10 @@ pub(crate) fn import_cc_switch(
         .canonicalize()
         .map_err(|error| AppError::io(source, error))?;
     if own_path.canonicalize().is_ok_and(|own| own == source) {
-        return Err(AppError::InvalidInput(
-            "所选文件是本应用自己的数据库，无需导入。".into(),
-        ));
+        return Err(AppError::InvalidInput(tr!(
+            "所选文件是本应用自己的数据库，无需导入。",
+            "The selected file is this app’s own database, so there’s nothing to import."
+        )));
     }
 
     let folder = tempfile::Builder::new()

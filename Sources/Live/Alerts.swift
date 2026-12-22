@@ -61,7 +61,7 @@ final class AlertTracker {
         for session in snapshot.sessions {
             var track = tracks[session.id] ?? Track(session: session)
             (track.session, track.missingSince) = (session, nil)
-            let muted = AppSettings.matches(session.name, options.muted)
+            let muted = AppSettings.matches(session.$name, options.muted)
             if session.state == .waiting {
                 let since = session.stateSince ?? now, wait = "\(session.stateSince?.timeIntervalSince1970 ?? 0) \(session.waitingFor ?? "")"
                 // 处理后随即再次等待，两次扫描之间没有间隔：按新的一次重新计时。
@@ -114,7 +114,7 @@ final class AlertTracker {
             }
             guard now.timeIntervalSince(since) >= Self.idleDelay else { next[id] = track; continue }
             if track.announced { result.resolved.append(id) }
-            guard let started = track.runStarted, !track.leftTogether, options.finished, !AppSettings.matches(track.session.name, options.muted) else { continue }
+            guard let started = track.runStarted, !track.leftTogether, options.finished, !AppSettings.matches(track.session.$name, options.muted) else { continue }
             let duration = (track.idleSince ?? since).timeIntervalSince(started)
             if duration >= Double(options.minimumRunMinutes) * 60 { result.alerts.append(SessionAlert(session: track.session, kind: .exited(duration))) }
         }

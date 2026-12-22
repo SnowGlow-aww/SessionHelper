@@ -230,13 +230,13 @@ enum UsageRange: Hashable {
 
     var label: String {
         switch self {
-        case .today: return "当天"
-        case .day: return "近 24 小时"
-        case .week: return "近 7 天"
-        case .twoWeeks: return "近 14 天"
-        case .month: return "近 30 天"
-        case .all: return "全部"
-        case .custom: return "自定义"
+        case .today: return L("当天")
+        case .day: return L("近 24 小时")
+        case .week: return L("近 7 天")
+        case .twoWeeks: return L("近 14 天")
+        case .month: return L("近 30 天")
+        case .all: return L("全部")
+        case .custom: return L("自定义")
         }
     }
 

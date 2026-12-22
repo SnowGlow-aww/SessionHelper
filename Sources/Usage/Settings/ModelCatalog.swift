@@ -57,7 +57,7 @@ enum ModelCatalog {
 
     static func fetch(_ source: CatalogSource, get: @escaping WebFetch = Web.get) async throws -> [CatalogEntry] {
         @Sendable func load(_ address: String) async throws -> Data {
-            do { return try await get(URL(string: address)!) } catch { throw UsageError(message: "无法从 \(source.rawValue) 获取数据：\(error.localizedDescription)") }
+            do { return try await get(URL(string: address)!) } catch { throw UsageError(message: L("无法从 \(source.rawValue) 获取数据：\(error.localizedDescription)")) }
         }
         switch source {
         case .modelsDev:
@@ -124,7 +124,7 @@ enum ModelCatalog {
         return sorted(entries)
     }
 
-    private static func unreadable(_ source: CatalogSource) -> UsageError { UsageError(message: "\(source.rawValue) 返回的内容无法解析") }
+    private static func unreadable(_ source: CatalogSource) -> UsageError { UsageError(message: L("\(source.rawValue) 返回的内容无法解析")) }
 
     private static func items(_ data: Data) -> [[String: Any]]? {
         ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]).flatMap { $0["data"] as? [Any] }?.compactMap { $0 as? [String: Any] }

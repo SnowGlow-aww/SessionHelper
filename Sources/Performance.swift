@@ -6,7 +6,7 @@ import SwiftUI
 final class PerformanceModel: ObservableObject {
     struct Row: Identifiable {
         var id: Int32
-        var name: String
+        @Recorded var name: String
         var tool: Tool
         var usage: GroupUsage
     }
@@ -51,7 +51,7 @@ final class PerformanceModel: ObservableObject {
         func step(_ sessions: [SessionInfo], hidden: [SessionInfo], ended: Bool, options: AppSettings.Watch, held: Set<ProcessKey>) -> Step {
             var usage = sampler.sample((sessions + hidden).map { ProcessSampler.Root(pid: $0.pid, session: $0.id, hasCommands: $0.tool == .claude) })
             let system = SystemLoad.current()
-            var names = Dictionary(sessions.map { ($0.pid, $0.name) }, uniquingKeysWith: { a, _ in a })
+            var names = Dictionary(sessions.map { ($0.pid, $0.$name) }, uniquingKeysWith: { a, _ in a })
             if ended { names[ProcessSampler.ended] = PerformanceModel.endedName }
             usage = usage.filter { names[$0.key] != nil }
             let groups = names.compactMap { pid, name in usage[pid].map { Watchdog.Group(root: pid, session: name, processes: $0.processes, cpu: $0.cpu) } }
@@ -78,7 +78,7 @@ final class PerformanceModel: ObservableObject {
     private var spared: Set<ProcessKey> = []
     /// 最近一次采样
     private var usage: [Int32: GroupUsage] = [:]
-    nonisolated static let endedName = "已关闭的会话"
+    nonisolated static let endedName = Recorded.L("已关闭的会话")
     private var loop: Task<Void, Never>?
 
     private let settings: SettingsStore
@@ -98,7 +98,9 @@ final class PerformanceModel: ObservableObject {
         for decision in pauses.recover() { carryOut(decision, recovered: true) }
         watchForExit()
         notifier.onProcessAction = { [weak self] kind, keys, session, process in
-            self?.perform(kind, keys, session: session, process: process, memory: 0, reason: "由通知操作", automatic: false)
+            // 通知中的会话名是当时语言的文字，记录时取原文
+            let item = self?.pauses.items.first { $0.keys.contains(where: keys.contains) }
+            self?.perform(kind, keys, session: item?.$session ?? session, process: process, memory: 0, reason: Recorded.L("由通知操作"), automatic: false)
         }
     }
 
@@ -147,7 +149,7 @@ final class PerformanceModel: ObservableObject {
         if watched {
             // 多个会话共用一个进程时无法拆分，合为一行。
             let found = Dictionary(grouping: current, by: \.pid).compactMap { pid, group in
-                step.usage[pid].map { Row(id: pid, name: group.count == 1 ? group[0].name : "\(group[0].tool.name)（\(group.count) 个会话）", tool: group[0].tool, usage: $0) }
+                step.usage[pid].map { Row(id: pid, name: group.count == 1 ? group[0].$name : Recorded.L("\(group[0].tool.name)（\(group.count) 个会话）"), tool: group[0].tool, usage: $0) }
             } + (step.usage[ProcessSampler.ended].map { [Row(id: ProcessSampler.ended, name: Self.endedName, tool: .claude, usage: $0)] } ?? [])
             latest = (found, step.system, samples > 1)
             if visible {
@@ -166,7 +168,7 @@ final class PerformanceModel: ObservableObject {
         let watch = settings.value.watch
         guard let cause = item.cause, watch.response(to: cause) == .terminate else { return false }
         if cause == .sessionLimit, watch.sessionLimitGB == 0 || usage[item.root]?.memory ?? 0 <= UInt64(watch.sessionLimitGB) << 30 { return false }
-        return !isProtected(item.process, item.session) && !item.keys.contains(where: spared.contains) && !(item.sparesListeners && item.keys.contains { ProcessSampler.listens($0.pid) })
+        return !isProtected(item.process, item.$session) && !item.keys.contains(where: spared.contains) && !(item.sparesListeners && item.keys.contains { ProcessSampler.listens($0.pid) })
     }
 
     private func isProtected(_ process: String, _ session: String) -> Bool {
@@ -188,7 +190,7 @@ final class PerformanceModel: ObservableObject {
             // 判断之后才开始监听端口，改为暂停。
             Task { await worker.release(targets) }
             run(.pause, action.reason)
-        case .terminate where grace > 0: run(.pause, action.reason + "；\(grace) 秒后结束，可选择继续运行", deadline: uptime + Double(grace))
+        case .terminate where grace > 0: run(.pause, action.reason + "；" + Recorded.L("\(grace) 秒后结束，可选择继续运行"), deadline: uptime + Double(grace)) // 不译
         case .terminate: run(.terminate, action.reason)
         }
     }
@@ -196,14 +198,14 @@ final class PerformanceModel: ObservableObject {
     private func carryOut(_ decision: PauseList.Decision, recovered: Bool = false) {
         switch decision {
         case .terminate(let item):
-            perform(.terminate, item.keys, session: item.session, process: item.process, memory: item.memory, reason: item.reason.components(separatedBy: "；")[0], automatic: true)
+            perform(.terminate, item.keys, session: item.$session, process: item.process, memory: item.memory, reason: item.$reason.components(separatedBy: "；")[0], automatic: true) // 不译
         case .resume(let item):
-            perform(.resume, item.keys, session: item.session, process: item.process, memory: item.memory, reason: recovered ? "SessionHelper 曾经退出，等待已中断" : "内存已恢复正常", automatic: true)
+            perform(.resume, item.keys, session: item.$session, process: item.process, memory: item.memory, reason: recovered ? Recorded.L("Sessions Helper 曾经退出，等待已中断") : Recorded.L("内存已恢复正常"), automatic: true)
         case .keep(let item):
             Task { await worker.release(item.keys) }
-            notifier?.remind(item, "原定的结束已取消。" + (item.resumesWhenCalm ? "内存恢复正常后自动继续运行。" : ""))
+            notifier?.remind(item, item.resumesWhenCalm ? L("原定的结束已取消。内存恢复正常后自动继续运行。") : L("原定的结束已取消。"))
         case .remind(let item):
-            notifier?.remind(item, "仍处于暂停状态。")
+            notifier?.remind(item, L("仍处于暂停状态。"))
         case .release(let shells):
             _ = ProcessControl.perform(.resume, shells)
         case .slipped(let item):
@@ -218,7 +220,7 @@ final class PerformanceModel: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 for item in self.pauses.items {
-                    self.perform(.resume, item.keys, session: item.session, process: item.process, memory: item.memory, reason: "SessionHelper 退出", automatic: true)
+                    self.perform(.resume, item.keys, session: item.$session, process: item.process, memory: item.memory, reason: Recorded.L("Sessions Helper 退出"), automatic: true)
                 }
             }
         }
@@ -291,15 +293,18 @@ enum PerformanceFormat {
     }
 
     static func title(_ item: Intervention) -> String {
-        let verb: String
+        let name = process(item.process, item.pids.count), done: String
         switch item.kind {
-        case .lowerPriority: verb = "已降低优先级"
-        case .pause: verb = "已暂停"
-        case .resume: verb = "已恢复"
-        case .terminate: verb = "已结束"
+        case .lowerPriority: done = L("已降低优先级 \(name)")
+        case .pause: done = L("已暂停 \(name)")
+        case .resume: done = L("已恢复 \(name)")
+        case .terminate: done = L("已结束 \(name)")
         }
-        return "\(verb) \(item.process)" + (item.pids.count > 1 ? "（\(item.pids.count) 个进程）" : "") + " · \(item.session)"
+        return "\(done) · \(item.session)"
     }
+
+    /// 同名进程不止一个时注明数量
+    static func process(_ name: String, _ count: Int) -> String { count > 1 ? L("\(name)（\(count) 个进程）") : name }
 }
 
 struct PerformanceView: View {
@@ -323,7 +328,7 @@ struct PerformanceView: View {
                 header.padding(.horizontal, Layout.inset).frame(height: Layout.size(28))
                 Rule().padding(.horizontal, Layout.inset)
                 if rows.isEmpty {
-                    Text(panel.snapshot.sessions.isEmpty ? "当前没有打开的会话" : "正在采样…")
+                    Text(panel.snapshot.sessions.isEmpty ? L("当前没有打开的会话") : L("正在采样…"))
                         .foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
                     ScrollView {
@@ -349,9 +354,10 @@ struct PerformanceView: View {
     private func totals(_ rows: [PerformanceModel.Row]) -> some View {
         let info = ProcessInfo.processInfo
         return HStack(spacing: 8) {
-            StatTile(title: "CPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.cpu }) : "—", detail: "满载为 \(info.activeProcessorCount * 100)%").help("本机共 \(info.activeProcessorCount) 核，每核以 100% 计")
-            StatTile(title: "内存", value: PerformanceFormat.memory(rows.reduce(0) { $0 + $1.usage.memory }), detail: "系统可用 \(model.system.freePercent)%").help("系统可用内存 \(model.system.freePercent)%，已用交换空间 \(PerformanceFormat.memory(model.system.swapUsed))")
-            StatTile(title: "GPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.gpu }) : "—", detail: "满载为 100%")
+            StatTile(title: "CPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.cpu }) : "—", detail: L("满载为 \(info.activeProcessorCount * 100)%")).help(L("本机共 \(info.activeProcessorCount) 核，每核以 100% 计"))
+            StatTile(title: L("内存"), value: PerformanceFormat.memory(rows.reduce(0) { $0 + $1.usage.memory }), detail: model.system.pressureText, detailWarns: model.system.pressure != .normal)
+                .help(L("系统的内存压力为 \(model.system.pressurePercent)%（\(model.system.pressure.title)），已用交换空间 \(PerformanceFormat.memory(model.system.swapUsed))"))
+            StatTile(title: "GPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.gpu }) : "—", detail: L("满载为 100%"))
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -359,17 +365,17 @@ struct PerformanceView: View {
     /// 由本应用暂停的进程，全部列出，直到恢复或结束。
     private var pausedList: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("已暂停的进程", systemImage: "pause.circle.fill").font(Layout.font(12, .semibold)).foregroundStyle(tones.waiting)
+            Label(L("已暂停的进程"), systemImage: "pause.circle.fill").font(Layout.font(12, .semibold)).foregroundStyle(tones.waiting)
             ForEach(model.paused) { item in
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.process + (item.keys.count > 1 ? "（\(item.keys.count) 个进程）" : "")).lineLimit(1).truncationMode(.middle)
-                        Text("\(item.session) · \(PerformanceFormat.memory(item.memory)) · \(item.date.formatted(.dateTime.hour().minute()))")
+                        Text(PerformanceFormat.process(item.process, item.keys.count)).lineLimit(1).truncationMode(.middle)
+                        Text("\(item.session) · \(PerformanceFormat.memory(item.memory)) · \(item.date.formatted(.dateTime.hour().minute().locale(Language.current.locale)))")
                             .font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer(minLength: 8)
-                    Button("继续运行") { control(.resume, item) }.fixedSize()
-                    Button("结束进程") { control(.terminate, item) }.fixedSize()
+                    Button(L("继续运行")) { control(.resume, item) }.fixedSize()
+                    Button(L("结束进程")) { control(.terminate, item) }.fixedSize()
                 }
                 .font(Layout.font(12))
                 .controlSize(.small)
@@ -379,7 +385,7 @@ struct PerformanceView: View {
     }
 
     private func control(_ kind: Intervention.Kind, _ item: PauseList.Item) {
-        model.perform(kind, item.keys, session: item.session, process: item.process, memory: item.memory, reason: kind == .resume ? "手动恢复" : "手动结束", automatic: false)
+        model.perform(kind, item.keys, session: item.$session, process: item.process, memory: item.memory, reason: kind == .resume ? Recorded.L("手动恢复") : Recorded.L("手动结束"), automatic: false)
     }
 
     /// 最近的干预，展开后可查看全部。
@@ -387,15 +393,15 @@ struct PerformanceView: View {
         VStack(alignment: .leading, spacing: 5) {
             Button { showsAll.toggle() } label: {
                 HStack(spacing: 4) {
-                    Text("干预记录")
+                    Text(L("干预记录"))
                     Image(systemName: "chevron.right").font(Layout.font(8, .semibold)).rotationEffect(.degrees(showsAll ? 90 : 0))
                     Spacer()
-                    if showsAll { Text("共 \(model.interventions.count) 条") }
+                    if showsAll { Text(L("共 \(model.interventions.count) 条")) }
                 }
                 .font(Layout.font(11)).foregroundStyle(.muted).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(showsAll ? "已展开" : "已收起")
+            .accessibilityValue(showsAll ? L("已展开") : L("已收起"))
             if showsAll {
                 ScrollView { LazyVStack(alignment: .leading, spacing: 5) { ForEach(model.interventions) { entry($0) } } }.frame(maxHeight: 220)
             } else {
@@ -408,17 +414,17 @@ struct PerformanceView: View {
         HStack(spacing: 6) {
             Text(PerformanceFormat.title(item)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
-            Text(item.date, format: .dateTime.month().day().hour().minute()).font(Layout.font(11)).foregroundStyle(.muted).fixedSize()
+            Text(item.date, format: .dateTime.month().day().hour().minute().locale(Language.current.locale)).font(Layout.font(11)).foregroundStyle(.muted).fixedSize()
         }
         .font(Layout.font(12))
-        .help("\(item.reason)\n会话：\(item.session)\n占用内存：\(PerformanceFormat.memory(item.memory))")
+        .help(L("\(item.reason)\n会话：\(item.session)\n占用内存：\(PerformanceFormat.memory(item.memory))"))
     }
 
     private var header: some View {
         HStack(spacing: 0) {
-            Text("会话").frame(maxWidth: .infinity, alignment: .leading)
+            Text(L("会话", "列")).frame(maxWidth: .infinity, alignment: .leading)
             sortButton("CPU", .cpu)
-            sortButton("内存", .memory)
+            sortButton(L("内存"), .memory)
             sortButton("GPU", .gpu)
         }
         .font(Layout.font(11))
@@ -436,8 +442,8 @@ struct PerformanceView: View {
         }
         .buttonStyle(.plain)
         .fontWeight(order == key ? .semibold : .regular)
-        .help("按\(title)排序")
-        .accessibilityValue(order == key ? "当前排序" : "")
+        .help(L("按\(title)排序"))
+        .accessibilityValue(order == key ? L("当前排序") : "")
     }
 
     private func block(_ row: PerformanceModel.Row) -> some View {
@@ -458,14 +464,14 @@ struct PerformanceView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(expanded ? "已展开" : "已收起")
-            .help("\(row.name)\n共 \(row.usage.processes.count) 个进程")
+            .accessibilityValue(expanded ? L("已展开") : L("已收起"))
+            .help(L("\(row.name)\n共 \(row.usage.processes.count) 个进程"))
             if expanded {
                 ForEach(row.usage.processes.prefix(Self.shown)) { process in
                     HStack(spacing: 6) {
                         Text(process.name).lineLimit(1).truncationMode(.middle)
                         Text(verbatim: "\(process.pid)").font(Layout.font(11)).foregroundStyle(.faint).monospacedDigit().lineLimit(1).fixedSize()
-                        if process.paused { Badge(text: "已暂停") }
+                        if process.paused { Badge(text: L("已暂停")) }
                         Spacer(minLength: 8)
                         figures(cpu: process.cpu, memory: process.memory, gpu: process.gpu)
                     }
@@ -477,18 +483,18 @@ struct PerformanceView: View {
                         // 会话进程自身与 MCP 服务等不在此处提供操作：停掉它们会使整个会话失去响应。
                         if process.isCommand {
                             if process.paused {
-                                Button("继续运行") { control(.resume, process, row) }
+                                Button(L("继续运行")) { control(.resume, process, row) }
                             } else {
-                                Button("暂停") { control(.pause, process, row) }
+                                Button(L("暂停")) { control(.pause, process, row) }
                             }
-                            Button("结束进程") { control(.terminate, process, row) }
+                            Button(L("结束进程")) { control(.terminate, process, row) }
                         }
                     }
                 }
                 let rest = row.usage.processes.dropFirst(Self.shown)
                 if !rest.isEmpty {
                     HStack {
-                        Text("其他 \(rest.count) 个进程")
+                        Text(L("其他 \(rest.count) 个进程"))
                         Spacer()
                         figures(cpu: rest.reduce(0) { $0 + $1.cpu }, memory: rest.reduce(0) { $0 + $1.memory }, gpu: rest.reduce(0) { $0 + $1.gpu })
                     }
@@ -501,7 +507,7 @@ struct PerformanceView: View {
     }
 
     private func control(_ kind: Intervention.Kind, _ process: ProcessUsage, _ row: PerformanceModel.Row) {
-        model.perform(kind, [process.key], session: row.name, process: process.name, memory: process.memory, reason: "手动操作", automatic: false)
+        model.perform(kind, [process.key], session: row.$name, process: process.name, memory: process.memory, reason: Recorded.L("手动操作"), automatic: false)
     }
 
     private func figures(cpu: Double, memory: UInt64, gpu: Double) -> some View {

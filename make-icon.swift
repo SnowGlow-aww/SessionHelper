@@ -1,6 +1,7 @@
 import AppKit
 
-// 绘制应用图标：一个会话分出三个代理。用法：make-icon <输出.png>
+// 绘制应用图标：一个会话分出三个代理。用法：make-icon <输出.png> [--phone]
+// --phone 为手机主屏幕所用：铺满且不透明，圆角由手机系统裁切
 
 let side: CGFloat = 1024
 let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(side), pixelsHigh: Int(side), bitsPerSample: 8, samplesPerPixel: 4,
@@ -8,7 +9,15 @@ let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(side), pixel
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
 
-let plate = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
+let phone = CommandLine.arguments.contains("--phone")
+if phone {
+    // 去掉四周的留白
+    let fit = NSAffineTransform()
+    fit.scale(by: side / 824)
+    fit.translateX(by: -100, yBy: -100)
+    fit.concat()
+}
+let plate = phone ? NSBezierPath(rect: NSRect(x: 100, y: 100, width: 824, height: 824)) : NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
 NSGradient(starting: NSColor(srgbRed: 0.20, green: 0.22, blue: 0.26, alpha: 1), ending: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 1))!
     .draw(in: plate, angle: -90)
 

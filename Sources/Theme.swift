@@ -10,6 +10,8 @@ struct Tones: Equatable {
     /// 是否使用液态玻璃，以及玻璃之下底色的浓度
     var glass = false
     var tint = 1.0
+    /// 工具图标的选择，见 AppSettings.Appearance.icons
+    var icons: [String: String] = [:]
 
     /// 卡片；输入框与选中行；按钮与分段。圆角自外向内递减，足够圆润时按钮成为胶囊形
     var card: RoundedRectangle { .init(cornerRadius: corner, style: .continuous) }
@@ -202,6 +204,11 @@ private struct RowToggleStyle: ToggleStyle {
     }
 }
 
+extension Layout {
+    /// 设置中各行右侧控件的宽度，使其左右对齐；英文较长
+    static var control: CGFloat { Language.current == .english ? 196 : 150 }
+}
+
 /// 一行下拉选择。
 struct ChoiceRow<Value: Hashable, Options: View>: View {
     var title: String
@@ -214,7 +221,7 @@ struct ChoiceRow<Value: Hashable, Options: View>: View {
         self.options = options
     }
 
-    var body: some View { LabeledContent(title) { Select(title: title, selection: $selection, width: 150, options: options) } }
+    var body: some View { LabeledContent(title) { Select(title: title, selection: $selection, width: Layout.control, options: options) } }
 }
 
 /// 为面板或窗口的全部内容应用主题。
@@ -226,28 +233,42 @@ struct Themed<Content: View>: View {
     /// 面板由系统提供玻璃底，其上铺一层底色；窗口与弹窗的底不透明
     var translucent = false
     @ViewBuilder var content: () -> Content
+    /// 内容所用的语言。窗口中有弹窗时暂不更换，以免弹窗随之关闭而丢失其中未保存的内容
+    @State private var language: Language?
 
     var body: some View {
-        let appearance = settings.value.appearance
+        let appearance = settings.value.appearance, wanted = appearance.language.resolve()
         let tones: Tones = {
             var tones = Tones(appearance.current)
+            tones.icons = appearance.icons
             if appearance.glass, !opaque, #available(macOS 26, *) { (tones.glass, tones.tint) = (true, Double(appearance.tint) / 100) }
             return tones
         }()
         // 字号由设置决定，在排版之前更新。
         let size = settings.value.panel.fonts
         let _ = { Layout.fonts = size }()
+        // 语言改变后，设置窗口同样须重建
         content()
-            .id(rebuilds ? size : nil)
+            .id(Rebuild(size: rebuilds ? size : nil, language: language ?? wanted))
+            .onAppear { language = wanted }
+            .onChange(of: wanted) { if rebuilds || !Windows.hasSheet() { language = wanted } }
+            // 通知发出时弹窗可能尚未取下
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification).receive(on: RunLoop.main)) { _ in if !Windows.hasSheet() { language = settings.value.appearance.language.resolve() } }
             .font(Layout.font(13))
             .environment(\.tones, tones)
             .environment(\.textSizes, size)
+            .environment(\.locale, Language.current.locale)
             .foregroundStyle(tones.text)
             .tint(tones.accent)
             .buttonStyle(ThemedButtonStyle())
             .background(tones.ground.opacity(translucent && tones.glass ? tones.tint : 1).ignoresSafeArea())
             .background(AppearanceSetter(mode: appearance.mode))
     }
+}
+
+private struct Rebuild: Hashable {
+    var size: AppSettings.Fonts?
+    var language: Language
 }
 
 /// 使所在窗口固定为浅色或深色，或跟随系统。

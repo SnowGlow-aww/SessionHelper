@@ -25,14 +25,14 @@ enum Passkeys {
         case malformed, challenge, origin, relyingParty, notVerified, unsupportedKey, signature, counter
         var errorDescription: String? {
             switch self {
-            case .malformed: return "通行密钥的数据无效"
-            case .challenge: return "本次请求已过期，请重试"
-            case .origin: return "网址与本机不符"
-            case .relyingParty: return "通行密钥不属于本机"
-            case .notVerified: return "未通过面容、指纹或密码验证"
-            case .unsupportedKey: return "不支持此通行密钥的类型"
-            case .signature: return "通行密钥的签名无效"
-            case .counter: return "通行密钥可能已被复制，已拒绝登录"
+            case .malformed: return L("通行密钥的数据无效")
+            case .challenge: return L("本次请求已过期，请重试")
+            case .origin: return L("网址与本机不符")
+            case .relyingParty: return L("通行密钥不属于本机")
+            case .notVerified: return L("未通过面容、指纹或密码验证")
+            case .unsupportedKey: return L("不支持此通行密钥的类型")
+            case .signature: return L("通行密钥的签名无效")
+            case .counter: return L("通行密钥可能已被复制，已拒绝登录")
             }
         }
     }

@@ -6,6 +6,7 @@ final class SettingsStore: ObservableObject {
     @Published var value: AppSettings {
         didSet {
             guard value != oldValue else { return }
+            Language.application = value.appearance.language.resolve()
             save()
         }
     }
@@ -16,6 +17,8 @@ final class SettingsStore: ObservableObject {
     init(defaults: UserDefaults? = .standard, value: AppSettings? = nil) {
         self.defaults = defaults
         self.value = value ?? defaults?.data(forKey: Self.key).flatMap(AppSettings.merge) ?? AppSettings()
+        // 测试与截图用的不影响应用的语言
+        if defaults != nil { Language.application = self.value.appearance.language.resolve() }
     }
 
     private func save() {

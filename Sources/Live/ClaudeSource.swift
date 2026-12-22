@@ -8,11 +8,12 @@ import Foundation
 ///   projects/<项目>/<会话>/subagents/agent-*.{meta.json,jsonl}   Agent 工具启动的子代理
 ///   projects/<项目>/<会话>/subagents/workflows/<运行>/           workflow 的 journal 与各代理记录
 ///   projects/<项目>/<会话>/workflows/<运行>.json                 workflow 结束时才写入
-/// 桌面版另在 Application Support/Claude/claude-code-sessions 中记录会话当前的模型与 effort。
+/// 桌面版另在 Application Support/Claude/claude-code-sessions 中记录会话当前的模型与 effort；云端会话的名称与状态见 DesktopCache。
 /// 后台命令不写入以上记录，由会话进程的子进程得出。
 final class ClaudeSource: SessionSource {
     private let claude: String
     private let desktop: String
+    private let cache: DesktopCache
 
     private var projectFolders: [String: String] = [:]
     private var desktopRecords: [String: String] = [:]
@@ -31,6 +32,7 @@ final class ClaudeSource: SessionSource {
     init(claude: String, desktop: String) {
         self.claude = claude
         self.desktop = desktop
+        cache = DesktopCache(folder: (desktop as NSString).deletingLastPathComponent)
     }
 
     /// folder 为空时使用 CLAUDE_CONFIG_DIR 或 ~/.claude。
@@ -105,7 +107,7 @@ final class ClaudeSource: SessionSource {
         let folderName = (record["cwd"] as? String).map { ($0 as NSString).lastPathComponent }
         return SessionInfo(
             id: id, tool: .claude, pid: pid,
-            name: title.flatMap { $0.isEmpty ? nil : $0 } ?? folderName ?? "未命名会话",
+            name: title.flatMap { $0.isEmpty ? nil : $0 } ?? folderName ?? Recorded.L("未命名会话"),
             state: state,
             stateSince: Date(milliseconds: record["statusUpdatedAt"]) ?? Date(milliseconds: record["startedAt"]),
             use: use,
@@ -113,14 +115,20 @@ final class ClaudeSource: SessionSource {
             commands: commands, services: services,
             waitingFor: record["waitingFor"] as? String,
             link: (record["hostSessionId"] as? String).flatMap { URL(string: "claude://claude.ai/epitaxy/\($0)") },
-            cloud: cloudTasks(desktopRecord),
+            cloud: cloudTasks(desktopRecord, now: now),
             workflows: workflows, agents: agents)
     }
 
-    private func cloudTasks(_ record: [String: Any]?) -> [CloudTask] {
-        (record?["cloudSpawnedTasks"] as? [[String: Any]] ?? []).compactMap { task in
-            guard let id = task["sessionId"] as? String, id.hasPrefix("session_"), id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
-            return CloudTask(id: id, title: task["title"] as? String ?? "云端会话")
+    /// 记录中是派出时的标题；现在的名称与状态以桌面应用的缓存为准。已归档的不再列出。
+    private func cloudTasks(_ record: [String: Any]?, now: Date) -> [CloudTask] {
+        guard let tasks = record?["cloudSpawnedTasks"] as? [[String: Any]], !tasks.isEmpty else { return [] }
+        let current = cache.entries(now: now)
+        // 缓存只含最近更新的数十个会话。较早派出而已不在其中的，早已结束；最近派出的可能尚未写入，仍然列出
+        let seen = tasks.lastIndex { ($0["sessionId"] as? String).map { current[$0]?.state != nil || current[$0]?.archived == true } ?? false } ?? 0
+        return tasks.enumerated().compactMap { index, task in
+            if index < seen, let id = task["sessionId"] as? String, current[id] == nil { return nil }
+            guard let id = task["sessionId"] as? String, id.hasPrefix("session_"), id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }), current[id]?.archived != true else { return nil }
+            return CloudTask(id: id, title: current[id]?.title ?? task["title"] as? String ?? Recorded.L("云端会话"), state: current[id]?.state)
         }
     }
 
@@ -234,7 +242,7 @@ final class ClaudeSource: SessionSource {
                            effort: tail?.use.effort ?? meta?["effort"] as? String)
         let type = meta?["agentType"] as? String
         let title = (meta?["description"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        return AgentInfo(id: id, title: title ?? type ?? "代理 \(id.prefix(8))", type: type,
+        return AgentInfo(id: id, title: title ?? type ?? L("代理 \(id.prefix(8))"), type: type,
                          phase: meta?["workflowPhase"] as? String, use: use,
                          startedAt: log?.created, lastActivity: log?.modified)
     }

@@ -307,6 +307,12 @@ func ccSwitchTests() {
     await updater.run(store); same(b.recorded.count, 2, "记录失败"); clock += 600; let after = n.urls.count
     await updater.run(store); same(n.urls.count, after, "失败后等待一小时")
 
+    // 缩短保留天数后随即清理，逐级调整时只取最后的值；延长时不清理
+    store.pruneDelay = .milliseconds(60); b.calls = []
+    let shown = store.revision
+    store.settings.retainDays = 20; store.settings.retainDays = 10; try? await Task.sleep(for: .milliseconds(300))
+    same(b.calls, ["maintain"], "缩短后清理一次"); same(b.retained, [10], "按最后的天数"); same(store.revision, shown + 1, "清理后通知界面"); expect(!store.syncing, "清理后恢复")
+    store.settings.retainDays = 40; try? await Task.sleep(for: .milliseconds(200)); same(b.retained, [10], "延长时不清理")
     // 汇率写回设置会取消定时任务：后台更新必须仍能完成
     let outer = Task { await UsageBackgroundTasks.runIfDue(store: UsageStore(client: UsageClient(backend: MemoryBackend()), settings: UsageSettings())) }
     outer.cancel(); await outer.value
@@ -354,6 +360,16 @@ func webTests() async {
     same((try? await Web.collect(Bytes(count: 200_001), limit: 200_000)) == nil, true, "超过上限时放弃")
 }
 
-await rateTests(); catalogTests(); selectionTests(); await syncTests(); pricingTests(); ccSwitchTests(); await storeTests(); await webTests()
+/// 核心库的错误信息随应用的语言改变
+func languageTests() {
+    func failure() -> String { do { _ = try CoreBackend(database: "relative.db"); return "" } catch { return error.localizedDescription } }
+    same(failure(), "dbPath 必须是绝对路径", "核心库的中文错误")
+    Language.application = .english
+    same(failure(), "dbPath must be an absolute path", "核心库的英文错误")
+    Language.application = .chinese
+    same(failure(), "dbPath 必须是绝对路径", "改回中文")
+}
+
+await rateTests(); catalogTests(); selectionTests(); await syncTests(); pricingTests(); ccSwitchTests(); await storeTests(); await webTests(); languageTests()
 print("\(checks - failures)/\(checks) 通过")
 exit(failures == 0 ? 0 : 1)

@@ -22,8 +22,8 @@ final class Scanner {
             tools = settings.tools
             sources = Self.sources(for: settings.tools)
         }
-        let all = sources.flatMap { $0.sessions(now: now) }, hidden = all.filter { AppSettings.matches($0.name, settings.sessions.hidden) }
-        return Snapshot(sessions: Self.sorted(hidden.isEmpty ? all : all.filter { !AppSettings.matches($0.name, settings.sessions.hidden) }, by: settings.sessions.order), hidden: hidden)
+        let all = sources.flatMap { $0.sessions(now: now) }, hidden = all.filter { AppSettings.matches($0.$name, settings.sessions.hidden) }
+        return Snapshot(sessions: Self.sorted(hidden.isEmpty ? all : all.filter { !AppSettings.matches($0.$name, settings.sessions.hidden) }, by: settings.sessions.order), hidden: hidden)
     }
 
     private static func sources(for tools: AppSettings.Tools) -> [SessionSource] {

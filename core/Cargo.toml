@@ -1,8 +1,8 @@
 [package]
 name = "usage-core"
 version = "0.1.0"
-description = "SessionHelper 的用量统计核心库，移植自 cc-switch（MIT）"
-license = "MIT"
+description = "Sessions Helper 的用量统计核心库，移植自 cc-switch（MIT）"
+license = "Apache-2.0 AND MIT"
 edition = "2021"
 rust-version = "1.89.0"
 publish = false

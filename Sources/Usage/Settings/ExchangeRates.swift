@@ -25,13 +25,13 @@ struct ExchangeRates: Equatable {
         var failures: [String] = []
         for source in sources {
             do {
-                guard let rates = source.parse(try await get(source.url)) else { throw UsageError(message: "返回的内容无法解析") }
+                guard let rates = source.parse(try await get(source.url)) else { throw UsageError(message: L("返回的内容无法解析")) }
                 return ExchangeRates(rates: rates, fetchedAt: now(), source: source.name)
             } catch {
-                failures.append("\(source.name)：\(error.localizedDescription)")
+                failures.append(L("\(source.name)：\(error.localizedDescription)"))
             }
         }
-        throw UsageError(message: "获取汇率失败（\(failures.joined(separator: "；"))）")
+        throw UsageError(message: L("获取汇率失败（\(failures.joined(separator: L("；")))）"))
     }
 
     /// {"result":"success","rates":{"CNY":6.67,…}}

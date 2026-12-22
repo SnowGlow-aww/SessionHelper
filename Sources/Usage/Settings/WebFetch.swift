@@ -3,7 +3,7 @@ import Foundation
 /// 取回一个网址的全部内容。测试时可换成固定数据。
 typealias WebFetch = @Sendable (URL) async throws -> Data
 
-/// 本应用仅有的网络请求：汇率与模型价格目录。请求不携带任何用户信息，也不保存 Cookie 与缓存。
+/// 汇率与模型价格目录的网络请求。除此之外，只有发往手机的通知会访问互联网（见 WebPush）。请求不携带任何用户信息，也不保存 Cookie 与缓存。
 enum Web {
     /// 模型目录实际只有几 MB，超过此值视为异常响应
     static let maximumBytes = 32 * 1024 * 1024
@@ -27,19 +27,19 @@ enum Web {
     private static func load(_ url: URL) async throws -> Data {
         let (bytes, response) = try await session.bytes(from: url)
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) { throw UsageError(message: "HTTP \(status)") }
-        if response.expectedContentLength > Int64(maximumBytes) { throw UsageError(message: "返回的内容过大") }
+        if response.expectedContentLength > Int64(maximumBytes) { throw UsageError(message: L("返回的内容过大")) }
         return try await collect(bytes, limit: maximumBytes)
     }
 
     /// 系统给出的说明随应用的语言设置变化，常见情况在此统一为中文。
     static func describe(_ error: URLError) -> String {
         switch error.code {
-        case .timedOut: return "连接超时"
-        case .notConnectedToInternet: return "未连接到互联网"
-        case .cannotFindHost, .dnsLookupFailed: return "无法解析服务器地址"
-        case .cannotConnectToHost: return "无法连接到服务器"
-        case .networkConnectionLost: return "网络连接已中断"
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid: return "无法建立安全连接"
+        case .timedOut: return L("连接超时")
+        case .notConnectedToInternet: return L("未连接到互联网")
+        case .cannotFindHost, .dnsLookupFailed: return L("无法解析服务器地址")
+        case .cannotConnectToHost: return L("无法连接到服务器")
+        case .networkConnectionLost: return L("网络连接已中断")
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid: return L("无法建立安全连接")
         default: return error.localizedDescription
         }
     }
@@ -54,10 +54,10 @@ enum Web {
             guard chunk.count == 65_536 else { continue }
             data.append(contentsOf: chunk)
             chunk.removeAll(keepingCapacity: true)
-            if data.count > limit { throw UsageError(message: "返回的内容过大") }
+            if data.count > limit { throw UsageError(message: L("返回的内容过大")) }
         }
         data.append(contentsOf: chunk)
-        if data.count > limit { throw UsageError(message: "返回的内容过大") }
+        if data.count > limit { throw UsageError(message: L("返回的内容过大")) }
         return data
     }
 }

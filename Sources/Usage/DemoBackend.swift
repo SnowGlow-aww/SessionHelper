@@ -82,16 +82,16 @@ final class DemoBackend: UsageBackend, @unchecked Sendable {
             value = ["imported": 12, "skipped": 0, "filesScanned": 86, "suspectedDuplicates": 0, "deferredFiles": 0, "errors": [String]()] as [String: Any]
         case "import_cc_switch": value = ["requests": 1200, "dailyRollups": 90, "pricing": 40, "syncedFiles": 300]
         case "maintain": value = NSNull()
-        default: throw UsageError(message: "演示数据不支持 \(command)")
+        default: throw UsageError(message: L("演示数据不支持 \(command)"))
         }
         return try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
     }
 
     /// 虚构的会话。weight 为用量的相对大小，models 为其使用的 profiles 序号
-    static let sessions: [(id: String, name: String, app: String, weight: Double, models: [Int])] = [
-        ("1", "重构登录流程", "claude", 1, [0, 1, 5]), ("6", "性能回归排查", "claude", 0.7, [0, 1]), ("2", "文档站改版", "claude", 0.5, [2, 1]), ("3", "修复分页边界", "codex", 0.9, [3]),
-        ("7", "数据导入脚本", "claude", 0.22, [2]), ("4", "图表配色方案", "agy", 0.8, [4]), ("5", "依赖升级", "claude", 0.12, [5]),
-    ]
+    static var sessions: [(id: String, name: String, app: String, weight: Double, models: [Int])] { [
+        ("1", L("重构登录流程"), "claude", 1, [0, 1, 5]), ("6", L("性能回归排查"), "claude", 0.7, [0, 1]), ("2", L("文档站改版"), "claude", 0.5, [2, 1]), ("3", L("修复分页边界"), "codex", 0.9, [3]),
+        ("7", L("数据导入脚本"), "claude", 0.22, [2]), ("4", L("图表配色方案"), "agy", 0.8, [4]), ("5", L("依赖升级"), "claude", 0.12, [5]),
+    ] }
     static var names: [String: SessionNames.Entry] { Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, .init(name: $0.name, link: URL(string: "https://example.com"))) }) }
 
     private struct Cell { var date: Date; var session: String; var profile: Profile; var requests: Int; var input: Int; var output: Int; var write: Int; var read: Int; var cost: Double }
@@ -109,12 +109,13 @@ final class DemoBackend: UsageBackend, @unchecked Sendable {
         let end = a["endDate"] as? Int ?? Int(Date().timeIntervalSince1970)
         let start = max(a["startDate"] as? Int ?? 0, end - 200 * 86400)
         let app = a["appType"] as? String, provider = a["providerName"] as? String, model = a["model"] as? String, chosen = a["sessionId"] as? String
+        let sessions = Self.sessions
         var result: [Cell] = []
         for hour in stride(from: start / 3600, through: end / 3600, by: 1) {
             let date = Date(timeIntervalSince1970: TimeInterval(hour * 3600))
             let clock = Calendar.current.component(.hour, from: date)
             guard clock >= 9 || clock < 2 else { continue }
-            for (n_, session) in Self.sessions.enumerated() where (chosen ?? session.id) == session.id {
+            for (n_, session) in sessions.enumerated() where (chosen ?? session.id) == session.id {
                 for i in session.models {
                     let p = Self.profiles[i]
                     guard (app ?? p.app) == p.app, (provider ?? p.provider) == p.provider, (model ?? p.model) == p.model else { continue }

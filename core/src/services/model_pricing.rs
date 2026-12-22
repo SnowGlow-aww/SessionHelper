@@ -2,7 +2,7 @@
 
 use crate::config::{atomic_write, get_app_config_dir};
 use crate::database::{lock_conn, Database};
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use rusqlite::{params, Transaction};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -244,8 +244,12 @@ fn read_file_unlocked() -> Result<Option<ModelPricingFile>, AppError> {
 
 fn write_file_unlocked(file: &ModelPricingFile) -> Result<(), AppError> {
     let path = model_pricing_file_path();
-    let mut data = serde_json::to_vec_pretty(file)
-        .map_err(|error| AppError::Config(format!("序列化模型定价配置失败: {error}")))?;
+    let mut data = serde_json::to_vec_pretty(file).map_err(|error| {
+        AppError::Config(tr!(
+            "序列化模型定价配置失败: {error}",
+            "Couldn’t encode the pricing file: {error}"
+        ))
+    })?;
     data.push(b'\n');
     atomic_write(&path, &data)
 }
@@ -293,7 +297,12 @@ fn upsert_pricing(
                 entry.cache_creation_cost_per_million
             ],
         )
-        .map_err(|error| AppError::Database(format!("更新模型定价失败: {error}")))
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "更新模型定价失败: {error}",
+                "Couldn’t update model prices: {error}"
+            ))
+        })
 }
 
 fn apply_file_to_database(

@@ -21,14 +21,14 @@ enum DisplayCurrency: String, Codable, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .USD: return "美元"
-        case .CNY: return "人民币"
-        case .EUR: return "欧元"
-        case .JPY: return "日元"
-        case .TWD: return "新台币"
-        case .TRY: return "土耳其里拉"
-        case .KRW: return "韩元"
-        case .THB: return "泰铢"
+        case .USD: return L("美元")
+        case .CNY: return L("人民币")
+        case .EUR: return L("欧元")
+        case .JPY: return L("日元")
+        case .TWD: return L("新台币")
+        case .TRY: return L("土耳其里拉")
+        case .KRW: return L("韩元")
+        case .THB: return L("泰铢")
         }
     }
 

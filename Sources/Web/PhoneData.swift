@@ -1,6 +1,6 @@
 import Foundation
 
-/// 手机页面所需的数据：会话、性能与用量，均与面板所显示的一致。只读。
+/// 手机页面所需的数据：会话、性能与用量，均与面板所显示的一致。
 @MainActor
 final class PhoneData {
     private let settings: SettingsStore
@@ -15,16 +15,41 @@ final class PhoneData {
         (self.settings, self.store, self.monitor) = (settings, store, monitor)
     }
 
+    var form: PhoneForm { PhoneForm(settings: settings, usage: store) }
+
     func receive(_ snapshot: Snapshot) { self.snapshot = snapshot }
+
+    // MARK: 图标与颜色
+
+    /// 图标的名称与样式：picture 自带底色与外形，mono 为随明暗反色的单色图标，其余为彩色线条图标
+    private func tool(_ app: String) -> [String: Any] {
+        let key = ToolIcons.key(app), icons = settings.value.appearance.icons
+        return ["tool": key, "look": ToolIcons.look(key, icons)]
+    }
+
+    private func palette() -> (Int) -> [String] {
+        let theme = settings.value.appearance.current, light = theme.light.series(dark: false), dark = theme.dark.series(dark: true)
+        return { [light[$0 % light.count], dark[$0 % dark.count]] }
+    }
+
+    /// 各模型的颜色按首次出现的次序分配，运行期间不变
+    private var order: [String: Int] = [:]
+    private func place(_ model: String) -> Int {
+        if let known = order[model] { return known }
+        order[model] = order.count
+        return order.count - 1
+    }
 
     // MARK: 会话
 
     func sessions() -> [String: Any] {
         let options = settings.value.sessions, now = Date()
-        func use(_ use: ModelUse) -> [String: Any] { ["model": use.modelName, "effort": use.effortName] }
+        let color = palette()
+        func use(_ use: ModelUse) -> [String: Any] { ["model": use.modelName, "effort": use.effortName, "color": color(place(use.modelName))] }
         func tally(_ agents: [AgentInfo]) -> [[String: Any]] { UseCount.tally(agents).map { use($0.use).merging(["count": $0.count]) { a, _ in a } } }
         func agent(_ agent: AgentInfo) -> [String: Any] {
             var item = use(agent.use)
+            item["id"] = agent.id
             item["title"] = agent.title
             item["depth"] = agent.depth
             item["since"] = agent.startedAt?.timeIntervalSince1970
@@ -41,20 +66,20 @@ final class PhoneData {
                 var item = use(session.use)
                 item["id"] = session.id
                 item["name"] = session.name
-                item["tool"] = session.tool == .antigravity ? "agy" : session.tool.rawValue
+                item.merge(tool(session.tool.rawValue)) { $1 }
                 item["toolName"] = session.tool.name
                 item["state"] = state(session.state)
-                item["label"] = session.state == .waiting ? "等待处理" : session.state == .background ? "后台" : session.state.label
+                item["label"] = session.state == .waiting ? L("等待处理") : session.state == .background ? L("后台") : session.state.label
                 item["since"] = session.stateSince?.timeIntervalSince1970
                 item["ultracode"] = session.ultracode
                 item["commands"] = session.commands
-                if session.state == .waiting { item["reason"] = session.waitingReason }
+                if session.state == .waiting { item["reason"] = session.waitingBrief }
                 item["workflows"] = session.workflows.map { flow in
                     ["id": flow.id, "name": flow.name, "running": flow.running.count, "finished": flow.finished, "failed": flow.failed, "limited": flow.limited,
                      "since": flow.startedAt?.timeIntervalSince1970 as Any? ?? NSNull(), "uses": tally(flow.running), "agents": flow.running.map(agent)] as [String: Any]
                 }
                 item["agents"] = session.agents.map(agent)
-                item["cloud"] = options.showCloud ? session.cloud.map { ["title": $0.title, "link": $0.link?.absoluteString ?? ""] } : []
+                item["cloud"] = options.showCloud ? session.cloud.map { ["title": $0.title, "link": $0.link?.absoluteString ?? "", "state": $0.state.map(state) as Any? ?? NSNull(), "label": $0.state?.label ?? ""] } : []
                 return item
             },
         ]
@@ -72,18 +97,25 @@ final class PhoneData {
     // MARK: 性能
 
     func performance() -> [String: Any] {
-        monitor.watchRemotely()
+        Language.asApplication { monitor.watchRemotely() }
         let latest = monitor.latest, rows = PerformanceModel.sort(latest.rows, by: .cpu), measured = latest.measured, cores = ProcessInfo.processInfo.activeProcessorCount
         func figures(_ cpu: Double, _ memory: UInt64, _ gpu: Double) -> [String: Any] {
             ["cpu": measured ? PerformanceFormat.percent(cpu) : "—", "memory": PerformanceFormat.memory(memory), "gpu": measured ? PerformanceFormat.percent(gpu) : "—"]
         }
+        func share(_ cpu: Double, _ memory: UInt64, _ gpu: Double) -> [String: Any] {
+            func part(_ value: Double) -> Double { (min(max(value, 0), 1) * 1000).rounded() / 1000 }
+            return ["cpu": measured ? part(cpu / Double(cores * 100)) : 0, "memory": part(Double(memory) / Double(max(1, latest.system.memory))), "gpu": measured ? part(gpu / 100) : 0]
+        }
         func sum(_ value: (GroupUsage) -> Double) -> Double { rows.reduce(0) { $0 + value($1.usage) } }
         return [
             "total": figures(sum(\.cpu), rows.reduce(0) { $0 + $1.usage.memory }, sum(\.gpu)),
-            "full": "满载为 \(cores * 100)%", "free": "系统可用 \(latest.system.freePercent)%",
+            // 占本机全部能力的比例，0–1
+            "share": share(sum(\.cpu), rows.reduce(0) { $0 + $1.usage.memory }, sum(\.gpu)),
+            "cores": cores, "installed": PerformanceFormat.memory(latest.system.memory), "swap": PerformanceFormat.memory(latest.system.swapUsed),
+            "pressure": ["level": latest.system.pressure == .normal ? "normal" : latest.system.pressure == .warning ? "warning" : "critical", "title": latest.system.pressure.title, "percent": latest.system.pressurePercent, "text": latest.system.pressureText] as [String: Any],
             "rows": rows.map { row in
-                figures(row.usage.cpu, row.usage.memory, row.usage.gpu).merging([
-                    "id": row.id, "name": row.name, "tool": row.tool == .antigravity ? "agy" : row.tool.rawValue,
+                figures(row.usage.cpu, row.usage.memory, row.usage.gpu).merging(tool(row.tool.rawValue)) { $1 }.merging([
+                    "id": row.id, "name": row.name, "share": share(row.usage.cpu, row.usage.memory, row.usage.gpu),
                     "processes": row.usage.processes.prefix(12).map { figures($0.cpu, $0.memory, $0.gpu).merging(["name": $0.name, "pid": $0.pid, "paused": $0.paused]) { a, _ in a } },
                 ] as [String: Any]) { a, _ in a }
             },
@@ -94,15 +126,24 @@ final class PhoneData {
 
     // MARK: 用量
 
-    private static let ranges: [String: UsageRange] = ["today": .today, "week": .week, "month": .month, "all": .all]
+    /// 与 Mac 上可选的范围一致。自定义时另有 from 与 to（秒）；没有 to 则直到现在。无法识别的返回 nil。
+    nonisolated static func range(_ query: [String: String], now: Date = Date()) -> UsageRange? {
+        let presets: [String: UsageRange] = ["today": .today, "day": .day, "week": .week, "twoWeeks": .twoWeeks, "month": .month, "all": .all]
+        guard query["range"] == "custom" else { return presets[query["range"] ?? "today"] }
+        func moment(_ key: String) -> Date? { query[key].flatMap(Double.init).flatMap { (0...now.timeIntervalSince1970 + 366 * 86400).contains($0) ? Date(timeIntervalSince1970: $0.rounded()) : nil } }
+        guard let start = moment("from") else { return nil }
+        guard query["to"] != nil else { return start < now ? .custom(start: start, end: now, liveEnd: true) : nil }
+        guard let end = moment("to"), start < end else { return nil }
+        return .custom(start: start, end: end, liveEnd: false)
+    }
 
     /// 逐个处理：同一时刻只有一组筛选条件。手机已不再等待的，轮到时直接略过。
-    func usage(range: String, metric: String) async -> [String: Any] {
+    func usage(range: UsageRange, metric: String) async -> [String: Any] {
         let before = pending
         let task = Task { [weak self] () -> [String: Any] in
             _ = await before?.value
             guard !Task.isCancelled else { return [:] }
-            return await self?.read(Self.ranges[range] ?? .today, UsageMetric(rawValue: metric) ?? .tokens) ?? [:]
+            return await self?.read(range, UsageMetric(rawValue: metric) ?? .tokens) ?? [:]
         }
         pending = task
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
@@ -114,20 +155,18 @@ final class PhoneData {
         await model.refresh()
         // 读取失败时，模型中仍是上一次的内容，不可当作此次的结果
         if let problem = model.problem { return ["problem": problem] }
-        guard let totals = model.detailTotals else { return ["problem": store.problem ?? "暂无用量数据"] }
+        guard let totals = model.detailTotals else { return ["problem": store.problem ?? L("暂无用量数据")] }
         let money = store.settings.money, facts = UsageFacts(totals: totals, timing: model.timing("total"), money: money)
-        func hex(_ dark: Bool) -> [String] { let theme = settings.value.appearance.current; return (dark ? theme.dark : theme.light).series(dark: dark) }
-        let (light, dark) = (hex(false), hex(true))
-        func color(_ index: Int) -> [String] { [light[index % light.count], dark[index % dark.count]] }
+        let color = palette()
         let ticks = UsageAxis.ticks(metric, values: model.bars.map { metric.isAdditive ? $0.total * (metric == .cost ? money.rate : 1) : $0.ratio(metric) })
         func speed(_ timing: UsageTiming?) -> String { UsageMetric.speed.value(timing).flatMap { UsageFormat.speed($0) }.map { (timing?.estimated == true ? "≈" : "") + $0 } ?? "—" }
         func first(_ timing: UsageTiming?) -> String { UsageFormat.firstToken(timing?.firstTokenMs.map(Double.init)).map { (timing?.estimated == true ? "≈" : "") + $0 } ?? "—" }
         return [
             "empty": totals.requests == 0, "unit": model.unit,
             "tiles": [
-                ["title": "Tokens", "value": facts.value(.tokens), "detail": "输出 \(facts.tokens(totals.output))"], ["title": "费用", "value": facts.value(.cost), "detail": "每次 \(facts.average)"],
-                ["title": "请求", "value": facts.value(.requests), "detail": "每次 \(facts.value(.duration))"], ["title": "缓存命中率", "value": facts.value(.hitRate), "detail": "命中 \(facts.tokens(totals.cached))"],
-                ["title": "TPS", "value": facts.value(.speed), "detail": "输出速度"], ["title": "TTFT", "value": facts.value(.firstToken), "detail": "首字延迟"],
+                ["title": "Tokens", "value": facts.value(.tokens), "detail": L("输出 \(facts.tokens(totals.output))")], ["title": L("费用"), "value": facts.value(.cost), "detail": L("每次 \(facts.average)")],
+                ["title": L("请求"), "value": facts.value(.requests), "detail": L("每次 \(facts.value(.duration))")], ["title": L("缓存命中率"), "value": facts.value(.hitRate), "detail": L("命中 \(facts.tokens(totals.cached))")],
+                ["title": "TPS", "value": facts.value(.speed), "detail": L("输出速度")], ["title": "TTFT", "value": facts.value(.firstToken), "detail": L("首字延迟")],
             ],
             "ticks": ticks.map { ["value": $0, "label": UsageAxis.label($0, metric, money)] },
             "layered": metric.isAdditive,
@@ -138,20 +177,23 @@ final class PhoneData {
                         "texts": metric.isAdditive ? bar.values.map { metric.short($0, money) } : []]
             },
             "models": model.modelGroups.map { group -> [String: Any] in
-                ["id": group.id, "name": ModelName.display(group.model), "tool": group.app, "color": color(model.color(of: group.model)), "tokens": UsageFormat.tokens(group.tokens), "cost": group.unpriced ? "未定价" : money.full(group.cost, digits: 2),
+                tool(group.app).merging(["id": group.id, "name": ModelName.display(group.model), "color": color(model.color(of: group.model)), "tokens": UsageFormat.tokens(group.tokens), "cost": group.unpriced ? L("未定价") : money.full(group.cost, digits: 2),
                  "requests": UsageFormat.integer(group.requests), "speed": speed(model.timing("model", group.app, group.model)), "first": first(model.timing("model", group.app, group.model)),
                  "efforts": group.efforts.map { item in
-                     ["name": item.effort ?? "未记录 effort", "tokens": UsageFormat.tokens(item.tokens), "cost": item.unpriced ? "未定价" : money.full(item.cost, digits: 2), "requests": UsageFormat.integer(item.requests),
+                     ["name": item.effort ?? L("未记录 effort"), "known": item.effort != nil, "tokens": UsageFormat.tokens(item.tokens), "cost": item.unpriced ? L("未定价") : money.full(item.cost, digits: 2), "requests": UsageFormat.integer(item.requests),
                       "speed": speed(model.timing("effort", item.app, item.model, item.effort ?? "")), "first": first(model.timing("effort", item.app, item.model, item.effort ?? ""))]
-                 }]
+                 }]) { $1 }
             },
         ]
     }
 
     // MARK: 外观
 
-    /// 主题改变后随之改变
-    var themeMark: String { String(theme().body.reduce(UInt64(5381)) { $0 &* 33 ^ UInt64($1) }, radix: 36) }
+    /// 主题或图标改变后随之改变
+    var themeMark: String {
+        let icons = ToolIcons.desktop.keys.sorted().map { ToolIcons.picture($0, settings.value.appearance.icons)?.mark ?? "-" }.joined(separator: ".")
+        return String((theme().body + Data(icons.utf8)).reduce(UInt64(5381)) { $0 &* 33 ^ UInt64($1) }, radix: 36)
+    }
 
     /// 当前主题的颜色与明暗，与 Mac 上一致。
     func theme() -> WebResponse {
@@ -175,10 +217,12 @@ final class PhoneData {
         return .init(type: "text/css", headers: ["Cache-Control": "no-cache"], body: Data((text + ":root{--corner:\(min(max(theme.corner, 0), 28))px}").utf8))
     }
 
+    /// 地址中另有版本，图标改变后随主题一同更新。
     func icon(_ name: String) -> WebResponse {
-        let key = String(name.dropLast(4)), headers = ["Cache-Control": "max-age=86400", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"]
-        if key == "zcode", let image = Data(base64Encoded: ToolIcons.zcode) { return .init(type: "image/png", headers: headers, body: image) }
-        guard name.hasSuffix(".svg"), let svg = ToolIcons.svg[ToolIcons.key(key)] else { return .problem(404, "") }
+        let headers = ["Cache-Control": "max-age=86400", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"]
+        if let picture = ToolIcons.picture(name, settings.value.appearance.icons) { return .init(type: "image/png", headers: headers, body: picture.png) }
+        if name == "zcode", let image = Data(base64Encoded: ToolIcons.zcode) { return .init(type: "image/png", headers: headers, body: image) }
+        guard let svg = ToolIcons.svg[ToolIcons.key(name)] else { return .problem(404, "") }
         return .init(type: "image/svg+xml", headers: headers, body: Data(svg.utf8))
     }
 }

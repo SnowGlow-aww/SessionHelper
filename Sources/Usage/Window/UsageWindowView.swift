@@ -17,12 +17,17 @@ final class LiveSessions: ObservableObject {
 struct UsageWindowView: View {
     enum Listing: String, CaseIterable {
         case models, tools, sessions, requests
-        var title: String {
+        /// 标签；英文用复数，表头用单数
+        var title: String { name("Models", "Tools", "Sessions", "Requests") }
+        var heading: String { name("Model", "Tool", "Session", "Request") }
+
+        private func name(_ english: String...) -> String {
+            if Language.current == .english { return english[Self.allCases.firstIndex(of: self)!] }
             switch self {
-            case .models: return "模型"
-            case .tools: return "工具"
-            case .sessions: return "会话"
-            case .requests: return "请求明细"
+            case .models: return L("模型")
+            case .tools: return L("工具")
+            case .sessions: return L("会话")
+            case .requests: return L("请求明细")
             }
         }
     }
@@ -80,16 +85,16 @@ struct UsageWindowView: View {
     /// 筛选与操作，均浮在正文之上。
     @ViewBuilder private var bar: some View {
         if let chosen { session(chosen) }
-        Segments(label: "时间范围", items: Self.ranges.map { .init(value: Optional($0), title: ["当天", "7 天", "30 天", "全部"][Self.ranges.firstIndex(of: $0)!]) },
+        Segments(label: L("时间范围"), items: Self.ranges.map { .init(value: Optional($0), title: [L("当天"), L("7 天"), L("30 天"), L("全部")][Self.ranges.firstIndex(of: $0)!]) },
                  selection: Binding(get: { Self.ranges.contains(model.range) ? model.range : nil }, set: { if let next = $0 { model.range = next } }), look: .floating)
         Button { picking = true } label: { custom }
             .buttonStyle(GlassButtonStyle(icon: model.range.key != nil))
-            .help("自定义范围").accessibilityLabel("自定义范围")
+            .help(L("自定义范围")).accessibilityLabel(L("自定义范围"))
             .popover(isPresented: $picking, arrowEdge: .bottom) { RangePopover(range: $model.range) { picking = false } }
         // 已选的工具在此范围内没有用量时仍然列出，以便取消
         let apps = model.apps + (model.app.map { model.apps.contains($0) ? [] : [$0] } ?? [])
         if apps.count > 1 || model.app != nil {
-            Segments(label: "工具", items: [.init(value: String?.none, title: "全部")] + apps.map { app in
+            Segments(label: L("工具"), items: [.init(value: String?.none, title: L("全部"))] + apps.map { app in
                 .init(value: Optional(app), title: UsageApp.name(of: app), icon: AnyView(ToolIcon(app: app, size: 16).foregroundStyle(tones.text)), showsTitle: false)
             }, selection: $model.app, look: .floating)
         }
@@ -97,22 +102,23 @@ struct UsageWindowView: View {
             HStack(spacing: 6) {
                 if store.syncing { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise").font(Layout.font(11, .medium)) }
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(store.syncing ? "正在同步" : store.lastSync.map { UsageFormat.ago($0, now: context.date) } ?? "同步").monospacedDigit()
+                    Text(store.syncing ? L("正在同步") : store.lastSync.map { UsageFormat.ago($0, now: context.date) } ?? L("同步")).monospacedDigit()
                 }
             }
         }
         .buttonStyle(GlassButtonStyle())
         .disabled(store.syncing || store.client == nil)
-        .help("上次扫描会话日志的时间，点按重新扫描").accessibilityLabel("立即同步")
+        .help(L("上次扫描会话日志的时间，点按重新扫描")).accessibilityLabel(L("立即同步"))
         Button(action: openSettings) { Image(systemName: "slider.horizontal.3") }
-            .buttonStyle(GlassButtonStyle(icon: true)).help("用量设置").accessibilityLabel("用量设置")
+            .buttonStyle(GlassButtonStyle(icon: true)).help(L("用量设置")).accessibilityLabel(L("用量设置"))
     }
 
     private var custom: some View {
         HStack(spacing: 6) {
             Image(systemName: "calendar")
             if case .custom(let start, let end, let live) = model.range {
-                Text("\(UsageDates.day(Int(start.timeIntervalSince1970))) 至\(live ? "今" : " " + UsageDates.day(Int(end.timeIntervalSince1970)))")
+                let from = UsageDates.day(Int(start.timeIntervalSince1970))
+                Text(live ? L("\(from) 至今") : L("\(from) 至 \(UsageDates.day(Int(end.timeIntervalSince1970)))"))
             }
         }
     }
@@ -124,9 +130,9 @@ struct UsageWindowView: View {
             ToolIcon(app: chosen.appType, size: 15).foregroundStyle(tones.text)
             Text(model.name(of: chosen)).font(Layout.font(12, .medium)).lineLimit(1).truncationMode(.tail)
             if let link = model.names[chosen.sessionId]?.link {
-                Button { NSWorkspace.shared.open(link) } label: { Image(systemName: "arrow.up.forward.app").font(Layout.font(11)) }.help("打开会话").accessibilityLabel("打开会话")
+                Button { NSWorkspace.shared.open(link) } label: { Image(systemName: "arrow.up.forward.app").font(Layout.font(11)) }.help(L("打开会话")).accessibilityLabel(L("打开会话"))
             }
-            Button { model.selection = nil } label: { Image(systemName: "xmark").font(Layout.font(9, .bold)) }.help("查看全部用量").accessibilityLabel("查看全部用量")
+            Button { model.selection = nil } label: { Image(systemName: "xmark").font(Layout.font(9, .bold)) }.help(L("查看全部用量")).accessibilityLabel(L("查看全部用量"))
         }
         .buttonStyle(QuietButtonStyle(padding: 0))
         .padding(.leading, 12).padding(.trailing, 3)
@@ -141,7 +147,7 @@ struct UsageWindowView: View {
         VStack(spacing: 0) {
             UsageMetrics(totals: totals, timing: model.timing("total"), metric: $model.metric, money: store.settings.money, narrow: width < 860)
             if totals.requests == 0 {
-                Text(store.syncing && store.lastSync == nil ? "正在首次扫描会话日志，可能需要一两分钟…" : "所选范围内暂无用量")
+                Text(store.syncing && store.lastSync == nil ? L("正在首次扫描会话日志，可能需要一两分钟…") : L("所选范围内暂无用量"))
                     .foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 90)
             } else {
                 VStack(alignment: .leading, spacing: 14) {
@@ -163,9 +169,11 @@ struct UsageWindowView: View {
         let metric = model.metric.additive
         guard let before = model.previous?.value(metric), let now = model.totals?.value(metric), before > 0 else { return nil }
         let change = (now - before) / before * 100
-        let than = model.range == .today ? "昨天此时" : model.range == .week ? "上一个 7 天" : model.range == .month ? "上一个 30 天" : "上一时段"
-        if change >= 200 { return "为\(than)的 \(MoneyFormat.trimmed(now / before, digits: 1)) 倍" }
-        return abs(change) < 1 ? "与\(than)相当" : "比\(than)\(change > 0 ? "多" : "少") \(MoneyFormat.grouped(String(format: "%.0f", abs(change))))%"
+        let than = model.range == .today ? L("昨天此时") : model.range == .week ? L("上一个 7 天") : model.range == .month ? L("上一个 30 天") : L("上一时段")
+        if change >= 200 { return L("为\(than)的 \(MoneyFormat.trimmed(now / before, digits: 1)) 倍") }
+        if abs(change) < 1 { return L("与\(than)相当") }
+        let percent = MoneyFormat.grouped(String(format: "%.0f", abs(change)))
+        return change > 0 ? L("比\(than)多 \(percent)%") : L("比\(than)少 \(percent)%")
     }
 
     // MARK: 明细
@@ -179,11 +187,11 @@ struct UsageWindowView: View {
                                       .sessions: model.sessions.count, .requests: requests]
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Segments(label: "明细", items: shown.map { .init(value: $0, title: $0.title, count: $0 == .requests && requests == 0 ? nil : counts[$0]) },
+                Segments(label: L("明细"), items: shown.map { .init(value: $0, title: $0.title, count: $0 == .requests && requests == 0 ? nil : counts[$0]) },
                          selection: Binding(get: { listing }, set: { remembered = $0 }))
                 Spacer(minLength: 0)
                 if searches(listing) {
-                    SearchField(prompt: "搜索会话", text: $search, width: 170)
+                    SearchField(prompt: L("搜索会话"), text: $search, width: 170)
                 } else if listing == .requests { RequestColumnsMenu() }
             }
             .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 6)
@@ -222,14 +230,14 @@ private struct RangePopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            DatePicker("开始", selection: $start, in: ...Date())
-            DatePicker("结束", selection: $end, in: ...Date()).disabled(live)
-            Toggle("截至当前时间", isOn: $live).toggleStyle(.checkbox)
-            if !live, end <= start { Text("结束时间须晚于开始时间").font(Layout.font(11)).foregroundStyle(.red) }
+            DatePicker(L("开始"), selection: $start, in: ...Date())
+            DatePicker(L("结束"), selection: $end, in: ...Date()).disabled(live)
+            Toggle(L("截至当前时间"), isOn: $live).toggleStyle(.checkbox)
+            if !live, end <= start { Text(L("结束时间须晚于开始时间")).font(Layout.font(11)).foregroundStyle(.red) }
             HStack {
                 Spacer()
-                Button("取消", action: close).keyboardShortcut(.cancelAction)
-                Button("确定") {
+                Button(L("取消"), action: close).keyboardShortcut(.cancelAction)
+                Button(L("确定")) {
                     range = .custom(start: start, end: end, liveEnd: live)
                     close()
                 }

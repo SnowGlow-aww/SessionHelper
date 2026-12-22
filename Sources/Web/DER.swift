@@ -63,6 +63,10 @@ struct LocalCertificate: Codable, Equatable {
     }
 
     var host: String
+    /// 早先签发的没有此项，当时应用名为 SessionHelper
+    private var label: String?
+    /// 证书在手机的信任设置中显示的名称
+    var name: String { label ?? "SessionHelper \(host)" }
     var root: Data
     var leaves: [Leaf]
     /// 服务器证书的私钥（PKCS #8），各张共用
@@ -73,7 +77,7 @@ struct LocalCertificate: Codable, Equatable {
     init(host: String, now: Date = Date()) throws {
         let authority = P256.Signing.PrivateKey(), server = P256.Signing.PrivateKey()
         let start = now.addingTimeInterval(-Self.day), end = start.addingTimeInterval((Double(Self.count) * (Self.days - Self.overlap) + Self.overlap) * Self.day)
-        let issuer = Self.name("SessionHelper \(host)"), authorityID = Self.identifier(authority.publicKey), serverID = Self.identifier(server.publicKey)
+        let label = "Sessions Helper \(host)", issuer = Self.name(label), authorityID = Self.identifier(authority.publicKey), serverID = Self.identifier(server.publicKey)
         root = try Self.certificate(subject: issuer, issuer: issuer, key: authority.publicKey, signer: authority, from: start, to: end, extensions: [
             Self.item("2.5.29.19", critical: true, DER.sequence(DER.yes, DER.integer(0))),
             Self.item("2.5.29.15", critical: true, DER.bits(Data([0x06]), unused: 1)),
@@ -95,6 +99,7 @@ struct LocalCertificate: Codable, Equatable {
             ]), starts: from, ends: to)
         }
         self.host = host
+        self.label = label
         key = server.derRepresentation
     }
 
@@ -120,13 +125,13 @@ struct LocalCertificate: Codable, Equatable {
 
     /// 系统的 TLS 只接受 SecIdentity，而它只能自 PKCS #12 导入。口令随机生成，只在内存中使用一次；不写入钥匙串。
     func identity(at date: Date = Date()) throws -> SecIdentity {
-        guard let leaf = leaf(at: date) else { throw Failure(text: "证书已到期") }
+        guard let leaf = leaf(at: date) else { throw Failure(text: L("证书已到期")) }
         let password = UUID().uuidString
         var items: CFArray?
         let options = [kSecImportExportPassphrase: password, kSecImportToMemoryOnly: true] as [CFString: Any]
         let status = SecPKCS12Import(try PKCS12.pack(certificates: [leaf.data, root], key: key, password: password) as CFData, options as CFDictionary, &items)
         guard status == errSecSuccess, let first = (items as? [[CFString: Any]])?.first, let identity = first[kSecImportItemIdentity] else {
-            throw Failure(text: "证书无法载入（\(status)）")
+            throw Failure(text: L("证书无法载入（\(status)）"))
         }
         return identity as! SecIdentity
     }
@@ -190,7 +195,7 @@ enum PKCS12 {
         let status = out.withUnsafeMutableBytes { o in plain.withUnsafeBytes { p in key.withUnsafeBytes { k in iv.withUnsafeBytes { v in
             CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithm3DES), CCOptions(kCCOptionPKCS7Padding), k.baseAddress, kCCKeySize3DES, v.baseAddress, p.baseAddress, plain.count, o.baseAddress, capacity, &written)
         } } } }
-        guard status == kCCSuccess else { throw LocalCertificate.Failure(text: "私钥无法打包（\(status)）") }
+        guard status == kCCSuccess else { throw LocalCertificate.Failure(text: L("私钥无法打包（\(status)）")) }
         return out.prefix(written)
     }
 }

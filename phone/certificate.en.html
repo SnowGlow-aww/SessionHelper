@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trust the Certificate - Sessions Helper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main class="gate long">
+<div class="words">
+<h1>Trust the certificate</h1>
+<p>Before installing, check that the SHA-256 fingerprint matches the one on the Mac’s screen.</p>
+</div>
+<a class="primary" href="/certificate.cer">Download Certificate</a>
+<details class="paper">
+<summary>iPhone and iPad</summary>
+<ol class="steps">
+<li><span>Tap Download Certificate and choose Allow.</span></li>
+<li><span>Go to Settings › General › VPN &amp; Device Management, open the downloaded profile, and view the certificate under More Details.</span></li>
+<li><span>Compare the fingerprint, then install. If it doesn’t match, don’t install it.</span></li>
+<li><span>Go to Settings › General › About › Certificate Trust Settings and turn on “@name@”.</span></li>
+<li><span>Go back to the Mac and scan the second code.</span></li>
+</ol>
+</details>
+<details class="paper">
+<summary>Android</summary>
+<ol class="steps">
+<li><span>Tap Download Certificate.</span></li>
+<li><span>In Settings, search for “CA certificate”, choose to install it, and select the downloaded file.</span></li>
+<li><span>In Settings, search for “User credentials”, open “@name@”, and compare the fingerprint. If it doesn’t match, delete it right away.</span></li>
+<li><span>Go back to the Mac and scan the second code.</span></li>
+</ol>
+</details>
+<details class="paper">
+<summary>Why compare?</summary>
+<p class="note">Your phone needs this certificate to connect over HTTPS and use a passkey. You only do this once per phone. This page isn’t encrypted, so someone could swap the certificate on its way to you; that’s why comparing the fingerprint matters. The real certificate is valid only for this Mac’s name and doesn’t affect other sites.</p>
+</details>
+</main>
+</body>
+</html>

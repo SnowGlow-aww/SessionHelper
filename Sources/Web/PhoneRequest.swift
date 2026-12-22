@@ -7,6 +7,8 @@ struct PhoneRequest: Codable {
     var pairing = ""
     var download = ""
     var fingerprint = ""
+    /// 证书在手机上显示的名称
+    var name = ""
     var certificate = Data()
     var expires = Date()
 
@@ -29,9 +31,10 @@ struct PhoneRequest: Codable {
                     answer.pairing = phone.pairingAddress ?? ""
                     answer.download = phone.offering == .running ? phone.certificateAddress : ""
                     answer.fingerprint = certificate.fingerprint
+                    answer.name = certificate.name
                     answer.certificate = certificate.root
                     answer.expires = phone.pairing?.expires ?? Date()
-                } else if case .failed(let reason) = phone.status { answer.problem = reason } else { answer.problem = "未能启动" }
+                } else if case .failed(let reason) = phone.status { answer.problem = reason } else { answer.problem = L("未能启动") }
                 guard let data = try? JSONEncoder().encode(answer) else { return }
                 let final = path(id), partial = final + ".partial"
                 FileManager.default.createFile(atPath: partial, contents: data, attributes: [.posixPermissions: 0o600])
@@ -64,15 +67,15 @@ struct PhoneCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("添加手机").font(.system(size: 26, weight: .semibold))
-                Text("手机须与 Mac 连接同一局域网。\(answer.expires.formatted(date: .abbreviated, time: .shortened)) 前有效，第二个二维码只能使用一次。").foregroundStyle(.secondary)
+                Text(L("添加手机")).font(.system(size: 26, weight: .semibold))
+                Text(L("手机须与 Mac 连接同一局域网。\(answer.expires.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Language.current.locale))) 前有效，第二个二维码只能使用一次。")).foregroundStyle(.secondary)
             }
             HStack(alignment: .top, spacing: 18) {
-                step("1", "信任证书", answer.download, ["用相机扫码，下载证书（已收到证书文件的，直接打开即可）。", "设置 › 通用 › VPN 与设备管理：打开描述文件，在“更多详细信息”中核对指纹，与下方一致再安装。", "设置 › 通用 › 关于本机 › 证书信任设置：打开“SessionHelper”。"])
-                step("2", "登记通行密钥", answer.pairing, ["完成第一步后，用相机扫码。", "点“创建通行密钥”，用面容或指纹确认。", "以后打开 \(answer.address) 登录即可。"])
+                step("1", L("信任证书"), answer.download, [L("用相机扫码，下载证书（已收到证书文件的，直接打开即可）。"), L("设置 › 通用 › VPN 与设备管理：打开描述文件，在“更多详细信息”中核对指纹，与下方一致再安装。"), L("设置 › 通用 › 关于本机 › 证书信任设置：打开“\(answer.name)”。")])
+                step("2", L("登记通行密钥"), answer.pairing, [L("完成第一步后，用相机扫码。"), L("点“创建通行密钥”，用面容或指纹确认。"), L("以后打开 \(answer.address) 登录即可。")])
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("证书的 SHA-256 指纹").font(.system(size: 13, weight: .medium))
+                Text(L("证书的 SHA-256 指纹")).font(.system(size: 13, weight: .medium))
                 Text(answer.fingerprint).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
             }
         }

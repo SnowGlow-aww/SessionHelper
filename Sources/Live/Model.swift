@@ -38,10 +38,10 @@ enum SessionState: Hashable {
 
     var label: String {
         switch self {
-        case .busy: return "运行中"
-        case .waiting: return "等待处理"
-        case .background: return "后台运行中"
-        case .idle: return "空闲"
+        case .busy: return L("运行中")
+        case .waiting: return L("等待处理")
+        case .background: return L("后台运行中")
+        case .idle: return L("空闲")
         case .other(let raw): return raw
         }
     }
@@ -68,7 +68,7 @@ struct SessionInfo: Identifiable, Hashable {
     var id: String
     var tool: Tool
     var pid: Int32
-    var name: String
+    @Recorded var name: String
     var state: SessionState
     var stateSince: Date?
     var use: ModelUse
@@ -90,20 +90,28 @@ struct SessionInfo: Identifiable, Hashable {
         return ["permission", "approv", "sandbox request", "worker request"].contains { raw.contains($0) }
     }
 
+    /// 手机上一行之内的简短说法
+    var waitingBrief: String {
+        let raw = waitingFor?.lowercased() ?? ""
+        return raw.contains("input") || raw.contains("question") ? L("等待回答") : isPermissionRequest ? L("请求授权", "简短") : L("等待处理", "简短")
+    }
+
     var waitingReason: String {
         let raw = waitingFor?.lowercased() ?? ""
-        if raw.contains("input") || raw.contains("question") { return "有提问等待回答" }
-        if isPermissionRequest { return "请求授权" }
-        return "等待处理"
+        if raw.contains("input") || raw.contains("question") { return L("有提问等待回答") }
+        if isPermissionRequest { return L("请求授权") }
+        return L("等待处理")
     }
 
     var runningAgents: [AgentInfo] { agents + workflows.flatMap(\.running) }
 }
 
-/// 从本机会话派出、在云端运行的会话。本机只记有名称与编号，无从得知其状态。
+/// 从本机会话派出、在云端运行的会话。
 struct CloudTask: Identifiable, Hashable {
     var id: String
-    var title: String
+    @Recorded var title: String
+    /// 取自桌面应用的缓存；未知时为 nil
+    var state: SessionState?
     var link: URL? { URL(string: "https://claude.ai/code/\(id)") }
 }
 
@@ -170,12 +178,12 @@ enum Elapsed {
     static func text(from start: Date?, to now: Date) -> String {
         guard let start else { return "—" }
         let s = max(0, Int(now.timeIntervalSince(start)))
-        if s < 60 { return "\(s) 秒" }
-        if s < 3600 { return "\(s / 60) 分" }
+        if s < 60 { return L("\(s) 秒") }
+        if s < 3600 { return L("\(s / 60) 分") }
         if s < 86400 {
             let m = s % 3600 / 60
-            return m == 0 ? "\(s / 3600) 时" : "\(s / 3600) 时 \(m) 分"
+            return m == 0 ? L("\(s / 3600) 时") : L("\(s / 3600) 时 \(m) 分")
         }
-        return "\(s / 86400) 天"
+        return L("\(s / 86400) 天")
     }
 }

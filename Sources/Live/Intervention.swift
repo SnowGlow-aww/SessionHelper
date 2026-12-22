@@ -8,12 +8,12 @@ struct Intervention: Codable, Identifiable, Hashable {
     var id = UUID()
     var date: Date
     var kind: Kind
-    var session: String
+    @Recorded var session: String
     var process: String
     var pids: [Int32]
     var starts: [UInt64]
     var memory: UInt64
-    var reason: String
+    @Recorded var reason: String
     var automatic: Bool
 
     var keys: [ProcessKey] { zip(pids, starts).map { ProcessKey(pid: $0, started: $1) } }

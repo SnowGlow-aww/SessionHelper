@@ -2,6 +2,7 @@
 //! panic 不能越过 C 边界，在这里接住并当作错误返回。
 
 use crate::commands;
+use crate::error::{english, set_english, tr};
 use serde_json::{json, Value};
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -10,19 +11,27 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 /// `text` 为空指针，或指向以 NUL 结尾、调用期间有效的字符串。
 unsafe fn text<'a>(text: *const c_char, name: &str) -> Result<&'a str, String> {
     if text.is_null() {
-        return Err(format!("缺少参数 {name}"));
+        return Err(tr!("缺少参数 {name}", "Missing argument {name}"));
     }
     // SAFETY: 由调用方保证，见上。
-    unsafe { CStr::from_ptr(text) }
-        .to_str()
-        .map_err(|_| format!("参数 {name} 不是有效的 UTF-8"))
+    unsafe { CStr::from_ptr(text) }.to_str().map_err(|_| {
+        tr!(
+            "参数 {name} 不是有效的 UTF-8",
+            "Argument {name} isn’t valid UTF-8"
+        )
+    })
 }
 
 fn parse(json: &str) -> Result<Value, String> {
     if json.trim().is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_str(json).map_err(|error| format!("参数不是有效的 JSON：{error}"))
+    serde_json::from_str(json).map_err(|error| {
+        tr!(
+            "参数不是有效的 JSON：{error}",
+            "The arguments aren’t valid JSON: {error}"
+        )
+    })
 }
 
 fn respond(work: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
@@ -31,8 +40,15 @@ fn respond(work: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
             .downcast_ref::<&str>()
             .copied()
             .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-            .unwrap_or("未知原因");
-        Err(format!("核心库内部错误：{reason}"))
+            .unwrap_or(if english() {
+                "unknown reason"
+            } else {
+                "未知原因"
+            });
+        Err(tr!(
+            "核心库内部错误：{reason}",
+            "Internal error in the usage component: {reason}"
+        ))
     });
     let reply = match result {
         Ok(value) => json!({ "ok": value }),
@@ -79,10 +95,20 @@ pub unsafe extern "C" fn usage_core_call(
     })
 }
 
-/// 释放前两个函数返回的字符串。
+/// 设置错误信息的语言：`en` 为英文，其余为中文。只影响之后产生的错误。
 ///
 /// # Safety
-/// `text` 为空指针，或前两个函数返回、尚未释放的指针。
+/// `language` 为空指针，或指向以 NUL 结尾、调用期间有效的字符串。
+#[no_mangle]
+pub unsafe extern "C" fn usage_core_set_language(language: *const c_char) {
+    // SAFETY: 由调用方保证，见函数说明。
+    set_english(!language.is_null() && unsafe { CStr::from_ptr(language) } == c"en");
+}
+
+/// 释放 `usage_core_open` 与 `usage_core_call` 返回的字符串。
+///
+/// # Safety
+/// `text` 为空指针，或上述两个函数返回、尚未释放的指针。
 #[no_mangle]
 pub unsafe extern "C" fn usage_core_free(text: *mut c_char) {
     if !text.is_null() {

@@ -3,7 +3,7 @@
 #[cfg(test)]
 use super::lock_conn;
 use super::{Database, SCHEMA_VERSION};
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use rusqlite::Connection;
 
 impl Database {
@@ -32,11 +32,21 @@ impl Database {
         f: impl FnOnce() -> Result<T, AppError>,
     ) -> Result<T, AppError> {
         conn.execute_batch(&format!("SAVEPOINT {name};"))
-            .map_err(|e| AppError::Database(format!("开启 savepoint {name} 失败: {e}")))?;
+            .map_err(|e| {
+                AppError::Database(tr!(
+                    "开启 savepoint {name} 失败: {e}",
+                    "Couldn’t start savepoint {name}: {e}"
+                ))
+            })?;
         match f() {
             Ok(value) => {
                 conn.execute_batch(&format!("RELEASE {name};"))
-                    .map_err(|e| AppError::Database(format!("提交 savepoint {name} 失败: {e}")))?;
+                    .map_err(|e| {
+                        AppError::Database(tr!(
+                            "提交 savepoint {name} 失败: {e}",
+                            "Couldn’t commit savepoint {name}: {e}"
+                        ))
+                    })?;
                 Ok(value)
             }
             Err(err) => {
@@ -207,8 +217,8 @@ impl Database {
     pub(crate) fn apply_schema_migrations_on_conn(conn: &Connection) -> Result<(), AppError> {
         let version = Self::get_user_version(conn)?;
         if version > SCHEMA_VERSION {
-            return Err(AppError::Database(format!(
-                "数据库版本过新（{version}），当前应用仅支持 {SCHEMA_VERSION}，请升级应用后再尝试。"
+            return Err(AppError::Database(tr!(
+                "数据库版本过新（{version}），当前应用仅支持 {SCHEMA_VERSION}，请升级应用后再尝试。", "The database is from a newer version ({version}); this app supports up to {SCHEMA_VERSION}. Update the app and try again."
             )));
         }
         Self::in_savepoint(conn, "schema_migration", || {
@@ -262,7 +272,12 @@ impl Database {
             )",
             [],
         )
-        .map_err(|e| AppError::Database(format!("创建 usage_daily_rollups 表失败: {e}")))?;
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "创建 usage_daily_rollups 表失败: {e}",
+                "Couldn’t create table usage_daily_rollups: {e}"
+            ))
+        })?;
         Ok(())
     }
 
@@ -289,7 +304,12 @@ impl Database {
             )",
             [],
         )
-        .map_err(|e| AppError::Database(format!("创建 session_log_sync 表失败: {e}")))?;
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "创建 session_log_sync 表失败: {e}",
+                "Couldn’t create table session_log_sync: {e}"
+            ))
+        })?;
 
         // 3. 修正国产模型定价：之前误将 CNY 值存为 USD 字段，统一转换为 USD
         if Self::table_exists(conn, "model_pricing")? {
@@ -318,7 +338,12 @@ impl Database {
                      WHERE model_id = ?1",
                     rusqlite::params![model_id, input, output, cache_read, cache_creation],
                 )
-                .map_err(|e| AppError::Database(format!("更新模型 {model_id} 定价失败: {e}")))?;
+                .map_err(|e| {
+                    AppError::Database(tr!(
+                        "更新模型 {model_id} 定价失败: {e}",
+                        "Couldn’t update the price for {model_id}: {e}"
+                    ))
+                })?;
             }
         }
 
@@ -337,9 +362,18 @@ impl Database {
             )",
             [],
         )
-        .map_err(|e| AppError::Database(format!("创建 model_pricing 表失败: {e}")))?;
-        conn.execute("DELETE FROM model_pricing", [])
-            .map_err(|e| AppError::Database(format!("清空模型定价失败: {e}")))?;
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "创建 model_pricing 表失败: {e}",
+                "Couldn’t create table model_pricing: {e}"
+            ))
+        })?;
+        conn.execute("DELETE FROM model_pricing", []).map_err(|e| {
+            AppError::Database(tr!(
+                "清空模型定价失败: {e}",
+                "Couldn’t clear model prices: {e}"
+            ))
+        })?;
         Self::seed_model_pricing(conn)?;
         log::info!("v8 -> v9 迁移完成：已刷新全部模型定价数据");
         Ok(())
@@ -393,7 +427,10 @@ impl Database {
              DROP TABLE usage_daily_rollups_v10;",
         )
         .map_err(|e| {
-            AppError::Database(format!("v10 -> v11 重建 usage_daily_rollups 失败: {e}"))
+            AppError::Database(tr!(
+                "v10 -> v11 重建 usage_daily_rollups 失败: {e}",
+                "v10 -> v11: couldn’t rebuild usage_daily_rollups: {e}"
+            ))
         })?;
 
         log::info!(
@@ -447,7 +484,12 @@ impl Database {
              CREATE INDEX IF NOT EXISTS idx_session_usage_dedup_semantic
              ON session_usage_dedup(data_source, semantic_id, has_entry_id);",
         )
-        .map_err(|error| AppError::Database(format!("创建会话用量去重账本失败: {error}")))
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "创建会话用量去重账本失败: {error}",
+                "Couldn’t create the session usage deduplication ledger: {error}"
+            ))
+        })
     }
 
     /// v17 -> v18: Claude 会话日志的字节游标列与尾部指纹列。
@@ -482,16 +524,28 @@ impl Database {
 
     pub(crate) fn get_user_version(conn: &Connection) -> Result<i32, AppError> {
         conn.query_row("PRAGMA user_version;", [], |row| row.get(0))
-            .map_err(|e| AppError::Database(format!("读取 user_version 失败: {e}")))
+            .map_err(|e| {
+                AppError::Database(tr!(
+                    "读取 user_version 失败: {e}",
+                    "Couldn’t read user_version: {e}"
+                ))
+            })
     }
 
     pub(crate) fn set_user_version(conn: &Connection, version: i32) -> Result<(), AppError> {
         if version < 0 {
-            return Err(AppError::Database("user_version 不能为负数".to_string()));
+            return Err(AppError::Database(tr!(
+                "user_version 不能为负数",
+                "user_version can’t be negative"
+            )));
         }
         let sql = format!("PRAGMA user_version = {version};");
-        conn.execute(&sql, [])
-            .map_err(|e| AppError::Database(format!("写入 user_version 失败: {e}")))?;
+        conn.execute(&sql, []).map_err(|e| {
+            AppError::Database(tr!(
+                "写入 user_version 失败: {e}",
+                "Couldn’t write user_version: {e}"
+            ))
+        })?;
         Ok(())
     }
 
@@ -508,7 +562,12 @@ impl Database {
                  ON proxy_request_logs(app_type, created_at DESC)",
                 [],
             )
-            .map_err(|e| AppError::Database(format!("创建使用量应用时间索引失败: {e}")))?;
+            .map_err(|e| {
+                AppError::Database(tr!(
+                    "创建使用量应用时间索引失败: {e}",
+                    "Couldn’t create the usage app and time index: {e}"
+                ))
+            })?;
         }
 
         let required_columns = [
@@ -527,7 +586,12 @@ impl Database {
         }
 
         conn.execute("DROP INDEX IF EXISTS idx_request_logs_dedup_lookup", [])
-            .map_err(|e| AppError::Database(format!("删除旧使用量去重索引失败: {e}")))?;
+            .map_err(|e| {
+                AppError::Database(tr!(
+                    "删除旧使用量去重索引失败: {e}",
+                    "Couldn’t delete the old usage deduplication index: {e}"
+                ))
+            })?;
 
         // 查询层为了兼容历史 NULL data_source 行，会使用
         // COALESCE(data_source, 'proxy')。普通 data_source 索引无法匹配该表达式，
@@ -539,35 +603,46 @@ impl Database {
                                    cache_creation_tokens)",
             [],
         )
-        .map_err(|e| AppError::Database(format!("创建使用量去重表达式索引失败: {e}")))?;
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "创建使用量去重表达式索引失败: {e}",
+                "Couldn’t create the usage deduplication index: {e}"
+            ))
+        })?;
         Ok(())
     }
 
     fn validate_identifier(s: &str, kind: &str) -> Result<(), AppError> {
         if s.is_empty() {
-            return Err(AppError::Database(format!("{kind} 不能为空")));
+            return Err(AppError::Database(tr!(
+                "{kind} 不能为空",
+                "The {kind} can’t be empty"
+            )));
         }
         if !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-            return Err(AppError::Database(format!(
-                "非法{kind}: {s}，仅允许字母、数字和下划线"
+            return Err(AppError::Database(tr!(
+                "非法{kind}: {s}，仅允许字母、数字和下划线",
+                "Invalid {kind}: {s}. Only letters, digits, and underscores are allowed"
             )));
         }
         Ok(())
     }
 
     pub(crate) fn table_exists(conn: &Connection, table: &str) -> Result<bool, AppError> {
-        Self::validate_identifier(table, "表名")?;
+        Self::validate_identifier(table, &tr!("表名", "table name"))?;
 
         let mut stmt = conn
             .prepare("SELECT name FROM sqlite_master WHERE type='table'")
-            .map_err(|e| AppError::Database(format!("读取表名失败: {e}")))?;
-        let mut rows = stmt
-            .query([])
-            .map_err(|e| AppError::Database(format!("查询表名失败: {e}")))?;
+            .map_err(|e| {
+                AppError::Database(tr!("读取表名失败: {e}", "Couldn’t read table names: {e}"))
+            })?;
+        let mut rows = stmt.query([]).map_err(|e| {
+            AppError::Database(tr!("查询表名失败: {e}", "Couldn’t query table names: {e}"))
+        })?;
         while let Some(row) = rows.next().map_err(|e| AppError::Database(e.to_string()))? {
-            let name: String = row
-                .get(0)
-                .map_err(|e| AppError::Database(format!("解析表名失败: {e}")))?;
+            let name: String = row.get(0).map_err(|e| {
+                AppError::Database(tr!("解析表名失败: {e}", "Couldn’t parse a table name: {e}"))
+            })?;
             if name.eq_ignore_ascii_case(table) {
                 return Ok(true);
             }
@@ -580,20 +655,26 @@ impl Database {
         table: &str,
         column: &str,
     ) -> Result<bool, AppError> {
-        Self::validate_identifier(table, "表名")?;
-        Self::validate_identifier(column, "列名")?;
+        Self::validate_identifier(table, &tr!("表名", "table name"))?;
+        Self::validate_identifier(column, &tr!("列名", "column name"))?;
 
         let sql = format!("PRAGMA table_info(\"{table}\");");
-        let mut stmt = conn
-            .prepare(&sql)
-            .map_err(|e| AppError::Database(format!("读取表结构失败: {e}")))?;
-        let mut rows = stmt
-            .query([])
-            .map_err(|e| AppError::Database(format!("查询表结构失败: {e}")))?;
+        let mut stmt = conn.prepare(&sql).map_err(|e| {
+            AppError::Database(tr!(
+                "读取表结构失败: {e}",
+                "Couldn’t read the table structure: {e}"
+            ))
+        })?;
+        let mut rows = stmt.query([]).map_err(|e| {
+            AppError::Database(tr!(
+                "查询表结构失败: {e}",
+                "Couldn’t query the table structure: {e}"
+            ))
+        })?;
         while let Some(row) = rows.next().map_err(|e| AppError::Database(e.to_string()))? {
-            let name: String = row
-                .get(1)
-                .map_err(|e| AppError::Database(format!("读取列名失败: {e}")))?;
+            let name: String = row.get(1).map_err(|e| {
+                AppError::Database(tr!("读取列名失败: {e}", "Couldn’t read a column name: {e}"))
+            })?;
             if name.eq_ignore_ascii_case(column) {
                 return Ok(true);
             }
@@ -607,12 +688,13 @@ impl Database {
         column: &str,
         definition: &str,
     ) -> Result<bool, AppError> {
-        Self::validate_identifier(table, "表名")?;
-        Self::validate_identifier(column, "列名")?;
+        Self::validate_identifier(table, &tr!("表名", "table name"))?;
+        Self::validate_identifier(column, &tr!("列名", "column name"))?;
 
         if !Self::table_exists(conn, table)? {
-            return Err(AppError::Database(format!(
-                "表 {table} 不存在，无法添加列 {column}"
+            return Err(AppError::Database(tr!(
+                "表 {table} 不存在，无法添加列 {column}",
+                "Table {table} doesn’t exist, so column {column} can’t be added"
             )));
         }
         if Self::has_column(conn, table, column)? {
@@ -620,8 +702,12 @@ impl Database {
         }
 
         let sql = format!("ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition};");
-        conn.execute(&sql, [])
-            .map_err(|e| AppError::Database(format!("为表 {table} 添加列 {column} 失败: {e}")))?;
+        conn.execute(&sql, []).map_err(|e| {
+            AppError::Database(tr!(
+                "为表 {table} 添加列 {column} 失败: {e}",
+                "Couldn’t add column {column} to table {table}: {e}"
+            ))
+        })?;
         log::info!("已为表 {table} 添加缺失列 {column}");
         Ok(true)
     }

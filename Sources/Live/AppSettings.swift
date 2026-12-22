@@ -5,22 +5,34 @@ import Foundation
 struct AppSettings: Codable, Equatable {
     // MARK: 手机访问
 
+    /// Mac 上的通知何时同时发到手机
+    enum PhoneNotify: String, Codable, CaseIterable {
+        case always, away, off
+        var title: String { self == .always ? L("始终") : self == .away ? L("仅在离开 Mac 时") : L("关闭", "状态") }
+    }
+
     struct Phone: Codable, Equatable {
         /// 向局域网开放手机页面
         var enabled = false
         var port = 8443
         /// 登录后多少天内不需再次验证
         var loginDays = 30
+        /// 允许已登录的手机修改设置
+        var canChange = true
+        /// 离开指屏幕已锁定，或五分钟没有键盘与鼠标操作
+        var notify = PhoneNotify.always
     }
 
     // MARK: 外观
 
     enum AppearanceMode: String, Codable, CaseIterable {
         case system, light, dark
-        var title: String { self == .system ? "跟随系统" : self == .light ? "浅色" : "深色" }
+        var title: String { self == .system ? L("跟随系统") : self == .light ? L("浅色") : L("深色") }
     }
 
     struct Appearance: Codable, Equatable {
+        /// 界面语言
+        var language = Language.Choice.system
         var mode = AppearanceMode.system
         var theme = Theme.standard
         /// 强调色；nil 为采用主题自带的
@@ -31,6 +43,8 @@ struct AppSettings: Codable, Equatable {
         var glass = true
         /// 玻璃之下底色的浓度（%）：越低越通透
         var tint = 45
+        /// 工具图标，键为图标名称：builtin 为内置图标，其他为 base64 的图片；未列出的取自桌面应用，未安装时用内置图标
+        var icons: [String: String] = [:]
 
         var all: [Theme] { Theme.builtIn + themes }
         var selected: Theme { all.first { $0.id == theme } ?? Theme.builtIn[0] }
@@ -53,15 +67,28 @@ struct AppSettings: Codable, Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .waiting: return "等待处理的会话"
-            case .sessions: return "运行中的会话"
-            case .agents: return "运行中的代理"
-            case .workflows: return "运行中的 workflow"
-            case .cpu: return "会话占用的 CPU"
-            case .memory: return "会话占用的内存"
-            case .gpu: return "会话占用的 GPU"
-            case .todayCost: return "今日费用"
-            case .todayTokens: return "今日 Token"
+            case .waiting: return L("等待处理的会话")
+            case .sessions: return L("运行中的会话")
+            case .agents: return L("运行中的代理")
+            case .workflows: return L("运行中的 workflow")
+            case .cpu: return L("会话占用的 CPU")
+            case .memory: return L("会话占用的内存")
+            case .gpu: return L("会话占用的 GPU")
+            case .todayCost: return L("今日费用")
+            case .todayTokens: return L("今日 Token")
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .waiting: return "exclamationmark.bubble.fill"
+            case .sessions: return "bubble.left"
+            case .agents: return "arrow.triangle.branch"
+            case .workflows: return "square.stack.3d.up"
+            case .cpu: return "cpu"
+            case .memory: return "memorychip"
+            case .gpu: return "cube"
+            case .todayCost: return ""
+            case .todayTokens: return "sum"
             }
         }
         var needsSampling: Bool { self == .cpu || self == .memory || self == .gpu }
@@ -76,6 +103,8 @@ struct AppSettings: Codable, Equatable {
         var style = MenuStyle.iconAndValue
         /// 数量为零的项目不显示；全部为零时保留一个图标
         var hideZero = true
+        /// 自选的 SF Symbols 图标名称，键为项目；未列出的使用默认图标
+        var symbols: [String: String] = [:]
     }
 
     // MARK: 面板
@@ -85,9 +114,9 @@ struct AppSettings: Codable, Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .sessions: return "会话"
-            case .performance: return "性能"
-            case .usage: return "用量"
+            case .sessions: return L("会话")
+            case .performance: return L("性能")
+            case .usage: return L("用量")
             }
         }
         var symbol: String {
@@ -103,10 +132,10 @@ struct AppSettings: Codable, Equatable {
         case state, name, agents, recent
         var title: String {
             switch self {
-            case .state: return "状态"
-            case .name: return "名称"
-            case .agents: return "代理数"
-            case .recent: return "最近变化"
+            case .state: return L("状态")
+            case .name: return L("名称")
+            case .agents: return L("代理数")
+            case .recent: return L("最近变化")
             }
         }
     }
@@ -124,7 +153,7 @@ struct AppSettings: Codable, Equatable {
     /// 字号的快捷设置；各项另行修改后为“自定义”。
     enum TextSize: String, CaseIterable {
         case small, standard, large, huge
-        var title: String { self == .small ? "小" : self == .standard ? "标准" : self == .large ? "大" : "特大" }
+        var title: String { self == .small ? L("小") : self == .standard ? L("标准") : self == .large ? L("大") : L("特大") }
         var fonts: Fonts {
             switch self {
             case .small: return Fonts(body: 13, note: 11, figure: 17)
@@ -213,11 +242,11 @@ struct AppSettings: Codable, Equatable {
         case ignore, notify, lowerPriority, pause, terminate
         var title: String {
             switch self {
-            case .ignore: return "不处理"
-            case .notify: return "仅提醒"
-            case .lowerPriority: return "提醒并降低优先级"
-            case .pause: return "提醒并暂停"
-            case .terminate: return "提醒并结束进程"
+            case .ignore: return L("不处理")
+            case .notify: return L("仅提醒")
+            case .lowerPriority: return L("提醒并降低优先级")
+            case .pause: return L("提醒并暂停")
+            case .terminate: return L("提醒并结束进程")
             }
         }
         var intervenes: Bool { self == .lowerPriority || self == .pause || self == .terminate }
@@ -296,10 +325,11 @@ struct AppSettings: Codable, Equatable {
         case off, hourly, daily, weekly
         var title: String {
             switch self {
-            case .off: return "关闭"
-            case .hourly: return "每小时"
-            case .daily: return "每天"
-            case .weekly: return "每周"
+            // 键中的空插入用以区别于按钮的“关闭”（Close）
+            case .off: return L("关闭", "状态")
+            case .hourly: return L("每小时")
+            case .daily: return L("每天")
+            case .weekly: return L("每周")
             }
         }
         var interval: TimeInterval? {
@@ -328,9 +358,9 @@ struct AppSettings: Codable, Equatable {
 
         var title: String {
             switch self {
-            case .notify: return "仅提醒"
-            case .pause: return "自动暂停"
-            case .full: return "全自动"
+            case .notify: return L("仅提醒")
+            case .pause: return L("自动暂停")
+            case .full: return L("全自动")
             }
         }
 
@@ -381,7 +411,8 @@ extension AppSettings {
             guard let entries = value as? [String: Any], let existing = current[section] as? [String: Any] else { continue }
             for (key, given) in entries {
                 // 列表逐个元素读取：一个元素无法识别时，其余的仍然保留。
-                let entry = section == "appearance" && key == "themes" ? Self.themes(given) : key == "items" || key == "pages" ? Self.known(given, key) : given
+                let entry = section == "appearance" && key == "themes" ? Self.themes(given) : key == "items" || key == "pages" ? Self.known(given, key)
+                    : key == "icons" || key == "symbols" ? (given as? [String: Any])?.compactMapValues { $0 as? String } ?? given : given
                 var section_ = current[section] as? [String: Any] ?? existing
                 section_[key] = entry
                 var attempt = current

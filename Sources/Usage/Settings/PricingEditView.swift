@@ -29,34 +29,34 @@ struct PricingEditView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(isNew ? "新增定价" : "编辑定价").font(Layout.font(14, .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 18)
+            Text(isNew ? L("新增定价") : L("编辑定价")).font(Layout.font(14, .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 18)
             ThemedForm {
                 Section {
                     if isNew {
-                        field("模型 ID", $draft.modelId, prompt: "例如：claude-opus-5-6")
+                        field(L("模型 ID"), $draft.modelId, prompt: L("例如：claude-opus-5-6"))
                     } else {
-                        LabeledContent("模型 ID") { Text(draft.modelId).textSelection(.enabled).lineLimit(2).truncationMode(.middle) }
+                        LabeledContent(L("模型 ID")) { Text(draft.modelId).textSelection(.enabled).lineLimit(2).truncationMode(.middle) }
                     }
-                    field("显示名称", $draft.displayName, prompt: "例如：Claude Opus 5.6")
+                    field(L("显示名称"), $draft.displayName, prompt: L("例如：Claude Opus 5.6"))
                 } footer: {
                     if isNew {
                         VStack(alignment: .leading, spacing: 6) {
-                            if overwrites { SettingCaption("该模型 ID 已有定价，保存后将覆盖原有价格。") }
+                            if overwrites { SettingCaption(L("该模型 ID 已有定价，保存后将覆盖原有价格。")) }
                             if let source = model.catalog?.config.catalog {
-                                Button("从 \(source.rawValue) 导入…") { picking = true }
-                                    .help("无需手动填写，可从 \(source.rawValue) 选择模型定价")
+                                Button(L("从 \(source.rawValue) 导入…")) { picking = true }
+                                    .help(L("无需手动填写，可从 \(source.rawValue) 选择模型定价"))
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 Section {
-                    price("输入成本", $draft.inputCostPerMillion)
-                    price("输出成本", $draft.outputCostPerMillion)
-                    price("缓存读取成本", $draft.cacheReadCostPerMillion)
-                    price("缓存写入成本", $draft.cacheCreationCostPerMillion)
+                    price(L("输入成本"), $draft.inputCostPerMillion)
+                    price(L("输出成本"), $draft.outputCostPerMillion)
+                    price(L("缓存读取成本"), $draft.cacheReadCostPerMillion)
+                    price(L("缓存写入成本"), $draft.cacheCreationCostPerMillion)
                 } header: {
-                    Text("单价（美元 / 每百万 Token）")
+                    Text(L("单价（美元 / 每百万 Token）"))
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -64,9 +64,9 @@ struct PricingEditView: View {
             HStack {
                 if let problem { NoticeText(notice: .failure(problem)) }
                 Spacer()
-                Button("取消", role: .cancel) { if draft == original { dismiss() } else { confirmingDiscard = true } }
+                Button(L("取消"), role: .cancel) { if draft == original { dismiss() } else { confirmingDiscard = true } }
                     .keyboardShortcut(.cancelAction)
-                BusyButton(isNew ? "添加" : "保存", busy: saving) { Task { await save() } }.keyboardShortcut(.defaultAction).buttonStyle(PrimaryButtonStyle())
+                BusyButton(isNew ? L("添加") : L("保存"), busy: saving) { Task { await save() } }.keyboardShortcut(.defaultAction).buttonStyle(PrimaryButtonStyle())
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
         }
@@ -74,11 +74,11 @@ struct PricingEditView: View {
         .background(tones.ground)
         .onChange(of: draft) { problem = nil }
         .interactiveDismissDisabled(draft != original)
-        .alert("有未保存的修改", isPresented: $confirmingDiscard) {
-            Button("放弃修改", role: .destructive) { dismiss() }
-            Button("继续编辑", role: .cancel) {}
+        .alert(L("有未保存的修改"), isPresented: $confirmingDiscard) {
+            Button(L("放弃修改"), role: .destructive) { dismiss() }
+            Button(L("继续编辑"), role: .cancel) {}
         } message: {
-            Text("关闭后，当前的修改不会保存。")
+            Text(L("关闭后，当前的修改不会保存。"))
         }
         .sheet(isPresented: $picking) {
             if let source = model.catalog?.config.catalog {

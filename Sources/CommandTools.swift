@@ -33,45 +33,46 @@ enum CommandTools {
             try FileManager.default.createDirectory(atPath: UsageStore.folder, withIntermediateDirectories: true)
             let backend = try CoreBackend(database: UsageStore.folder + "/usage.db")
             let result = try JSONDecoder().decode(ImportResult.self, from: backend.call("import_cc_switch", ["path": CCSwitchSettings.database]))
-            print("请求 \(result.requests)，每日合计 \(result.dailyRollups)，价格 \(result.pricing)，日志进度 \(result.syncedFiles)")
+            print(L("请求 \(result.requests)，每日合计 \(result.dailyRollups)，价格 \(result.pricing)，日志进度 \(result.syncedFiles)"))
             if let settings = CCSwitchSettings(path: CCSwitchSettings.file) {
                 let current = UserDefaults.standard.data(forKey: UsageStore.key).flatMap { try? JSONDecoder().decode(UsageSettings.self, from: $0) } ?? UsageSettings()
                 UserDefaults.standard.set(try JSONEncoder().encode(settings.merged(into: current)), forKey: UsageStore.key)
-                print("已采用 CC Switch 的显示设置")
+                print(L("已采用 CC Switch 的显示设置"))
             }
         } catch {
-            print("导入失败：\(error.localizedDescription)")
+            print(L("导入失败：\(error.localizedDescription)"))
         }
     }
 
     /// --add-phone <文件夹> [分钟]：请正在运行的应用开启手机访问并准备添加手机，把证书与二维码存入该文件夹。二维码默认十分钟内有效。
     @MainActor
     static func addPhone(to folder: String, minutes: Int) {
-        guard !InstanceLock.acquire() else { return print("SessionHelper 没有运行，请先打开") }
+        guard !InstanceLock.acquire() else { return print(L("Sessions Helper 没有运行，请先打开")) }
         let request = PhoneRequest.send(minutes: min(max(minutes, 1), 1440))
-        guard let answer = request else { return print("没有收到应答，请重试") }
-        if let problem = answer.problem { return print("无法开启：\(problem)") }
+        guard let answer = request else { return print(L("没有收到应答，请重试")) }
+        if let problem = answer.problem { return print(L("无法开启：\(problem)")) }
         NSApplication.shared.setActivationPolicy(.prohibited)
         let renderer = ImageRenderer(content: PhoneCard(answer: answer))
         renderer.scale = 2
         do {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-            try answer.certificate.write(to: URL(fileURLWithPath: folder + "/SessionHelper.cer"))
-            guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return print("二维码绘制失败") }
-            try data.write(to: URL(fileURLWithPath: folder + "/添加手机.png"))
-            print("已存入 \(folder)")
-            print("登记：\(answer.pairing)")
-        } catch { print("写入失败：\(error.localizedDescription)") }
+            try answer.certificate.write(to: URL(fileURLWithPath: folder + "/Sessions Helper.cer"))
+            guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return print(L("二维码绘制失败")) }
+            try data.write(to: URL(fileURLWithPath: folder + "/添加手机.png")) // 不译
+            print(L("已存入 \(folder)"))
+            print(L("登记：\(answer.pairing)"))
+        } catch { print(L("写入失败：\(error.localizedDescription)")) }
     }
 
     /// --render <文件>：把面板与菜单栏图标绘制为 PNG。窗口从不显示。
     ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--window 绘制主窗口。
-    /// 页面以 -panelPage、-windowPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定。
+    /// 页面以 -panelPage、-windowPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定，语言以 --language= 指定（zh-Hans、en）。
     @MainActor
     static func render(to path: String, _ options: Set<String>) {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let dark = options.contains("--dark")
-        let app = AppModel(demo: options.contains("--demo") ? DemoSessions.snapshot() : Scanner().scan(), expandAll: options.contains("--expand"))
+        let language = options.first { $0.hasPrefix("--language=") }.flatMap { Language.Choice(rawValue: String($0.dropFirst(11))) } ?? .system
+        let app = AppModel(demo: { options.contains("--demo") ? DemoSessions.snapshot() : Scanner().scan() }, expandAll: options.contains("--expand"), language: language)
         // 玻璃由系统合成，离屏绘制时画不出来
         app.settings.value.appearance.glass = false
         if let theme = options.first(where: { $0.hasPrefix("--theme=") }) { app.settings.value.appearance.theme = String(theme.dropFirst(8)) }

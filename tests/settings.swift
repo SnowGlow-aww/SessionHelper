@@ -27,6 +27,12 @@ func testSettings() {
     check([22, 23, 3, 8].map { AppSettings.inQuietHours(alerts, at: at($0), calendar: calendar) } == [false, true, true, false], "免打扰时段可跨越零点")
     alerts.quietFrom = 13 * 60; alerts.quietTo = 14 * 60
     check([12, 13, 14].map { AppSettings.inQuietHours(alerts, at: at($0), calendar: calendar) } == [false, true, false], "免打扰时段在同一天内")
+
+    Language.$override.withValue(.english) {
+        check(Theme.builtIn.map(\.title) == ["Cool Gray", "Graphite", "Warm Paper", "Mint", "High Contrast"] && Theme.builtIn[0].name == "冷灰", "内置主题只在显示时翻译，保存的名称不变")
+        check(AppSettings.BackupSchedule.off.title == "Off" && [1, 2].map { unitLabel(L("份"), $0) } == ["backup", "backups"] && unitLabel(L("秒"), 1) == "sec", "英文的单位区分单复数")
+    }
+    check(Theme.builtIn[0].title == "冷灰" && AppSettings.BackupSchedule.off.title == "关闭" && unitLabel(L("份"), 1) == "份", "中文界面的文字不变")
 }
 
 func testBackup() {

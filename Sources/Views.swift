@@ -10,7 +10,8 @@ enum Layout {
     static var width: CGFloat = 480
     static var model: CGFloat { 94 * scale }
     static var effort: CGFloat { 52 * scale }
-    static var time: CGFloat { 70 * scale }
+    /// 英文的时长较短（23h 59m），余出的宽度留给名称
+    static var time: CGFloat { (Language.current == .chinese ? 70 : 56) * scale }
     /// 卡片与面板边缘的距离；卡片内的文字再缩进 inset
     static let margin: CGFloat = 12
     static let inset: CGFloat = 14
@@ -45,7 +46,7 @@ struct PanelView: View {
         VStack(spacing: 0) {
             header
             if pages.count > 1 {
-                Segments(label: "页面", items: pages.map { page in .init(value: page, title: page.title, icon: AnyView(Image(systemName: page.symbol).font(Layout.font(11, .medium)))) }, selection: Binding(get: { page }, set: { remembered = $0 }), fills: true)
+                Segments(label: L("页面"), items: pages.map { page in .init(value: page, title: page.title, icon: AnyView(Image(systemName: page.symbol).font(Layout.font(11, .medium)))) }, selection: Binding(get: { page }, set: { remembered = $0 }), fills: true)
                     .padding(.horizontal, Layout.margin)
             }
             Group {
@@ -61,9 +62,9 @@ struct PanelView: View {
         .font(Layout.font(13))
         .id("\(options.fonts) \(options.width)")
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { panel.panelHeight = $0 }
-        .background(WindowReader { [weak panel] window in
+        .background(WindowReader { [weak panel] view in
             // 视图移动过程中不可直接改动状态，延后一拍。
-            DispatchQueue.main.async { panel?.attach(to: window) }
+            DispatchQueue.main.async { panel?.attach(view) }
         })
         .onChange(of: panel.visible) {
             if panel.visible, let opening = options.openingPage, pages.contains(opening) { remembered = opening }
@@ -72,14 +73,14 @@ struct PanelView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("SessionHelper").font(Layout.font(14, .semibold))
+            Text("Sessions Helper").font(Layout.font(14, .semibold))
             if settings.value.sessions.showToday { TodayUsage(store: app.usage, panel: panel) }
             Spacer(minLength: 0)
             GlassGroup {
                 HStack(spacing: 8) {
-                    Button { app.openUsage() } label: { Image(systemName: "macwindow") }.help("打开主窗口").accessibilityLabel("打开主窗口")
-                    Button { app.openSettings() } label: { Image(systemName: "gearshape") }.help("设置").accessibilityLabel("设置")
-                    Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }.help("退出").accessibilityLabel("退出")
+                    Button { app.openUsage() } label: { Image(systemName: "macwindow") }.help(L("打开主窗口")).accessibilityLabel(L("打开主窗口"))
+                    Button { app.openSettings() } label: { Image(systemName: "gearshape") }.help(L("设置")).accessibilityLabel(L("设置"))
+                    Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }.help(L("退出")).accessibilityLabel(L("退出"))
                 }
                 .buttonStyle(GlassButtonStyle(icon: true))
             }
@@ -95,7 +96,7 @@ struct PanelView: View {
         return VStack(spacing: 8) {
             if options.showSummary { SummaryView(snapshot: panel.snapshot) }
             if shown.sessions.isEmpty {
-                Text(!panel.loaded ? "正在读取…" : panel.snapshot.sessions.isEmpty ? "当前没有打开的会话" : "当前没有运行中的会话")
+                Text(!panel.loaded ? L("正在读取…") : panel.snapshot.sessions.isEmpty ? L("当前没有打开的会话") : L("当前没有运行中的会话"))
                     .foregroundStyle(.muted)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 36)
@@ -121,7 +122,7 @@ extension AppModel {
     func openPricing() { open(.pricing) }
 
     private func open(_ page: MainPage, session: String? = nil) {
-        if !windows.hasSheet { navigation.open(page, session: session) }
+        if !Windows.hasSheet() { navigation.open(page, session: session) }
         windows.show { Themed(settings: self.settings, rebuilds: false) { MainWindow(app: self) } }
     }
 }
@@ -136,9 +137,9 @@ struct SummaryView: View {
         let agents = snapshot.agents, uses = UseCount.tally(agents), waiting = snapshot.sessions.filter { $0.state == .waiting }
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                StatTile(title: "运行中的代理", value: "\(agents.count)", detail: "\(snapshot.workflowCount) 个 workflow")
-                StatTile(title: "运行中的会话", value: "\(snapshot.runningSessions)", detail: "共打开 \(snapshot.sessions.count) 个")
-                StatTile(title: "等待处理", value: "\(waiting.count)", detail: waiting.isEmpty ? "无" : waiting.map(\.name).joined(separator: "、"), warns: !waiting.isEmpty)
+                StatTile(title: L("运行中的代理"), value: "\(agents.count)", detail: L("\(snapshot.workflowCount) 个 workflow"))
+                StatTile(title: L("运行中的会话"), value: "\(snapshot.runningSessions)", detail: L("共打开 \(snapshot.sessions.count) 个"))
+                StatTile(title: L("等待处理"), value: "\(waiting.count)", detail: waiting.isEmpty ? L("无") : waiting.map(\.name).joined(separator: L("、")), warns: !waiting.isEmpty)
             }
             .fixedSize(horizontal: false, vertical: true)
             if !uses.isEmpty {
@@ -152,7 +153,7 @@ struct SummaryView: View {
                         }
                         .font(Layout.font(12))
                         .monospacedDigit()
-                        .help(item.use.model ?? "尚未取得模型")
+                        .help(item.use.model ?? L("尚未取得模型"))
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -248,14 +249,14 @@ private struct SessionBlock: View {
     }
 
     private var facts: [String] {
-        (options.showModel ? [session.use.modelName] : []) + (options.showEffort ? [session.use.effortName] : []) + (options.showCommands && session.commands > 0 ? ["后台命令 \(session.commands) 个"] : [])
+        (options.showModel ? [session.use.modelName] : []) + (options.showEffort ? [session.use.effortName] : []) + (options.showCommands && session.commands > 0 ? [L("后台命令 \(session.commands) 个")] : [])
     }
 
     private var status: String {
         switch session.state {
         case .busy: return Elapsed.text(from: session.stateSince, to: panel.now)
-        case .background: return "后台"
-        case .waiting: return "等待处理"
+        case .background: return L("后台")
+        case .waiting: return L("等待处理")
         default: return session.state.label
         }
     }
@@ -293,7 +294,15 @@ private struct OpensSession: ViewModifier {
             .accessibilityElement(children: .combine)
             .accessibilityValue(session.state.label)
             .accessibilityAddTraits(link == nil ? [] : .isLink)
-            .help("\(session.name)\n工具：\(session.tool.name)\n状态：\(session.state.label)，自 \(session.stateSince.map { $0.formatted(date: .omitted, time: .shortened) } ?? "未知") 起\n模型：\(session.use.model ?? "未知")，effort：\(session.use.effort ?? "未知")\n进程 \(session.pid)" + (link == nil ? "" : "\n点按可在 \(session.tool.name) 中打开"))
+            .help(details(opens: link != nil))
+    }
+
+    private func details(opens: Bool) -> String {
+        let since = session.stateSince?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Language.current.locale))
+        return ([session.name, L("工具：\(session.tool.name)"),
+                 since.map { L("状态：\(session.state.label)，自 \($0) 起") } ?? L("状态：\(session.state.label)，自 未知 起"),
+                 L("模型：\(session.use.model ?? L("未知"))，effort：\(session.use.effort ?? L("未知"))"), L("进程 \(session.pid)")]
+            + (opens ? [L("点按可在 \(session.tool.name) 中打开")] : [])).joined(separator: "\n")
     }
 }
 
@@ -304,9 +313,10 @@ private struct ToolTile: View {
     @Environment(\.tones) private var tones
 
     var body: some View {
-        ToolIcon(app: tool.rawValue, size: 18).foregroundStyle(tones.text)
+        let framed = ToolIcons.picture(tool.rawValue, tones.icons) == nil
+        ToolIcon(app: tool.rawValue, size: framed ? 18 : iconSize - 2).foregroundStyle(tones.text)
             .frame(width: iconSize, height: iconSize)
-            .background(tones.inner.fill(tones.fill))
+            .background { if framed { tones.inner.fill(tones.fill) } }
             .overlay(alignment: .bottomTrailing) { StateDot(state: state, size: 9).padding(2).background(Circle().fill(tones.surface)).offset(x: 3, y: 3) }
     }
 }
@@ -375,8 +385,8 @@ private struct WorkflowBlock: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(expanded ? "已展开" : "已收起")
-            .help("workflow：\(workflow.name)\n运行 \(workflow.running.count)，完成 \(workflow.finished)" + (workflow.failed > 0 ? "，失败 \(workflow.failed)" : "") + (workflow.limited > 0 ? "\n\(workflow.limited) 个代理因请求出错停下，多为达到用量上限，恢复后会重试" : ""))
+            .accessibilityValue(expanded ? L("已展开") : L("已收起"))
+            .help(([L("workflow：\(workflow.name)"), counts.joined(separator: L("，"))] + (workflow.limited > 0 ? [L("\(workflow.limited) 个代理因请求出错停下，多为达到用量上限，恢复后会重试")] : [])).joined(separator: "\n"))
 
             if expanded {
                 VStack(alignment: .leading, spacing: 6) {
@@ -406,9 +416,11 @@ private struct WorkflowBlock: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var progress: String {
-        "运行 \(workflow.running.count) · 完成 \(workflow.finished)" + (workflow.failed > 0 ? " · 失败 \(workflow.failed)" : "") + (workflow.limited > 0 ? " · 受限 \(workflow.limited)" : "")
+    private var counts: [String] {
+        [L("运行 \(workflow.running.count)"), L("完成 \(workflow.finished)")] + (workflow.failed > 0 ? [L("失败 \(workflow.failed)")] : [])
     }
+
+    private var progress: String { (counts + (workflow.limited > 0 ? [L("受限 \(workflow.limited)")] : [])).joined(separator: " · ") }
 
     private var phases: [(name: String, agents: [AgentInfo])] {
         var order: [String] = []
@@ -423,6 +435,7 @@ private struct WorkflowBlock: View {
 }
 
 private struct CloudRow: View {
+    @Environment(\.tones) private var tones
     var task: CloudTask
 
     var body: some View {
@@ -430,13 +443,13 @@ private struct CloudRow: View {
             Image(systemName: "cloud").font(Layout.font(11)).foregroundStyle(.muted)
             Text(task.title).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)
-            Text("云端").font(Layout.font(12)).foregroundStyle(.muted)
+            Text(task.state.map { L("云端 · \($0.label)") } ?? L("云端")).font(Layout.font(12)).foregroundStyle(task.state == .waiting ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).fixedSize()
         }
         .contentShape(Rectangle())
         .onTapGesture { if let link = task.link { NSWorkspace.shared.open(link) } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isLink)
-        .help("\(task.title)\n云端会话的状态无法从本机得知，点按可在浏览器中打开")
+        .help([task.title, task.state.map { L("在云端运行，\($0.label)") } ?? L("在云端运行"), L("点按可在浏览器中打开")].joined(separator: "\n"))
     }
 }
 
@@ -451,7 +464,7 @@ private struct AgentRow: View {
         HStack(spacing: 6) {
             Text(agent.title).lineLimit(1).truncationMode(.tail)
             if let quiet {
-                Text("\(quiet)无输出").font(Layout.font(11)).foregroundStyle(tones.waiting).fixedSize()
+                Text(L("\(quiet)无输出")).font(Layout.font(11)).foregroundStyle(tones.waiting).fixedSize()
             }
             Spacer(minLength: 8)
             UseColumns(model: agent.use.modelName, effort: agent.use.effortName, time: Elapsed.text(from: agent.startedAt, to: now), options: options)
@@ -459,8 +472,8 @@ private struct AgentRow: View {
         .padding(.leading, indent)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .help([agent.title, agent.type.map { "类型：\($0)" }, agent.use.model.map { "模型：\($0)" },
-               agent.lastActivity.map { "最近输出：\(Elapsed.text(from: $0, to: now))前" }].compactMap { $0 }.joined(separator: "\n"))
+        .help([agent.title, agent.type.map { L("类型：\($0)") }, agent.use.model.map { L("模型：\($0)") },
+               agent.lastActivity.map { L("最近输出：\(Elapsed.text(from: $0, to: now))前") }].compactMap { $0 }.joined(separator: "\n"))
     }
 
     private var quiet: String? {

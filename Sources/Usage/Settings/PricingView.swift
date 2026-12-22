@@ -39,17 +39,17 @@ struct PricingView: View {
                     if model.loaded {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 6) {
-                                Text("价格表").font(Layout.font(14, .semibold))
+                                Text(L("价格表")).font(Layout.font(14, .semibold))
                                 Badge(text: "\(model.rows.count)")
-                                SettingHelp(title: "成本如何计算", text: "每条请求按模型定价计算成本：新增输入、输出、缓存命中、缓存写入各乘以对应单价，再相加。")
+                                SettingHelp(title: L("成本如何计算"), text: L("每条请求按模型定价计算成本：新增输入、输出、缓存命中、缓存写入各乘以对应单价，再相加。"))
                                 Spacer()
-                                Text("美元 / 每百万 Token").font(Layout.font(11)).foregroundStyle(.muted)
+                                Text(L("美元 / 每百万 Token")).font(Layout.font(11)).foregroundStyle(.muted)
                             }
                             VStack(spacing: 0) {
                                 DataTable(columns: columns, rows: rows, order: $order, tap: edit, menu: { row in
                                     AnyView(Group {
-                                        Button("编辑…") { edit(row) }
-                                        Button("删除…", role: .destructive) { deleting = row }
+                                        Button(L("编辑…")) { edit(row) }
+                                        Button(L("删除…"), role: .destructive) { deleting = row }
                                     })
                                 }, delete: { deleting = $0 })
                                 placeholder(rows)
@@ -69,26 +69,26 @@ struct PricingView: View {
         .sheet(isPresented: $importing) {
             if let source = model.catalog?.config.catalog { CatalogImportView(model: model, source: source) {} }
         }
-        .alert("确认删除", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
-            Button("删除", role: .destructive) { Task { await model.delete(row.modelId) } }
-            Button("取消", role: .cancel) {}
+        .alert(L("确认删除"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
+            Button(L("删除"), role: .destructive) { Task { await model.delete(row.modelId) } }
+            Button(L("取消"), role: .cancel) {}
         } message: {
-            Text("确定要删除 \($0.displayName.isEmpty ? $0.modelId : $0.displayName) 的定价吗？此操作无法撤销。")
+            Text(L("确定要删除 \($0.displayName.isEmpty ? $0.modelId : $0.displayName) 的定价吗？此操作无法撤销。"))
         }
     }
 
     private func toolbar(_ rows: [ModelPricing]) -> some View {
         Group {
-            SearchField(prompt: "搜索模型 ID 或名称", text: $query, width: 190, floats: true) {
+            SearchField(prompt: L("搜索模型 ID 或名称"), text: $query, width: 190, floats: true) {
                 let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty, model.loaded else { return }
                 if let first = rows.first { edit(first) } else { add(name) }
             }
             // 更换目录期间不可导入，以免取用原目录的价格
             if let source = model.catalog?.config.catalog {
-                Button("从 \(source.rawValue) 导入…") { importing = true }.disabled(model.savingCatalog).fixedSize()
+                Button(L("从 \(source.rawValue) 导入…")) { importing = true }.disabled(model.savingCatalog).fixedSize()
             }
-            Button { add("") } label: { HStack(spacing: 5) { Image(systemName: "plus").font(Layout.font(10, .semibold)); Text("新增定价") } }.disabled(store.client == nil).fixedSize()
+            Button { add("") } label: { HStack(spacing: 5) { Image(systemName: "plus").font(Layout.font(10, .semibold)); Text(L("新增定价")) } }.disabled(store.client == nil).fixedSize()
         }
         .buttonStyle(GlassButtonStyle())
     }
@@ -96,13 +96,13 @@ struct PricingView: View {
     private var columns: [DataColumn<ModelPricing>] {
         func price(_ id: String, _ title: String, _ path: KeyPath<ModelPricing, String>) -> DataColumn<ModelPricing> { .init(id, title, width: 72, sorts: true) { UnitPrice($0[keyPath: path]) } }
         return [
-            .init("name", "模型", width: 170, sorts: true) { Text($0.displayName.isEmpty ? $0.modelId : $0.displayName).fontWeight(.medium).truncationMode(.middle) },
-            .init("id", "模型 ID", width: 190, sorts: true) { Text($0.modelId).font(.system(size: Layout.points(11), design: .monospaced)).foregroundStyle(.muted).truncationMode(.middle).help($0.modelId) },
-            price("input", "输入", \.inputCostPerMillion), price("output", "输出", \.outputCostPerMillion),
-            price("cacheRead", "缓存命中", \.cacheReadCostPerMillion), price("cacheWrite", "缓存写入", \.cacheCreationCostPerMillion),
+            .init("name", L("模型"), width: 170, sorts: true) { Text($0.displayName.isEmpty ? $0.modelId : $0.displayName).fontWeight(.medium).truncationMode(.middle) },
+            .init("id", L("模型 ID"), width: 190, sorts: true) { Text($0.modelId).font(.system(size: Layout.points(11), design: .monospaced)).foregroundStyle(.muted).truncationMode(.middle).help($0.modelId) },
+            price("input", L("输入"), \.inputCostPerMillion), price("output", L("输出"), \.outputCostPerMillion),
+            price("cacheRead", L("缓存命中"), \.cacheReadCostPerMillion), price("cacheWrite", L("缓存写入"), \.cacheCreationCostPerMillion),
             .init("delete", "", width: 24) { row in
                 Button { deleting = row } label: { Image(systemName: "trash").font(Layout.font(11)).foregroundStyle(.muted) }
-                    .buttonStyle(QuietButtonStyle(padding: 0)).help("删除").accessibilityLabel("删除 \(row.displayName.isEmpty ? row.modelId : row.displayName) 的定价")
+                    .buttonStyle(QuietButtonStyle(padding: 0)).help(L("删除")).accessibilityLabel(L("删除 \(row.displayName.isEmpty ? row.modelId : row.displayName) 的定价"))
             },
         ]
     }
@@ -130,15 +130,15 @@ struct PricingView: View {
         if let problem = model.problem, model.rows.isEmpty {
             VStack(spacing: 10) {
                 NoticeText(notice: .failure(problem))
-                Button("重试") { Task { await model.reload() } }
+                Button(L("重试")) { Task { await model.reload() } }
             }
             .padding(30)
         } else if model.rows.isEmpty {
-            Text("暂无定价数据，请点击“新增定价”添加。").foregroundStyle(.muted)
+            Text(L("暂无定价数据，请点击“新增定价”添加。")).foregroundStyle(.muted)
         } else if rows.isEmpty {
             VStack(spacing: 10) {
-                Text("没有匹配“\(name)”的模型").foregroundStyle(.muted)
-                Button("新增 \(name) 的定价") { add(name) }
+                Text(L("没有匹配“\(name)”的模型")).foregroundStyle(.muted)
+                Button(L("新增 \(name) 的定价")) { add(name) }
             }
             .lineLimit(2)
             .padding(30)
@@ -165,9 +165,9 @@ private struct UnpricedHint: View {
         HStack(spacing: 10) {
             NoticeText(notice: .warning(text))
             Spacer(minLength: 0)
-            Menu("添加价格") {
+            Menu(L("添加价格")) {
                 ForEach(models, id: \.model) { model in
-                    Button("\(model.model)（\(UsageFormat.tokens(model.totalTokens)) Token）") { add(model.model) }
+                    Button(L("\(model.model)（\(UsageFormat.tokens(model.totalTokens)) Token）")) { add(model.model) }
                 }
             }
             .fixedSize()
@@ -175,8 +175,8 @@ private struct UnpricedHint: View {
     }
 
     private var text: String {
-        let names = models.prefix(Self.named).map(\.model).joined(separator: "、")
-        return "\(models.count) 个有用量的模型尚无价格，费用未计入：\(names)\(models.count > Self.named ? " 等" : "")"
+        let names = models.prefix(Self.named).map(\.model).joined(separator: L("、"))
+        return models.count > Self.named ? L("\(models.count) 个有用量的模型尚无价格，费用未计入：\(names) 等") : L("\(models.count) 个有用量的模型尚无价格，费用未计入：\(names)")
     }
 }
 
@@ -195,7 +195,7 @@ private struct CatalogPanel: View {
                 HStack {
                     NoticeText(notice: .failure(problem))
                     Spacer()
-                    Button("重试") { Task { await model.reload() } }
+                    Button(L("重试")) { Task { await model.reload() } }
                 }
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 36)
@@ -215,33 +215,33 @@ private struct CatalogPanel: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text("\(source.rawValue) 同步 · \(config.autoSyncEnabled ? "已开启" : "已关闭")").font(Layout.font(13, .semibold)).lineLimit(1)
-                    SettingHelp(title: "\(source.rawValue) 同步如何工作", text: "开启后，在后台获取所选模型的最新价格，最多每 6 小时一次；可以自动包含常用模型。")
+                    Text(config.autoSyncEnabled ? L("\(source.rawValue) 同步 · 已开启") : L("\(source.rawValue) 同步 · 已关闭")).font(Layout.font(13, .semibold)).lineLimit(1)
+                    SettingHelp(title: L("\(source.rawValue) 同步如何工作"), text: L("开启后，在后台获取所选模型的最新价格，最多每 6 小时一次；可以自动包含常用模型。"))
                 }
                 Text(lastSync(config))
                     .font(Layout.font(12))
                     .foregroundStyle(.muted)
                     .lineLimit(1)
-                    .help(config.lastSyncAt.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .standard) } ?? "")
+                    .help(config.lastSyncAt.map { Date(timeIntervalSince1970: $0 / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: Language.current.locale)) } ?? "")
             }
             Spacer(minLength: 0)
-            Select(title: "定价数据源", selection: Binding(get: { source }, set: { next in Task { await model.use(next) } })) {
+            Select(title: L("定价数据源"), selection: Binding(get: { source }, set: { next in Task { await model.use(next) } })) {
                 ForEach(CatalogSource.allCases) { Text($0.rawValue).tag($0) }
             }
             .disabled(busy)
-            Toggle("自动同步 \(source.rawValue) 定价", isOn: Binding(get: { config.autoSyncEnabled }, set: { on in
+            Toggle(L("自动同步 \(source.rawValue) 定价"), isOn: Binding(get: { config.autoSyncEnabled }, set: { on in
                 if on { confirmingEnable = true } else { Task { await model.setAutoSync(false) } }
             }))
             .labelsHidden()
             .toggleStyle(.switch).controlSize(.small)
-            .help("自动同步 \(source.rawValue) 定价")
+            .help(L("自动同步 \(source.rawValue) 定价"))
             .disabled(busy)
-            Button("选择模型…") { choosing = true }.disabled(busy)
-            BusyButton("立即同步", busy: model.syncing) { Task { await model.syncCatalog() } }.disabled(busy)
+            Button(L("选择模型…")) { choosing = true }.disabled(busy)
+            BusyButton(L("立即同步"), busy: model.syncing) { Task { await model.syncCatalog() } }.disabled(busy)
             Menu {
-                Section("本地定价文件：\((state.configPath as NSString).abbreviatingWithTildeInPath)") {
-                    Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: state.configPath)]) }
-                    Button("重新加载文件") { Task { await model.reloadLocalFile() } }
+                Section(L("本地定价文件：\((state.configPath as NSString).abbreviatingWithTildeInPath)")) {
+                    Button(L("在访达中显示")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: state.configPath)]) }
+                    Button(L("重新加载文件")) { Task { await model.reloadLocalFile() } }
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -249,23 +249,23 @@ private struct CatalogPanel: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("更多定价操作")
-            .accessibilityLabel("更多定价操作")
+            .help(L("更多定价操作"))
+            .accessibilityLabel(L("更多定价操作"))
         }
-        .alert("是否开启自动同步定价？", isPresented: $confirmingEnable) {
-            Button("开启自动同步") { Task { await model.setAutoSync(true) } }
-            Button("取消", role: .cancel) {}
+        .alert(L("是否开启自动同步定价？"), isPresented: $confirmingEnable) {
+            Button(L("开启自动同步")) { Task { await model.setAutoSync(true) } }
+            Button(L("取消"), role: .cancel) {}
         } message: {
-            Text("开启后，将在后台定期从 \(source.rawValue) 更新所选模型的价格（最多每 6 小时一次）。同一模型 ID 的内置价格与手动设置的价格都会被覆盖。")
+            Text(L("开启后，将在后台定期从 \(source.rawValue) 更新所选模型的价格（最多每 6 小时一次）。同一模型 ID 的内置价格与手动设置的价格都会被覆盖。"))
         }
-        if let error = config.lastSyncError { NoticeText(notice: .failure("上次自动同步失败：\(error)")) }
+        if let error = config.lastSyncError { NoticeText(notice: .failure(L("上次自动同步失败：\(error)"))) }
         if source == .modelInfoDev {
-            Text("数据来自 [ModelInfo（modelinfo.dev）](https://modelinfo.dev)，以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可发布。").font(Layout.font(12)).foregroundStyle(.muted)
+            Text(LocalizedStringKey(L("数据来自 [ModelInfo（modelinfo.dev）](https://modelinfo.dev)，以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可发布。"))).font(Layout.font(12)).foregroundStyle(.muted)
         }
     }
 
     private func lastSync(_ config: ModelsDevSyncConfig) -> String {
-        let time = config.lastSyncAt.map { "上次同步：\(UsageFormat.ago(Date(timeIntervalSince1970: $0 / 1000)))" } ?? "从未同步"
-        return config.includeCommonModels ? "\(time) · 含常用模型" : time
+        let time = config.lastSyncAt.map { L("上次同步：\(UsageFormat.ago(Date(timeIntervalSince1970: $0 / 1000)))") } ?? L("从未同步")
+        return config.includeCommonModels ? L("\(time) · 含常用模型") : time
     }
 }

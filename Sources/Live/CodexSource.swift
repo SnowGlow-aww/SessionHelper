@@ -157,7 +157,7 @@ final class CodexSource: SessionSource {
                     if current.state == .waiting { waitingFor = waitingFor ?? current.waitingFor }
                     // 自身已回复完毕、但仍在等待下级代理的，继续保留。
                     guard current.state != .idle || agents.count > at, let meta = child.rollout?.meta else { continue }
-                    agents.insert(AgentInfo(id: child.id, title: meta.agentTitle ?? "代理 \(child.id.prefix(8))", type: meta.agentType,
+                    agents.insert(AgentInfo(id: child.id, title: meta.agentTitle ?? meta.agentKind.map(CodexRollout.title) ?? L("代理 \(child.id.prefix(8))"), type: meta.agentType,
                                             use: use(child), startedAt: meta.created, lastActivity: child.rollout?.modified,
                                             parentID: depth == 0 ? nil : parent, depth: depth), at: at)
                 }
@@ -169,7 +169,7 @@ final class CodexSource: SessionSource {
             if state == .idle, !agents.isEmpty || count > 0 { state = .background }
             let folder = (meta?.folder ?? OpenFiles.workingDirectory(of: thread.process.pid)).map { ($0 as NSString).lastPathComponent }
             sessions.append(SessionInfo(id: id, tool: .codex, pid: thread.process.pid,
-                                        name: name(id, thread, records[id]) ?? folder ?? "未命名会话",
+                                        name: name(id, thread, records[id]) ?? folder ?? Recorded.L("未命名会话"),
                                         state: state, stateSince: own.since, use: use(thread),
                                         commands: state == .background ? count : 0, waitingFor: waitingFor,
                                         link: isDesktop(thread.process) ? URL(string: "codex://threads/\(id)") : nil,
@@ -330,6 +330,8 @@ final class CodexRollout {
         /// 由其他会话或程序内部启动，没有自己的界面。
         var isSubagent = false
         var agentTitle: String?
+        /// 内部任务的种类，没有名称时据以显示
+        var agentKind: String?
         var agentType: String?
     }
 
@@ -434,11 +436,11 @@ final class CodexRollout {
         guard let source = payload["source"] as? [String: Any] else { return meta }
         meta.isSubagent = true
         if let kind = source["internal"] as? String {
-            meta.agentTitle = title(kind)
+            meta.agentKind = kind
         } else if let kind = source["subagent"] as? String {
-            meta.agentTitle = title(kind)
+            meta.agentKind = kind
         } else if let detail = source["subagent"] as? [String: Any] {
-            if let kind = detail["other"] as? String { meta.agentTitle = title(kind) }
+            if let kind = detail["other"] as? String { meta.agentKind = kind }
             if let spawn = detail["thread_spawn"] as? [String: Any] {
                 func field(_ name: String) -> String? {
                     ((payload[name] ?? spawn[name]) as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -452,12 +454,12 @@ final class CodexRollout {
         return meta
     }
 
-    private static func title(_ kind: String) -> String {
+    static func title(_ kind: String) -> String {
         switch kind {
-        case "review": return "代码审查"
-        case "compact": return "压缩上下文"
-        case "guardian": return "审批复核"
-        case "memory_consolidation": return "整理记忆"
+        case "review": return L("代码审查")
+        case "compact": return L("压缩上下文")
+        case "guardian": return L("审批复核")
+        case "memory_consolidation": return L("整理记忆")
         default: return kind
         }
     }

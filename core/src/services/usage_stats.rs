@@ -5,7 +5,7 @@
 //! 提供使用量数据的聚合查询功能
 
 use crate::database::{lock_conn, Database};
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use crate::proxy::usage::calculator::ModelPricing;
 use crate::proxy::usage::peak_pricing::{self, PeakTier};
 use crate::services::sql_helpers::{
@@ -1078,7 +1078,12 @@ pub(crate) fn proxy_request_id_exists(
 ) -> Result<bool, AppError> {
     conn.prepare_cached("SELECT EXISTS(SELECT 1 FROM proxy_request_logs WHERE request_id = ?1)")
         .and_then(|mut stmt| stmt.query_row(params![request_id], |row| row.get::<_, bool>(0)))
-        .map_err(|e| AppError::Database(format!("查询 request_id 失败: {e}")))
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "查询 request_id 失败: {e}",
+                "Couldn’t query request_id: {e}"
+            ))
+        })
 }
 
 // 会话重导每个 token 事件都要跑一次这条查询；SQL 文本静态化让
@@ -1147,7 +1152,12 @@ pub(crate) fn has_matching_proxy_usage_log(
                 |row| row.get::<_, bool>(0),
             )
         })
-        .map_err(|e| AppError::Database(format!("查询重复代理用量日志失败: {e}")))
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "查询重复代理用量日志失败: {e}",
+                "Couldn’t query duplicate proxy usage: {e}"
+            ))
+        })
 }
 
 /// grokbuild 会话导入的接管活动守卫：给定时刻 ±窗口内存在任何 grokbuild
@@ -1181,7 +1191,12 @@ pub(crate) fn has_recent_grokbuild_proxy_activity(
         params![created_at, SESSION_PROXY_DEDUP_WINDOW_SECONDS],
         |row| row.get::<_, bool>(0),
     )
-    .map_err(|e| AppError::Database(format!("查询 Grok 接管活动失败: {e}")))
+    .map_err(|e| {
+        AppError::Database(tr!(
+            "查询 Grok 接管活动失败: {e}",
+            "Couldn’t query Grok routing activity: {e}"
+        ))
+    })
 }
 
 static SUSPECTED_CODEX_DUPLICATE_SQL: LazyLock<String> = LazyLock::new(|| {
@@ -1222,7 +1237,12 @@ pub(crate) fn has_suspected_codex_session_duplicate(
                 |row| row.get::<_, bool>(0),
             )
         })
-        .map_err(|error| AppError::Database(format!("查询疑似重复 Codex 会话用量失败: {error}")))
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "查询疑似重复 Codex 会话用量失败: {error}",
+                "Couldn’t query possible duplicate Codex usage: {error}"
+            ))
+        })
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1233,10 +1253,12 @@ struct RollupDateBounds {
 }
 
 fn local_datetime_from_timestamp(ts: i64) -> Result<chrono::DateTime<Local>, AppError> {
-    Local
-        .timestamp_opt(ts, 0)
-        .single()
-        .ok_or_else(|| AppError::Database(format!("无法解析本地时间戳: {ts}")))
+    Local.timestamp_opt(ts, 0).single().ok_or_else(|| {
+        AppError::Database(tr!(
+            "无法解析本地时间戳: {ts}",
+            "Couldn’t parse the local timestamp: {ts}"
+        ))
+    })
 }
 
 fn compute_rollup_date_bounds(
@@ -1724,8 +1746,12 @@ impl Database {
 
         for row in detail_rows {
             let (bucket_date, stat) = row?;
-            let date = NaiveDate::parse_from_str(&bucket_date, "%Y-%m-%d")
-                .map_err(|err| AppError::Database(format!("解析趋势日期失败: {err}")))?;
+            let date = NaiveDate::parse_from_str(&bucket_date, "%Y-%m-%d").map_err(|err| {
+                AppError::Database(tr!(
+                    "解析趋势日期失败: {err}",
+                    "Couldn’t parse a trend date: {err}"
+                ))
+            })?;
             map.insert(date, stat);
         }
 
@@ -1772,8 +1798,12 @@ impl Database {
 
         for row in rollup_rows {
             let (bucket_date, (req, cost, tok, inp, out, cc, cr)) = row?;
-            let date = NaiveDate::parse_from_str(&bucket_date, "%Y-%m-%d")
-                .map_err(|err| AppError::Database(format!("解析 rollup 趋势日期失败: {err}")))?;
+            let date = NaiveDate::parse_from_str(&bucket_date, "%Y-%m-%d").map_err(|err| {
+                AppError::Database(tr!(
+                    "解析 rollup 趋势日期失败: {err}",
+                    "Couldn’t parse a rollup trend date: {err}"
+                ))
+            })?;
             let entry = map.entry(date).or_insert_with(|| DailyStats {
                 date: String::new(),
                 request_count: 0,
@@ -1869,8 +1899,12 @@ impl Database {
         )?;
         let first_rollup = first_rollup_raw
             .map(|raw| {
-                NaiveDate::parse_from_str(&raw, "%Y-%m-%d")
-                    .map_err(|err| AppError::Database(format!("解析 rollup 日期失败: {err}")))
+                NaiveDate::parse_from_str(&raw, "%Y-%m-%d").map_err(|err| {
+                    AppError::Database(tr!(
+                        "解析 rollup 日期失败: {err}",
+                        "Couldn’t parse a rollup date: {err}"
+                    ))
+                })
             })
             .transpose()?;
 
@@ -2443,9 +2477,12 @@ impl Database {
             return Ok(rollups);
         }
 
-        let tx = conn
-            .unchecked_transaction()
-            .map_err(|e| AppError::Database(format!("启动用量成本回填事务失败: {e}")))?;
+        let tx = conn.unchecked_transaction().map_err(|e| {
+            AppError::Database(tr!(
+                "启动用量成本回填事务失败: {e}",
+                "Couldn’t start the cost backfill transaction: {e}"
+            ))
+        })?;
 
         let mut updated = rollups;
         let mut pricing_cache = HashMap::new();
@@ -2454,8 +2491,12 @@ impl Database {
                 updated += 1;
             }
         }
-        tx.commit()
-            .map_err(|e| AppError::Database(format!("提交用量成本回填事务失败: {e}")))?;
+        tx.commit().map_err(|e| {
+            AppError::Database(tr!(
+                "提交用量成本回填事务失败: {e}",
+                "Couldn’t commit the cost backfill transaction: {e}"
+            ))
+        })?;
 
         if updated > 0 {
             log::info!("已回填 {updated} 条缺失的用量成本");
@@ -2735,7 +2776,12 @@ impl Database {
                 log.request_id
             ],
         )
-        .map_err(|e| AppError::Database(format!("更新请求成本失败: {e}")))?;
+        .map_err(|e| {
+            AppError::Database(tr!(
+                "更新请求成本失败: {e}",
+                "Couldn’t update request costs: {e}"
+            ))
+        })?;
         Ok(())
     }
 
@@ -2754,14 +2800,33 @@ impl Database {
         };
 
         let pricing = ModelPricing {
-            input_cost_per_million: rust_decimal::Decimal::from_str(&input)
-                .map_err(|e| AppError::Database(format!("解析输入价格失败: {e}")))?,
-            output_cost_per_million: rust_decimal::Decimal::from_str(&output)
-                .map_err(|e| AppError::Database(format!("解析输出价格失败: {e}")))?,
-            cache_read_cost_per_million: rust_decimal::Decimal::from_str(&cache_read)
-                .map_err(|e| AppError::Database(format!("解析缓存读取价格失败: {e}")))?,
+            input_cost_per_million: rust_decimal::Decimal::from_str(&input).map_err(|e| {
+                AppError::Database(tr!(
+                    "解析输入价格失败: {e}",
+                    "Couldn’t parse the input price: {e}"
+                ))
+            })?,
+            output_cost_per_million: rust_decimal::Decimal::from_str(&output).map_err(|e| {
+                AppError::Database(tr!(
+                    "解析输出价格失败: {e}",
+                    "Couldn’t parse the output price: {e}"
+                ))
+            })?,
+            cache_read_cost_per_million: rust_decimal::Decimal::from_str(&cache_read).map_err(
+                |e| {
+                    AppError::Database(tr!(
+                        "解析缓存读取价格失败: {e}",
+                        "Couldn’t parse the cache read price: {e}"
+                    ))
+                },
+            )?,
             cache_creation_cost_per_million: rust_decimal::Decimal::from_str(&cache_creation)
-                .map_err(|e| AppError::Database(format!("解析缓存写入价格失败: {e}")))?,
+                .map_err(|e| {
+                    AppError::Database(tr!(
+                        "解析缓存写入价格失败: {e}",
+                        "Couldn’t parse the cache write price: {e}"
+                    ))
+                })?,
         };
 
         cache.insert(model.to_string(), pricing.clone());
@@ -3115,7 +3180,12 @@ fn query_model_pricing_exact(
         },
     )
     .optional()
-    .map_err(|e| AppError::Database(format!("查询模型定价失败: {e}")))
+    .map_err(|e| {
+        AppError::Database(tr!(
+            "查询模型定价失败: {e}",
+            "Couldn’t query model prices: {e}"
+        ))
+    })
 }
 
 fn query_model_pricing_prefix(
@@ -3145,7 +3215,12 @@ fn query_model_pricing_prefix(
         },
     )
     .optional()
-    .map_err(|e| AppError::Database(format!("查询模型前缀定价失败: {e}")))
+    .map_err(|e| {
+        AppError::Database(tr!(
+            "查询模型前缀定价失败: {e}",
+            "Couldn’t query model prices by prefix: {e}"
+        ))
+    })
 }
 
 fn model_pricing_candidates(model_id: &str) -> Vec<PricingCandidate> {

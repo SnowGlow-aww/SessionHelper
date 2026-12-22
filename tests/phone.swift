@@ -2,8 +2,11 @@ import CryptoKit
 import Foundation
 @testable import SessionHelper
 
+/// 本机回环上的测试端口，随进程不同，几处同时测试时不会冲突
+let testPort = 20000 + Int(getpid()) % 9000 * 3
+
 /// 软件模拟的认证器：按 WebAuthn 的格式给出登记与登录的数据，可逐项造假。
-private struct Authenticator {
+struct Authenticator {
     let key = P256.Signing.PrivateKey()
     let id = PKCS12.random(20)
     var counter: UInt32 = 0
@@ -41,7 +44,7 @@ private func talk(_ parts: [String], pause: UInt32 = 0, wait: Int = 1, close ear
     let handle = socket(AF_INET, SOCK_STREAM, 0)
     defer { close(handle) }
     var address = sockaddr_in(), limit = timeval(tv_sec: wait, tv_usec: 0), on: Int32 = 1
-    address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(49874).bigEndian; address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(testPort + 1).bigEndian; address.sin_addr.s_addr = inet_addr("127.0.0.1")
     setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size)); setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, &on, 4)
     _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(handle, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
     for part in parts { _ = part.withCString { Darwin.send(handle, $0, strlen($0), 0) }; if pause > 0 { usleep(pause) } }
@@ -109,7 +112,7 @@ func phoneTests() async {
     let settings = SettingsStore(defaults: nil), store = UsageStore(client: UsageClient(backend: DemoBackend())), monitor = DemoPerformance.model(settings), data = PhoneData(settings: settings, store: store, monitor: monitor)
     data.receive(DemoSessions.snapshot())
     settings.value.phone.enabled = true
-    settings.value.phone.port = 49873
+    settings.value.phone.port = testPort
     func access() async -> PhoneAccess {
         let access = PhoneAccess(settings: settings, data: data, path: path, pages: (#filePath as NSString).deletingLastPathComponent + "/../phone", loopback: true)
         access.apply()
@@ -133,21 +136,33 @@ func phoneTests() async {
     let wrongHost = await send("GET", "/", headers: ["host": "evil.example"]).status, wrongOrigin = await send("POST", "/api/login/start", [:], headers: ["origin": "https://evil.example"]).status, form = await send("POST", "/api/login/start", [:], headers: ["content-type": "text/plain"]).status
     check(closed == [401, 401, 401, 401] && wrongHost == 403 && wrongOrigin == 403 && form == 403, "未登录时不提供任何数据；主机名、来源或内容类型不符时拒绝")
     let hidden = await [send("GET", "/../../etc/passwd"), send("GET", "/phone.json"), send("GET", "/certificate.html"), send("GET", "/icons/../app.js"), send("GET", "/api/nothing")].map(\.status)
-    check(hidden == [404, 404, 404, 404, 401], "只提供清单中的文件")
+    check(hidden == [404, 404, 404, 401, 401], "只提供清单中的文件")
 
     let early = await send("POST", "/api/pair/start", ["token": "abc"]).status
     phone.beginPairing()
+    // 手机浏览器为英文时，应答用英文；由此在 Mac 上引起的改动与通知仍用 Mac 的语言
+    let foreign = ["accept-language": "en-US,en;q=0.9"]
+    var spoken: [Language] = []
+    phone.onAdded = { _ in spoken.append(.current) }
     let token = phone.pairing!.token, mobile = Authenticator(), hostName = phone.host
     func finish(_ token: String, _ key: Authenticator) async -> (status: Int, body: [String: Any], cookie: String?) {
         let options = await send("POST", "/api/pair/start", ["token": token])
         guard let challenge = options.body["challenge"] as? String else { return options }
         let client = Authenticator.client("webauthn.create", challenge, phone.address), data = key.data(host: hostName, flags: 0x05, attested: true)
-        return await send("POST", "/api/pair/finish", ["token": token, "clientData": client.base64URL, "attestation": Authenticator.attestation(data).base64URL])
+        return await send("POST", "/api/pair/finish", ["token": token, "clientData": client.base64URL, "attestation": Authenticator.attestation(data).base64URL], headers: foreign.merging(["user-agent": "Mozilla/5.0 (Linux; Android 17)"]) { $1 })
     }
     let wrong = await finish("不对", mobile).status, added = await finish(token, mobile), again = await finish(token, Authenticator()).status
-    check(early == 403 && wrong == 403 && added.status == 200 && again == 403 && phone.devices.map(\.name) == ["iPhone"] && phone.pairing == nil && phone.justAdded?.name == "iPhone", "口令只能使用一次，登记后即登录")
+    check(early == 403 && wrong == 403 && added.status == 200 && again == 403 && phone.devices.map(\.name) == ["Android 手机"] && phone.pairing == nil && phone.justAdded?.name == "Android 手机", "口令只能使用一次，登记后即登录")
     let sessions = await send("GET", "/api/sessions", cookie: added.cookie), usage = await send("GET", "/api/usage?range=week&metric=cost", cookie: added.cookie), load = await send("GET", "/api/performance", cookie: added.cookie)
     check(sessions.body["agents"] as? Int == 8 && (sessions.body["sessions"] as? [Any])?.count == 5 && (usage.body["bars"] as? [Any])?.count == 7 && (usage.body["models"] as? [Any])?.count == 5 && (load.body["rows"] as? [Any])?.count == 4, "登录后可查看会话、用量与性能")
+
+    let changes = settings.$value.dropFirst().sink { _ in spoken.append(.current) }
+    let translated = await send("GET", "/api/settings", cookie: added.cookie, headers: foreign), changed = await send("POST", "/api/settings", ["path": "alerts.waitingDelay", "value": 9], cookie: added.cookie, headers: foreign)
+    changes.cancel()
+    check((translated.body["sections"] as? [[String: Any]])?.first?["title"] as? String == "Appearance" && changed.status == 200 && settings.value.alerts.waitingDelay == 9 && spoken == [.chinese, .chinese], "手机用英文时，Mac 上的通知与后台任务不随之改变 \(spoken)")
+    settings.value.appearance.icons["claude"] = ToolIcons.builtIn
+    let bare = await send("GET", "/icons/claude").status, dressed = await send("GET", "/icons/claude", cookie: added.cookie).status
+    check(bare == 401 && dressed == 200, "登录后才提供图标，其中可能有自选的图片")
 
     func enter(_ key: Authenticator, reuse: String? = nil) async -> (status: Int, cookie: String?, challenge: String) {
         var challenge = reuse
@@ -199,7 +214,7 @@ func phoneTests() async {
     }
     let network = URLSession(configuration: .ephemeral, delegate: Pin(SecCertificateCreateWithData(nil, phone.certificate!.root as CFData)!, hostName), delegateQueue: nil)
     func fetch(_ path: String, _ host: String? = nil) async -> (Int, Data, [AnyHashable: Any])? {
-        var request = URLRequest(url: URL(string: "https://127.0.0.1:49873\(path)")!, timeoutInterval: 5)
+        var request = URLRequest(url: URL(string: "https://127.0.0.1:\(testPort)\(path)")!, timeoutInterval: 5)
         request.setValue(host ?? authority, forHTTPHeaderField: "Host")
         guard let (data, response) = try? await network.data(for: request), let http = response as? HTTPURLResponse else { return nil }
         return (http.statusCode, data, http.allHeaderFields)
@@ -209,7 +224,7 @@ func phoneTests() async {
     check(WebServer.isLocal("192.168.3.4") && WebServer.isLocal("10.0.0.1") && WebServer.isLocal("172.31.0.1") && !WebServer.isLocal("172.32.0.1") && !WebServer.isLocal("8.8.8.8") && !WebServer.isLocal("100.64.0.1") && !WebServer.isLocal("1.2.3"), "只接受局域网的地址")
 
     // 不守规矩的连接
-    let raw = try! WebServer(port: 49874, identity: nil, loopback: true) { request in
+    let raw = try! WebServer(port: UInt16(testPort + 1), identity: nil, loopback: true) { request in
         if request.path == "/slow" { try? await Task.sleep(for: .seconds(3)) }
         return .init(type: "text/plain", body: Data("\(request.method) \(request.path) \(request.body.count)|".utf8))
     }
@@ -235,7 +250,7 @@ func phoneTests() async {
     let latin = await Task.detached { () -> String in
         let handle = socket(AF_INET, SOCK_STREAM, 0); defer { close(handle) }
         var address = sockaddr_in(), limit = timeval(tv_sec: 1, tv_usec: 0)
-        address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(49874).bigEndian; address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(testPort + 1).bigEndian; address.sin_addr.s_addr = inet_addr("127.0.0.1")
         setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
         _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(handle, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
         let bytes = Array("GET /a HTTP/1.1\r\nX: ".utf8) + [0xE9] + Array("\r\n\r\n".utf8)
@@ -264,13 +279,13 @@ func phoneTests() async {
     check(restarted.status == .running && restarted.certificate == phone.certificate && kept == 200 && removed == 401, "重新启动后仍保持登录，移除手机后立即失效")
     // 缩短有效期后，早先的登录提前失效；端口被占用时能说明，空出后可重试
     restarted.beginPairing()
-    let holder = try! WebServer(port: 49874, identity: nil, loopback: true) { _ in .init() }
+    let holder = try! WebServer(port: UInt16(testPort + 1), identity: nil, loopback: true) { _ in .init() }
     holder.start { _ in }
     try? await Task.sleep(for: .milliseconds(200))
     restarted.offerCertificate()
     for _ in 0..<40 where restarted.offering == .starting { try? await Task.sleep(for: .milliseconds(50)) }
     var refusal = false
-    if case .failed(let reason) = restarted.offering { refusal = reason.contains("49874") }
+    if case .failed(let reason) = restarted.offering { refusal = reason.contains("\(testPort + 1)") }
     holder.stop()
     try? await Task.sleep(for: .milliseconds(300))
     restarted.offerCertificate()

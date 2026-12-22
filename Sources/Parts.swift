@@ -171,8 +171,8 @@ struct HelpTip<Content: View>: View {
             Image(systemName: "questionmark.circle").font(Layout.font(11)).foregroundStyle(.faint).padding(2).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("查看说明")
-        .accessibilityLabel(title.map { "\($0)的说明" } ?? "说明")
+        .help(L("查看说明"))
+        .accessibilityLabel(title.map { L("\($0)的说明") } ?? L("说明"))
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
                 if let title { Text(title).font(Layout.font(13, .semibold)) }
@@ -327,7 +327,7 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass").font(Layout.font(11)).foregroundStyle(.muted).accessibilityHidden(true)
             TextField(prompt, text: $text).textFieldStyle(.plain).font(Layout.font(12)).onSubmit(submit)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(Layout.font(11)).foregroundStyle(.faint) }.buttonStyle(.plain).help("清除").accessibilityLabel("清除")
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(Layout.font(11)).foregroundStyle(.faint) }.buttonStyle(.plain).help(L("清除")).accessibilityLabel(L("清除"))
             }
         }
         .padding(.horizontal, 11).frame(width: width.map { Layout.size($0) }, height: Layout.size(floats ? 28 : 26))
@@ -395,9 +395,12 @@ struct StatTile: View {
     var value: Text
     var detail: String?
     var warns = false
+    var detailWarns = false
 
     init(title: String, value: Text, detail: String? = nil) { (self.title, self.value, self.detail) = (title, value, detail) }
-    init(title: String, value: String, detail: String? = nil, warns: Bool = false) { (self.title, self.value, self.detail, self.warns) = (title, Text(value), detail, warns) }
+    init(title: String, value: String, detail: String? = nil, warns: Bool = false, detailWarns: Bool = false) {
+        (self.title, self.value, self.detail, self.warns, self.detailWarns) = (title, Text(value), detail, warns, detailWarns)
+    }
 
     @Environment(\.tones) private var tones
 
@@ -405,7 +408,7 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Layout.font(11)).foregroundStyle(.muted)
             value.font(Layout.figure()).monospacedDigit().minimumScaleFactor(0.6).foregroundStyle(warns ? tones.waiting : tones.text)
-            if let detail { Text(detail).font(Layout.font(10)).foregroundStyle(.muted).monospacedDigit().minimumScaleFactor(0.8) }
+            if let detail { Text(detail).font(Layout.font(10)).foregroundStyle(detailWarns ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).monospacedDigit().minimumScaleFactor(0.8) }
         }
         .lineLimit(1)
         // 只在宽度不足时缩小；高度受挤压时保持原有字号
@@ -523,8 +526,8 @@ struct DataTable<Row: Identifiable, Below: View>: View {
         HStack(spacing: 2) {
             if column.sorts {
                 Button { order = active ? .init(column: column.id, ascending: !order.ascending) : .init(column: column.id) } label: { label }
-                    .buttonStyle(.plain).help("按\(column.title)排序")
-                    .accessibilityValue(active ? order.ascending ? "升序" : "降序" : "")
+                    .buttonStyle(.plain).help(L("按\(column.title)排序"))
+                    .accessibilityValue(active ? order.ascending ? L("升序") : L("降序") : "")
             } else { label }
             if let help = column.help { HelpTip(title: column.title) { Text(help) } }
         }
@@ -551,12 +554,12 @@ struct Pager: View {
         VStack(spacing: 0) {
             Rule().padding(.horizontal, 18)
             HStack(spacing: 8) {
-                Text("共 \(UsageFormat.integer(total)) \(unit)").foregroundStyle(.muted)
+                Text(L("共 \(UsageFormat.integer(total)) \(unitLabel(unit, total))")).foregroundStyle(.muted)
                 Spacer()
-                Select(title: "每页条数", selection: $size) { ForEach(sizes, id: \.self) { Text("每页 \($0) \(unit)").tag($0) } }
-                Button { page -= 1 } label: { Image(systemName: "chevron.left") }.disabled(page <= 0).help("上一页").accessibilityLabel("上一页")
+                Select(title: L("每页条数"), selection: $size) { ForEach(sizes, id: \.self) { Text(L("每页 \($0) \(unit)")).tag($0) } }
+                Button { page -= 1 } label: { Image(systemName: "chevron.left") }.disabled(page <= 0).help(L("上一页")).accessibilityLabel(L("上一页"))
                 Text("\(min(page + 1, pages)) / \(UsageFormat.integer(pages))").foregroundStyle(.muted)
-                Button { page += 1 } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= pages).help("下一页").accessibilityLabel("下一页")
+                Button { page += 1 } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= pages).help(L("下一页")).accessibilityLabel(L("下一页"))
             }
             .font(Layout.font(12)).monospacedDigit().lineLimit(1)
             .buttonStyle(QuietButtonStyle(padding: 4))

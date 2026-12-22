@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 编译 SessionHelper。
+# 编译 Sessions Helper。
 #   ./build.sh            编译、签名，安装到 /Applications 并打开
 #   ./build.sh --package  打包出 SessionHelper.zip，不安装；临时签名，不含开发者信息
 #   ./build.sh --test     运行测试
@@ -14,7 +14,9 @@ set -e
 setopt extended_glob
 DIR="${0:A:h}"
 BUILD="${SESSIONHELPER_BUILD_DIR:-$DIR/.build}"
-APP=/Applications/SessionHelper.app
+APP="/Applications/Sessions Helper.app"
+# 更名之前的位置
+FORMER=/Applications/SessionHelper.app
 MODE="${1:-}"
 mkdir -p "$BUILD"
 FLAGS=(-O -whole-module-optimization -swift-version 5 -module-cache-path "$BUILD/module-cache")
@@ -69,12 +71,12 @@ for arch in $ARCHS; do
   binaries+=("$BUILD/SessionHelper-$arch")
 done
 
-STAGE="$BUILD/stage/SessionHelper.app"
-rm -rf "$STAGE"
+STAGE="$BUILD/stage/Sessions Helper.app"
+rm -rf "$BUILD/stage"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
 lipo -create -output "$STAGE/Contents/MacOS/SessionHelper" $binaries
 cp "$DIR/Info.plist" "$STAGE/Contents/"
-cp "$DIR/AppIcon.icns" "$DIR/LICENSE" "$DIR/THIRD-PARTY.md" "$DIR/core/LICENSES.txt" "$STAGE/Contents/Resources/"
+cp "$DIR/AppIcon.icns" "$DIR/LICENSE" "$DIR/NOTICE" "$DIR/THIRD-PARTY.md" "$DIR/core/LICENSES.txt" "$STAGE/Contents/Resources/"
 cp -R "$DIR/phone" "$STAGE/Contents/Resources/"
 
 IDENTITY="${SESSIONHELPER_SIGN_IDENTITY:-}"
@@ -102,6 +104,7 @@ if pkill -x SessionHelper; then
 fi
 rm -rf "$APP"
 ditto "$STAGE" "$APP"
+if [[ "$(plutil -extract CFBundleIdentifier raw "$FORMER/Contents/Info.plist" 2>/dev/null)" == com.amia.sessionhelper ]]; then rm -rf "$FORMER"; fi
 # 不把当前终端的环境变量带给应用，也不抢占前台
 # 旧进程刚退出时系统可能尚未登记，打开会失败，因此重试数次
 for _ in {1..10}; do

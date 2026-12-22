@@ -5,7 +5,7 @@
 
 use crate::app_config::AppType;
 use crate::database::Database;
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use crate::services::model_pricing::{
     self, ModelCatalogSource, ModelPricingInfo, ModelsDevSyncConfig, ModelsDevSyncResult,
 };
@@ -123,13 +123,18 @@ fn decode<T: DeserializeOwned>(args: Value) -> Result<T, AppError> {
     } else {
         args
     };
-    serde_json::from_value(args)
-        .map_err(|error| AppError::InvalidInput(format!("参数不正确：{error}")))
+    serde_json::from_value(args).map_err(|error| {
+        AppError::InvalidInput(tr!("参数不正确：{error}", "Invalid arguments: {error}"))
+    })
 }
 
 fn encode<T: Serialize>(value: T) -> Result<Value, AppError> {
-    serde_json::to_value(value)
-        .map_err(|error| AppError::Message(format!("无法序列化结果：{error}")))
+    serde_json::to_value(value).map_err(|error| {
+        AppError::Message(tr!(
+            "无法序列化结果：{error}",
+            "Couldn’t encode the result: {error}"
+        ))
+    })
 }
 
 pub(crate) fn open(options: &Value) -> Result<Value, AppError> {
@@ -138,7 +143,12 @@ pub(crate) fn open(options: &Value) -> Result<Value, AppError> {
     let folder = path
         .parent()
         .filter(|_| path.is_absolute())
-        .ok_or_else(|| AppError::InvalidInput("dbPath 必须是绝对路径".into()))?;
+        .ok_or_else(|| {
+            AppError::InvalidInput(tr!(
+                "dbPath 必须是绝对路径",
+                "dbPath must be an absolute path"
+            ))
+        })?;
     let mut opened = OPENED.write().unwrap_or_else(|e| e.into_inner());
     if opened.as_ref().is_some_and(|(current, _)| *current == path) {
         return Ok(Value::Null);
@@ -154,7 +164,9 @@ pub(crate) fn call(command: &str, args: Value) -> Result<Value, AppError> {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-        .ok_or_else(|| AppError::Message("尚未打开用量数据库".into()))?;
+        .ok_or_else(|| {
+            AppError::Message(tr!("尚未打开用量数据库", "The usage database isn’t open"))
+        })?;
     dispatch(&db, &path, command, args)
 }
 
@@ -310,7 +322,10 @@ fn dispatch(db: &Database, path: &Path, command: &str, args: Value) -> Result<Va
         "maintain" => {
             let a: MaintainArgs = decode(args)?;
             if !(1..=36_500).contains(&a.retain_days) {
-                return Err(AppError::InvalidInput("保留天数须为 1 至 36500。".into()));
+                return Err(AppError::InvalidInput(tr!(
+                    "保留天数须为 1 至 36500。",
+                    "The retention period must be 1 to 36500 days."
+                )));
             }
             Ok(json!({ "pruned": db.maintain(a.retain_days)? }))
         }
@@ -328,7 +343,10 @@ fn dispatch(db: &Database, path: &Path, command: &str, args: Value) -> Result<Va
             conn.execute_batch("BEGIN; DELETE FROM proxy_request_logs;")?;
             panic!("测试用的 panic");
         }
-        other => Err(AppError::InvalidInput(format!("不支持的命令 {other}"))),
+        other => Err(AppError::InvalidInput(tr!(
+            "不支持的命令 {other}",
+            "Unsupported command {other}"
+        ))),
     }
 }
 

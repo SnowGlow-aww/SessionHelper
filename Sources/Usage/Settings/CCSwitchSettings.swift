@@ -111,35 +111,35 @@ struct CCSwitchSettings: Equatable {
     func changes(from current: UsageSettings) -> [String] {
         let next = merged(into: current)
         var lines: [String] = []
-        if next.autoSync != current.autoSync { lines.append("自动扫描会话日志：\(next.autoSync ? "开启" : "关闭")") }
-        if next.refreshInterval != current.refreshInterval { lines.append("扫描间隔：每 \(next.refreshInterval) 秒") }
-        if next.currency != current.currency { lines.append("币种：\(next.currency.settingLabel)") }
-        if next.rateSource != current.rateSource { lines.append("汇率来源：\(next.rateSource.settingLabel)") }
+        if next.autoSync != current.autoSync { lines.append(next.autoSync ? L("自动扫描会话日志：开启") : L("自动扫描会话日志：关闭")) }
+        if next.refreshInterval != current.refreshInterval { lines.append(L("扫描间隔：每 \(next.refreshInterval) 秒")) }
+        if next.currency != current.currency { lines.append(L("币种：\(next.currency.settingLabel)")) }
+        if next.rateSource != current.rateSource { lines.append(L("汇率来源：\(next.rateSource.settingLabel)")) }
         if next.currency != .USD, next.rate(for: next.currency) != current.rate(for: next.currency) {
-            lines.append("汇率：1 USD = \(ExchangeRates.text(next.rate(for: next.currency))) \(next.currency.rawValue)")
+            lines.append(L("汇率：1 USD = \(ExchangeRates.text(next.rate(for: next.currency))) \(next.currency.rawValue)"))
         } else if next.exchangeRates != current.exchangeRates {
-            lines.append("手动填写的汇率")
+            lines.append(L("手动填写的汇率"))
         }
-        if next.todayItems != current.todayItems { lines.append("面板今日用量：\(TodayItem.summary(next.todayItems))") }
-        if next.trendChart != current.trendChart { lines.append("趋势图样式：\(next.trendChart.settingLabel)") }
+        if next.todayItems != current.todayItems { lines.append(L("面板今日用量：\(TodayItem.summary(next.todayItems))")) }
+        if next.trendChart != current.trendChart { lines.append(L("趋势图样式：\(next.trendChart.settingLabel)")) }
         return lines
     }
 }
 
 // 设置项在界面中的写法，与 cc-switch 的中文文案一致
 extension DisplayCurrency { var settingLabel: String { "\(rawValue) · \(name)" } }
-extension RateSource { var settingLabel: String { self == .auto ? "自动获取" : "手动填写" } }
-extension TrendChartType { var settingLabel: String { self == .bar ? "柱形图" : "曲线面积图" } }
+extension RateSource { var settingLabel: String { self == .auto ? L("自动获取") : L("手动填写") } }
+extension TrendChartType { var settingLabel: String { self == .bar ? L("柱形图") : L("曲线面积图") } }
 
 extension TodayItem {
     var settingLabel: String {
         switch self {
-        case .cost: return "金额"
-        case .tokens: return "Token"
-        case .requests: return "请求数"
-        case .hitRate: return "缓存命中率"
+        case .cost: return L("金额")
+        case .tokens: return L("Token")
+        case .requests: return L("请求数")
+        case .hitRate: return L("缓存命中率")
         }
     }
 
-    static func summary(_ items: [TodayItem]) -> String { items.isEmpty ? "不显示" : items.map(\.settingLabel).joined(separator: " + ") }
+    static func summary(_ items: [TodayItem]) -> String { items.isEmpty ? L("不显示") : items.map(\.settingLabel).joined(separator: " + ") }
 }

@@ -23,6 +23,9 @@ final class UsageStore: ObservableObject {
     private let defaults: UserDefaults?
     private var timer: Task<Void, Never>?
     private var maintainedOn: Date?
+    private var pruning: Task<Void, Never>?
+    /// 缩短保留天数后，等待多久再清理：逐级调整时只取最后的值。测试时替换
+    var pruneDelay = Duration.seconds(3)
     nonisolated static let key = "usageSettings"
 
     nonisolated static var folder: String {
@@ -41,11 +44,11 @@ final class UsageStore: ObservableObject {
                 // 恢复的数据库无法打开：换回原有的再试一次。
                 guard backup.undoRestore() else { throw error }
                 client = UsageClient(backend: try CoreBackend(database: path))
-                problem = "恢复的备份无法使用，已换回原有数据：\(error.localizedDescription)"
+                problem = L("恢复的备份无法使用，已换回原有数据：\(error.localizedDescription)")
             }
             backup.confirmRestore()
         } catch {
-            problem = "无法打开用量数据库：\(error.localizedDescription)"
+            problem = L("无法打开用量数据库：\(error.localizedDescription)")
         }
         self.init(client: client, defaults: .standard)
         self.problem = problem
@@ -66,10 +69,7 @@ final class UsageStore: ObservableObject {
         syncing = true
         defer { syncing = false }
         do {
-            if maintainedOn.map({ !Calendar.current.isDateInToday($0) }) ?? true {
-                try await client.maintain(retainDays: settings.retainDays)
-                maintainedOn = Date()
-            }
+            try await maintain()
             let first = try await client.firstDate() == nil
             // 首次扫描前先取得模型价格：之后补算的费用不含一小时缓存写入的加价，会略微偏低。
             if first { await UsageBackgroundTasks.runIfDue(store: self) }
@@ -79,16 +79,40 @@ final class UsageStore: ObservableObject {
             lastResult = result
             lastSync = Date()
             problem = nil
-            if result.imported > 0 || revision == 0 { bump() }
+            // 扫描期间缩短了保留天数的，在此清理
+            if try await maintain() || result.imported > 0 || revision == 0 { bump() }
             // 联网更新汇率与价格可能较慢，不应使“立即同步”一直处于进行中。
             Task { await UsageBackgroundTasks.runIfDue(store: self) }
         } catch {
-            problem = "同步失败：\(error.localizedDescription)"
+            problem = L("同步失败：\(error.localizedDescription)")
+        }
+    }
+
+    /// 把超过保留天数的明细汇总为每日合计，每天一次。
+    @discardableResult
+    private func maintain() async throws -> Bool {
+        guard let client, maintainedOn.map({ !Calendar.current.isDateInToday($0) }) ?? true else { return false }
+        maintainedOn = Date()
+        do { try await client.maintain(retainDays: settings.retainDays) } catch { maintainedOn = nil; throw error }
+        return true
+    }
+
+    /// 缩短保留天数后随即清理，不论是否自动扫描。
+    private func prune() {
+        pruning?.cancel()
+        pruning = Task { [weak self, pruneDelay] in
+            guard (try? await Task.sleep(for: pruneDelay)) != nil, let self else { return }
+            self.maintainedOn = nil
+            guard !self.syncing else { return }
+            self.syncing = true
+            defer { self.syncing = false }
+            do { while try await self.maintain() { self.bump() } } catch { self.problem = L("同步失败：\(error.localizedDescription)") }
         }
     }
 
     private func save(_ old: UsageSettings) {
         if let data = try? JSONEncoder().encode(settings) { defaults?.set(data, forKey: Self.key) }
+        if settings.retainDays < old.retainDays { prune() }
         // 只有与扫描有关的改动才重新计时。
         if old.autoSync != settings.autoSync || old.refreshInterval != settings.refreshInterval || old.backgroundMinutes != settings.backgroundMinutes { schedule(immediately: false) }
     }

@@ -12,10 +12,10 @@ struct PauseList {
         /// 所属的会话进程，以及据以处理的设置
         var root: Int32 = 0
         var cause: Watchdog.Cause?
-        var session: String
+        @Recorded var session: String
         var process: String
         var memory: UInt64
-        var reason: String
+        @Recorded var reason: String
         var automatic: Bool
         /// 预定结束的时间，以开机后的运行时间计，休眠期间不计入；nil 为不结束
         var deadline: TimeInterval?
@@ -45,7 +45,7 @@ struct PauseList {
             // 早先只有一份名单，视为各进程共用
             let shared = Dictionary(keys.map { ($0, read(.holders, [ProcessKey]())) }, uniquingKeysWith: { a, _ in a })
             item = Item(id: read(.id, UUID()), date: date, keys: keys, holders: read(.holders, shared), root: read(.root, 0), cause: read(.cause, nil), session: read(.session, ""),
-                        process: read(.process, "进程"), memory: read(.memory, 0), reason: read(.reason, ""), automatic: read(.automatic, true), deadline: read(.deadline, nil),
+                        process: read(.process, L("进程")), memory: read(.memory, 0), reason: read(.reason, ""), automatic: read(.automatic, true), deadline: read(.deadline, nil),
                         condition: read(.condition, .always), sparesListeners: read(.sparesListeners, true), resumesWhenCalm: read(.resumesWhenCalm, false),
                         wasPaused: read(.wasPaused, false), remindedAt: read(.remindedAt, date))
         }

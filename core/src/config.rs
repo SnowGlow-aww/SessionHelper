@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::RwLock;
 
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 
 /// 用户主目录。测试可以用 `CC_SWITCH_TEST_HOME` 覆盖，与真实数据隔离。
 pub fn get_home_dir() -> PathBuf {
@@ -126,10 +126,10 @@ fn stage_write(
 
     let parent = path
         .parent()
-        .ok_or_else(|| AppError::Config("无效的路径".to_string()))?;
+        .ok_or_else(|| AppError::Config(tr!("无效的路径", "Invalid path")))?;
     let file_name = path
         .file_name()
-        .ok_or_else(|| AppError::Config("无效的文件名".to_string()))?
+        .ok_or_else(|| AppError::Config(tr!("无效的文件名", "Invalid file name")))?
         .to_string_lossy()
         .to_string();
     let ts = std::time::SystemTime::now()
@@ -268,7 +268,12 @@ fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
 
     if let Err(source) = fs::rename(tmp, path) {
         return Err(AppError::IoContext {
-            context: format!("原子替换失败: {} -> {}", tmp.display(), path.display()),
+            context: tr!(
+                "原子替换失败: {} -> {}",
+                "Couldn’t replace the file: {} -> {}",
+                tmp.display(),
+                path.display()
+            ),
             source,
         });
     }

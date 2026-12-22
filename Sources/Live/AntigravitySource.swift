@@ -102,7 +102,7 @@ final class AntigravitySource: SessionSource {
                     // 自身已回复完毕、但仍在等待下级代理的，继续保留。
                     guard activity.state != .idle || agents.count > at else { continue }
                     let type = record.agentType ?? summaries[child]?.agent
-                    agents.insert(AgentInfo(id: child, title: record.agentRole ?? type ?? "代理 \(child.prefix(8))", type: type,
+                    agents.insert(AgentInfo(id: child, title: record.agentRole ?? type ?? L("代理 \(child.prefix(8))"), type: type,
                                             use: use(of: record, root: root, process: process),
                                             startedAt: record.created, lastActivity: record.modified,
                                             parentID: depth == 0 ? nil : parent, depth: depth), at: at)
@@ -113,7 +113,7 @@ final class AntigravitySource: SessionSource {
             if waitingFor != nil { state = .waiting }
             if state == .idle, !agents.isEmpty { state = .background }
             sessions.append(SessionInfo(id: id, tool: .antigravity, pid: process.pid,
-                                        name: summary?.name ?? main.folder ?? "未命名会话",
+                                        name: summary?.name ?? main.folder ?? Recorded.L("未命名会话"),
                                         state: state, stateSince: own.since,
                                         use: use(of: main, root: root, process: process),
                                         commands: state == .background ? own.commands : 0, waitingFor: waitingFor,

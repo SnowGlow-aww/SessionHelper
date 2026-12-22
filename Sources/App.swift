@@ -11,9 +11,11 @@ enum Main {
         if arguments.contains("--json") {
             CommandTools.printJSON()
         } else if arguments.contains("--import-cc-switch") {
-            guard InstanceLock.acquire() else { return print("SessionHelper 正在运行，请先退出，或在设置中导入") }
+            _ = SettingsStore() // 采用设置中的语言
+            guard InstanceLock.acquire() else { return print(L("Sessions Helper 正在运行，请先退出，或在设置中导入")) }
             CommandTools.importCCSwitch()
         } else if let flag = arguments.firstIndex(of: "--add-phone"), arguments.count > flag + 1 {
+            _ = SettingsStore()
             CommandTools.addPhone(to: arguments[flag + 1], minutes: arguments.count > flag + 2 ? Int(arguments[flag + 2]) ?? 10 : 10)
         } else if let flag = arguments.firstIndex(of: "--render"), arguments.count > flag + 1 {
             CommandTools.render(to: arguments[flag + 1], Set(arguments))
@@ -48,7 +50,7 @@ struct SessionHelperApp: App {
         }
         .menuBarExtraStyle(.window)
         .commands {
-            CommandGroup(before: .windowSize) { Button("关闭窗口") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w") }
+            CommandGroup(before: .windowSize) { Button(L("关闭窗口")) { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w") }
         }
     }
 }
@@ -85,9 +87,11 @@ final class AppModel: ObservableObject {
         phoneData = PhoneData(settings: settings, store: usage, monitor: performance)
         phone = PhoneAccess(settings: settings, data: phoneData, path: UsageStore.folder + "/phone.json", pages: PhoneAccess.pages)
         pausedWatch = performance.$paused.map(\.count).removeDuplicates().sink { [weak menu] in menu?.receive(paused: $0) }
-        // 设置改变后才读取新值，延后一拍
         phone.onAdded = { [weak notifier] in notifier?.phoneAdded($0.name) }
+        notifier.onSend = { [weak phone] in phone?.send($0) }
+        notifier.reachesPhone = { [weak phone] in phone?.reaches ?? false }
         PhoneRequest.listen(settings: settings, phone: phone)
+        // 设置改变后才读取新值，延后一拍
         phoneWatch = settings.$value.map(\.phone).removeDuplicates().receive(on: RunLoop.main).sink { [weak phone] _ in phone?.apply() }
         Task { [weak self] in
             let worker = ScanWorker()
@@ -108,9 +112,15 @@ final class AppModel: ObservableObject {
     }
 
     /// 截图与测试：固定内容，不读取本机数据，也不启动任何定时任务。
-    init(demo snapshot: Snapshot, expandAll: Bool) {
+    init(demo sessions: () -> Snapshot, expandAll: Bool, language: Language.Choice = .system) {
         navigation = Navigation(remembers: false)
         settings = SettingsStore(defaults: nil)
+        // 虚构的内容随语言而定，须先定下语言
+        settings.value.appearance.language = language
+        Language.application = language.resolve()
+        let snapshot = sessions()
+        // 截图用于公开的说明，不采用本机换过的图标
+        settings.value.appearance.icons = Dictionary(uniqueKeysWithValues: ToolIcons.desktop.keys.map { ($0, ToolIcons.builtIn) })
         usage = UsageStore(client: UsageClient(backend: DemoBackend()))
         panel = PanelModel(fixed: snapshot, expandAll: expandAll)
         menu = MenuBarModel(settings: settings, usage: usage)
@@ -152,6 +162,7 @@ final class PanelModel: ObservableObject {
     private var latest: Snapshot?
     private var clock: Timer?
     private weak var window: NSWindow?
+    private weak var probe: NSView?
     private var observers: [NSObjectProtocol] = []
 
     init() {}
@@ -171,7 +182,11 @@ final class PanelModel: ObservableObject {
         refresh()
     }
 
-    func attach(to window: NSWindow?) {
+    /// view 为面板中的探针，进入或离开窗口时调用。面板重建时新的先进入、旧的后离开，因此以最近进入的为准。
+    func attach(_ view: NSView) {
+        if view.window != nil { probe = view }
+        guard probe === view else { return }
+        let window = view.window
         guard window !== self.window else { return }
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
@@ -210,21 +225,21 @@ final class PanelModel: ObservableObject {
     }
 }
 
-/// 取得面板所在的窗口。
+/// 置于面板之中，进入或离开窗口时告知。
 struct WindowReader: NSViewRepresentable {
-    var found: (NSWindow?) -> Void
+    var moved: (NSView) -> Void
 
     final class Probe: NSView {
-        var found: ((NSWindow?) -> Void)?
+        var moved: ((NSView) -> Void)?
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            found?(window)
+            moved?(self)
         }
     }
 
     func makeNSView(context: Context) -> Probe {
         let view = Probe()
-        view.found = found
+        view.moved = moved
         return view
     }
 
@@ -239,12 +254,22 @@ private actor ScanWorker {
 @MainActor
 final class LoginItem: ObservableObject {
     @Published private(set) var enabled = false
-    @Published private(set) var message: String?
+    @Published private var problem: Problem?
+
+    private enum Problem { case approval, failed(String) }
+
+    var message: String? {
+        switch problem {
+        case .approval: return L("请在系统设置中允许此登录项")
+        case .failed(let reason): return L("设置失败：\(reason)")
+        case nil: return nil
+        }
+    }
 
     func refresh() {
         let status = SMAppService.mainApp.status
         enabled = status == .enabled
-        message = status == .requiresApproval ? "请在系统设置中允许此登录项" : nil
+        problem = status == .requiresApproval ? .approval : nil
     }
 
     func set(_ on: Bool) {
@@ -257,7 +282,7 @@ final class LoginItem: ObservableObject {
             if SMAppService.mainApp.status == .requiresApproval {
                 SMAppService.openSystemSettingsLoginItems()
             } else {
-                message = "设置失败：\(error.localizedDescription)"
+                problem = .failed(error.localizedDescription)
             }
         }
     }

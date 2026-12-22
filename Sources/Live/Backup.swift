@@ -85,7 +85,7 @@ struct Backup {
             if fm.fileExists(atPath: "\(data)/\(Self.pricingName)") { try fm.copyItem(atPath: "\(data)/\(Self.pricingName)", toPath: "\(payload)/\(Self.pricingName)") }
         }
         if contents.history, fm.fileExists(atPath: "\(data)/\(Self.historyName)") { try fm.copyItem(atPath: "\(data)/\(Self.historyName)", toPath: "\(payload)/\(Self.historyName)") }
-        guard !Files.names(in: payload).isEmpty else { throw BackupError(message: "没有可备份的内容") }
+        guard !Files.names(in: payload).isEmpty else { throw BackupError(message: L("没有可备份的内容")) }
 
         let folder = "\(folder)/\(machine)"
         try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
@@ -147,7 +147,7 @@ struct Backup {
         let fm = FileManager.default
         if item.remote {
             try? fm.startDownloadingUbiquitousItem(at: URL(fileURLWithPath: item.path))
-            throw BackupError(message: "此备份尚在 iCloud 中，已开始下载，请稍后重试")
+            throw BackupError(message: L("此备份尚在 iCloud 中，已开始下载，请稍后重试"))
         }
         let work = NSTemporaryDirectory() + "SessionHelper-restore-\(UUID().uuidString)"
         defer { try? fm.removeItem(atPath: work) }
@@ -180,8 +180,8 @@ struct Backup {
     /// 恢复的数据库无法打开时，换回恢复前的文件。返回是否已换回。
     func undoRestore() -> Bool {
         let marker = "\(data)/\(Self.restoredName)"
-        guard let folder = FileManager.default.contents(atPath: marker).map({ String(decoding: $0, as: UTF8.self) }), folder.hasPrefix("恢复前 ") else { return false }
-        let previous = "\(data)/\(folder)", failed = "\(data)/\(folder)（无法使用的备份）"
+        guard let folder = FileManager.default.contents(atPath: marker).map({ String(decoding: $0, as: UTF8.self) }), folder.hasPrefix("恢复前 ") else { return false } // 不译
+        let previous = "\(data)/\(folder)", failed = "\(data)/\(folder)（无法使用的备份）" // 不译
         let fm = FileManager.default
         try? fm.removeItem(atPath: marker)
         guard fm.fileExists(atPath: "\(previous)/\(Self.databaseName)") else { return false }
@@ -205,7 +205,7 @@ struct Backup {
             try? fm.removeItem(atPath: pending)
             return
         }
-        let label = "恢复前 \(Self.stamp.string(from: now))"
+        let label = "恢复前 \(Self.stamp.string(from: now))" // 不译
         let previous = "\(data)/\(label)"
         try? fm.createDirectory(atPath: previous, withIntermediateDirectories: true)
         if fm.fileExists(atPath: settings) { try? fm.moveItem(atPath: settings, toPath: "\(previous)/\(Self.settingsName)") }
@@ -226,21 +226,21 @@ struct Backup {
     private static func copyDatabase(_ source: String, to target: String) throws {
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
-        guard sqlite3_open_v2(source, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { throw BackupError(message: "无法打开用量数据库") }
+        guard sqlite3_open_v2(source, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { throw BackupError(message: L("无法打开用量数据库")) }
         sqlite3_busy_timeout(db, 10_000)
         guard sqlite3_exec(db, "VACUUM INTO '\(target.replacingOccurrences(of: "'", with: "''"))'", nil, nil, nil) == SQLITE_OK else {
-            throw BackupError(message: "无法复制用量数据库：\(String(cString: sqlite3_errmsg(db)))")
+            throw BackupError(message: L("无法复制用量数据库：\(String(cString: sqlite3_errmsg(db)))"))
         }
     }
 
     /// 数据库完好、确为用量数据库，且版本不高于现有的数据库（由更新版本的应用建立的无法打开）。
     private static func verifyDatabase(_ path: String, current: String) throws {
-        guard query(path, "PRAGMA quick_check") == "ok" else { throw BackupError(message: "备份中的数据库已损坏") }
+        guard query(path, "PRAGMA quick_check") == "ok" else { throw BackupError(message: L("备份中的数据库已损坏")) }
         guard query(path, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('proxy_request_logs', 'usage_daily_rollups')") == "2" else {
-            throw BackupError(message: "备份中的文件不是用量数据库")
+            throw BackupError(message: L("备份中的文件不是用量数据库"))
         }
         if let theirs = query(path, "PRAGMA user_version").flatMap({ Int($0) }), let ours = query(current, "PRAGMA user_version").flatMap({ Int($0) }), ours > 0, theirs > ours {
-            throw BackupError(message: "此备份由更新版本的 SessionHelper 建立，请先更新本机的应用")
+            throw BackupError(message: L("此备份由更新版本的 Sessions Helper 建立，请先更新本机的应用"))
         }
     }
 
@@ -264,6 +264,6 @@ struct Backup {
         try process.run()
         let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw BackupError(message: "压缩或解压失败：\(text.trimmingCharacters(in: .whitespacesAndNewlines))") }
+        guard process.terminationStatus == 0 else { throw BackupError(message: L("压缩或解压失败：\(text.trimmingCharacters(in: .whitespacesAndNewlines))")) }
     }
 }

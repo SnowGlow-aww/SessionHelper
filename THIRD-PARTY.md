@@ -33,6 +33,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Liquid Glass UI
+
+`phone/glass.js`（源码在 `phone/glass/`）改自 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) d707245，各文件的出处与改动见 [phone/glass/README.md](phone/glass/README.md)。其中斜边的折射出自 [Glisse](https://github.com/0kzh/glisse)，拖拽按钮的手感出自 Glass HQ 的 [liquid-glass](https://github.com/Glass-HQ/liquid-glass) 0.0.2，二者均为 MIT 许可，经由 Liquid Glass UI 取得。
+
+```
+MIT License
+
+Copyright (c) 2026 Bilal Abdullah Gürşen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## 工具图标
 
 `Sources/ToolIcons.swift` 中的图标经由 cc-switch 取得，其中 Claude、OpenAI、Gemini、Grok、MiniMax、Kimi、DeepSeek、Antigravity、GitHub Copilot、WorkBuddy、CodeBuddy 与 Qoder 的图标出自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。

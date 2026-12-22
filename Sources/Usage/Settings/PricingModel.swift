@@ -25,7 +25,7 @@ final class PricingModel: ObservableObject {
     }
 
     private func client() throws -> UsageClient {
-        guard let client = store.client else { throw UsageError(message: store.problem ?? "用量数据库尚未打开") }
+        guard let client = store.client else { throw UsageError(message: store.problem ?? L("用量数据库尚未打开")) }
         return client
     }
 
@@ -35,7 +35,7 @@ final class PricingModel: ObservableObject {
             rows = try await client().pricing()
             problem = nil
         } catch {
-            problem = "加载定价数据失败：\(error.localizedDescription)"
+            problem = L("加载定价数据失败：\(error.localizedDescription)")
         }
         loaded = true
         await reloadCatalog()
@@ -47,7 +47,7 @@ final class PricingModel: ObservableObject {
             catalog = try await client().catalogState()
             catalogProblem = nil
         } catch {
-            catalogProblem = "加载本地定价配置失败：\(error.localizedDescription)"
+            catalogProblem = L("加载本地定价配置失败：\(error.localizedDescription)")
         }
     }
 
@@ -56,17 +56,17 @@ final class PricingModel: ObservableObject {
     /// 保存一条价格，失败时抛出错误，由编辑界面显示。
     func save(_ pricing: ModelPricing, isNew: Bool) async throws {
         try await client().savePricing(PricingRules.trimmed(pricing))
-        notice = .success(isNew ? "定价已添加。" : "定价已更新。")
+        notice = .success(isNew ? L("定价已添加。") : L("定价已更新。"))
         store.bump()
     }
 
     func delete(_ modelID: String) async {
         do {
             try await client().deletePricing(modelID)
-            notice = .success("定价已删除。")
+            notice = .success(L("定价已删除。"))
             store.bump()
         } catch {
-            notice = .failure("删除失败：\(error.localizedDescription)")
+            notice = .failure(L("删除失败：\(error.localizedDescription)"))
         }
     }
 
@@ -74,7 +74,7 @@ final class PricingModel: ObservableObject {
         let client = try client()
         guard let pricing = try await client.resolvePricing([entry]).first else { return }
         try await client.savePricing(pricing)
-        notice = .success("已导入 \(entry.modelName) 的定价。")
+        notice = .success(L("已导入 \(entry.modelName) 的定价。"))
         store.bump()
     }
 
@@ -121,7 +121,7 @@ final class PricingModel: ObservableObject {
 
     func save(_ selection: CatalogSelection) async throws {
         try await change(selection.apply)
-        notice = .success("自动定价同步选择已保存。")
+        notice = .success(L("自动定价同步选择已保存。"))
     }
 
     func syncCatalog() async {
@@ -133,11 +133,11 @@ final class PricingModel: ObservableObject {
             let get = get
             let outcome = try await CatalogSync(client: client(), load: { try await ModelCatalog.fetch($0, get: get) }).run(force: true)
             if !outcome.skipped {
-                notice = .success("定价同步完成：检查 \(outcome.imported) 个模型，更新 \(outcome.changed) 个。")
+                notice = .success(L("定价同步完成：检查 \(outcome.imported) 个模型，更新 \(outcome.changed) 个。"))
                 store.bump()
             }
         } catch {
-            notice = .failure("定价同步失败：\(error.localizedDescription)")
+            notice = .failure(L("定价同步失败：\(error.localizedDescription)"))
         }
         await reloadCatalog()
     }
@@ -146,14 +146,14 @@ final class PricingModel: ObservableObject {
         notice = nil
         await reload()
         if let failure = problem ?? catalogProblem {
-            notice = .failure("重新加载本地定价文件失败：\(failure)")
+            notice = .failure(L("重新加载本地定价文件失败：\(failure)"))
         } else {
-            notice = .success("本地定价文件已重新加载。")
+            notice = .success(L("本地定价文件已重新加载。"))
             store.bump()
         }
     }
 
     private func report(_ action: () async throws -> Void) async {
-        do { try await action() } catch { notice = .failure("保存失败：\(error.localizedDescription)") }
+        do { try await action() } catch { notice = .failure(L("保存失败：\(error.localizedDescription)")) }
     }
 }

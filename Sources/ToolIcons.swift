@@ -39,16 +39,102 @@ enum ToolIcons {
         cache[key] = image
         return image
     }
+
+    // MARK: 桌面应用的图标与自选图片
+
+    /// 各工具的桌面应用
+    static let desktop = ["claude": "com.anthropic.claudefordesktop", "codex": "com.openai.codex", "agy": "com.google.antigravity"]
+    static let builtIn = "builtin"
+
+    /// 自带底色与外形的图片，边缘的空白已裁去；与内置的线条图标不同，显示时不再加底色
+    struct Picture {
+        var image: NSImage
+        var png: Data
+        /// 图片改变后随之改变
+        var mark: String
+    }
+
+    @MainActor private static var pictures: [String: (source: String, picture: Picture?)] = [:]
+    @MainActor private static var located: [String: (at: Date, source: String?, path: String)] = [:]
+
+    /// 按设置取得图片；应使用内置图标时返回 nil。
+    @MainActor static func picture(_ app: String, _ choices: [String: String]) -> Picture? {
+        let key = Self.key(app)
+        guard let choice = choices[key] else { return desktopPicture(key) }
+        guard choice != builtIn else { return nil }
+        return cached(key, source: choice) { Data(base64Encoded: choice).flatMap(NSImage.init(data:)) }
+    }
+
+    /// 图标可能由用户更换，因此以应用与其自定图标的修改时间为准，每半分钟核对一次。
+    @MainActor private static func desktopPicture(_ key: String) -> Picture? {
+        guard let id = desktop[key] else { return nil }
+        if located[key].map({ Date().timeIntervalSince($0.at) > 30 }) ?? true {
+            let path = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path ?? ""
+            let stamps = ["", "/Icon\r", "/Contents/Info.plist"].map { FileStamp(path + $0).map { "\($0.modified.timeIntervalSince1970)" } ?? "" }
+            located[key] = (Date(), path.isEmpty ? nil : path + stamps.joined(separator: "|"), path)
+        }
+        guard let found = located[key], let source = found.source else { return nil }
+        return cached("app/" + key, source: source) { NSWorkspace.shared.icon(forFile: found.path) }
+    }
+
+    @MainActor private static func cached(_ key: String, source: String, _ load: () -> NSImage?) -> Picture? {
+        if let known = pictures[key], known.source == source { return known.picture }
+        let picture = load().flatMap { trimmed($0) }
+        pictures[key] = (source, picture)
+        return picture
+    }
+
+    /// 供手机页面区分的样式：picture 自带底色与外形，mono 为随明暗反色的单色图标，color 为彩色线条图标
+    @MainActor static func look(_ app: String, _ choices: [String: String]) -> String {
+        picture(app, choices) != nil ? "picture" : monochrome.contains(key(app)) ? "mono" : "color"
+    }
+
+    @MainActor static func hasDesktopApp(_ app: String) -> Bool { desktopPicture(key(app)) != nil }
+
+    /// 缩至 160 像素见方，并裁去四周的空白与淡影，使各种来源的图标显示得一样大。
+    static func trimmed(_ image: NSImage, side: Int = 160) -> Picture? {
+        func draw(_ size: Int, _ rect: CGRect) -> CGContext? {
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.interpolationQuality = .high
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            return context
+        }
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        // 不是正方形的图片居中放置，不拉伸
+        let ratio = 1 / max(image.size.width, image.size.height), (w, h) = (image.size.width * ratio, image.size.height * ratio)
+        func whole(_ size: CGFloat) -> CGRect { CGRect(x: (1 - w) / 2 * size, y: (1 - h) / 2 * size, width: w * size, height: h * size) }
+        let probe = 256
+        guard let first = draw(probe, whole(CGFloat(probe))), let pixels = first.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        // pixels 属于 first，用完之前不可释放
+        defer { withExtendedLifetime(first) {} }
+        // 以最不透明处的一半为界，淡影在其下；整体半透明的图片也能采用
+        let limit = (0..<probe * probe).reduce(UInt8(0)) { max($0, pixels[$1 * 4 + 3]) } / 2
+        guard limit > 8 else { return nil }
+        var (left, right, top, bottom) = (probe, -1, probe, -1)
+        for y in 0..<probe { for x in 0..<probe where pixels[(y * probe + x) * 4 + 3] > limit { left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y) } }
+        let span = CGFloat(max(right - left, bottom - top) + 1), scale = CGFloat(side) / span
+        // 位图自上而下，绘图坐标自下而上
+        let x = CGFloat(left + right + 1) / 2 - span / 2, y = CGFloat(probe) - CGFloat(top + bottom + 1) / 2 - span / 2
+        let base = whole(CGFloat(probe)), target = CGRect(x: (base.minX - x) * scale, y: (base.minY - y) * scale, width: base.width * scale, height: base.height * scale)
+        guard let context = draw(side, target), let result = context.makeImage(), let png = NSBitmapImageRep(cgImage: result).representation(using: .png, properties: [:]) else { return nil }
+        return Picture(image: NSImage(cgImage: result, size: NSSize(width: side / 2, height: side / 2)), png: png, mark: String(png.reduce(UInt64(5381)) { $0 &* 33 ^ UInt64($1) }, radix: 36))
+    }
 }
 
 /// 工具图标。app 为用量统计中的应用标识，或会话的 Tool.rawValue。
 struct ToolIcon: View {
     var app: String
     var size: CGFloat = 16
+    @Environment(\.tones) private var tones
 
     var body: some View {
         Group {
-            if let image = ToolIcons.image(app) {
+            if let picture = ToolIcons.picture(app, tones.icons) {
+                Image(nsImage: picture.image).resizable().interpolation(.high).scaledToFit()
+            } else if let image = ToolIcons.image(app) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
             } else {
                 Image(systemName: "terminal").resizable().scaledToFit()

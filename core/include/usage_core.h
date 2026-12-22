@@ -11,6 +11,9 @@ char *usage_core_open(const char *options_json);
 /* 执行一条命令。命令名与参数同 cc-switch 的 Tauri 命令，参数为 camelCase 的 JSON 对象。 */
 char *usage_core_call(const char *command, const char *args_json);
 
+/* 错误信息的语言："en" 为英文，其余为中文（默认）。只影响之后产生的错误。 */
+void usage_core_set_language(const char *language);
+
 void usage_core_free(char *text);
 
 #endif

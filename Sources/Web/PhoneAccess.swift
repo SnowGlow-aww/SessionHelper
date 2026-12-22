@@ -1,8 +1,9 @@
 import CryptoKit
 import Foundation
+import OSLog
 import SystemConfiguration
 
-/// 手机访问：在局域网内以 HTTPS 提供只读的页面，用通行密钥登录。
+/// 手机访问：在局域网内以 HTTPS 提供页面，用通行密钥登录；另把 Mac 上的通知转发给手机。
 ///
 /// 添加手机须在本机上发起：页面凭一次性的口令登记通行密钥，口令十分钟内有效，用后即废。
 /// 登录后的凭据只存摘要；移除手机时，其登录同时失效。所有记录存于数据文件夹的 phone.json，仅本用户可读，不随备份与设置导出。
@@ -16,6 +17,9 @@ final class PhoneAccess: ObservableObject {
         var credential: Passkeys.Credential
         var added: Date
         var lastUsed: Date?
+        /// 接收通知的订阅。通行密钥可能同步到数台设备，因此可有多个
+        var push: [WebPush.Subscription]?
+        var receives: Bool { push?.isEmpty == false }
     }
 
     enum Status: Equatable { case off, starting, running, failed(String) }
@@ -38,6 +42,8 @@ final class PhoneAccess: ObservableObject {
         var logins: [Login] = []
         /// 按本机名称保存。名称临时改变又改回时沿用原来的，手机不必重新添加
         var certificates: [String: LocalCertificate] = [:]
+        /// 向推送服务表明身份的私钥，首次需要时生成
+        var vapid: Data?
 
         init() {}
         /// 逐项读取：某一项缺少或无法识别时，其余的仍然保留
@@ -47,6 +53,7 @@ final class PhoneAccess: ObservableObject {
             devices = (try? box.decode([Device].self, forKey: .devices)) ?? []
             logins = (try? box.decode([Login].self, forKey: .logins)) ?? []
             certificates = (try? box.decode([String: LocalCertificate].self, forKey: .certificates)) ?? [:]
+            vapid = try? box.decode(Data.self, forKey: .vapid)
         }
     }
 
@@ -80,8 +87,15 @@ final class PhoneAccess: ObservableObject {
     private var attempts: [String: [Date]] = [:]
     private var checked = Date.distantPast
     private var unattended = false
+    private var identity: WebPush.Identity?
+    /// 正在发送的通知中，每部手机每一类最近的一条
+    private var latest: [String: UUID] = [:]
     /// 添加成功后调用
     var onAdded: ((Device) -> Void)?
+    /// 用户是否已离开 Mac、向推送服务发送、重试前的等待，测试时替换
+    var isAway: () -> Bool = { Presence.isAway }
+    var transport = WebPush.transport
+    var pause: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
 
     /// path 为 nil 时不读写磁盘，loopback 为只在本机内监听，均供测试使用
     init(settings: SettingsStore, data: PhoneData, path: String?, pages: String, loopback: Bool = false) {
@@ -190,16 +204,21 @@ final class PhoneAccess: ObservableObject {
     /// 以不加密的网页提供根证书，只在添加手机期间开放。证书本身是公开的，但途中可能被调包，因此须核对指纹。
     func offerCertificate() {
         guard offering != .running, offering != .starting, let certificate else { return }
-        let page = files["/certificate.html"], style = files["/app.css"], theme = data.theme()
+        let style = files["/app.css"], theme = data.theme(), choice = settings.value.appearance.language
+        // 名称即证书在手机的信任设置中显示的，早先签发的与现在不同
+        func page(_ file: String) -> WebResponse? {
+            files[file].map { var page = $0; page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@name@", with: certificate.name).utf8); return page }
+        }
+        let pages = [Language.chinese: page("/certificate.html"), .english: page("/certificate.en.html")]
         offering = .starting
         do {
             let helper = try WebServer(port: UInt16(clamping: port + 1), identity: nil, loopback: loopback) { request in
                 guard request.method != "POST" else { return .problem(405, "") }
                 switch request.path {
-                case "/": return page ?? .problem(404, "")
+                case "/": return (pages[Self.language(request, choice)] ?? nil) ?? .problem(404, "")
                 case "/app.css": return style ?? .problem(404, "")
                 case "/theme.css": return theme
-                case "/SessionHelper.cer": return .init(type: "application/x-x509-ca-cert", headers: ["Content-Disposition": "attachment; filename=\"SessionHelper.cer\"", "Cache-Control": "no-store"], body: certificate.root)
+                case "/certificate.cer": return .init(type: "application/x-x509-ca-cert", headers: ["Content-Disposition": "attachment; filename=\"Sessions Helper.cer\"", "Cache-Control": "no-store"], body: certificate.root)
                 default: return .problem(404, "")
                 }
             }
@@ -207,7 +226,7 @@ final class PhoneAccess: ObservableObject {
             helper.start { [weak self] problem in
                 Task { @MainActor in
                     guard let self, self.helper === helper else { return }
-                    if let problem { self.stopOffering(); self.offering = .failed("端口 \(self.port + 1)：\(problem)") } else { self.offering = .running }
+                    if let problem { self.stopOffering(); self.offering = .failed(L("端口 \(self.port + 1)：\(problem)")) } else { self.offering = .running }
                 }
             }
         } catch { offering = .failed(error.localizedDescription) }
@@ -234,6 +253,7 @@ final class PhoneAccess: ObservableObject {
 
     func signOutAll() {
         record.logins = []
+        unsubscribe { _ in true }
         save()
     }
 
@@ -253,25 +273,48 @@ final class PhoneAccess: ObservableObject {
 
     private static let session = "__Host-session"
 
+    private static let log = Logger(subsystem: "com.amia.sessionhelper", category: "phone")
+
+    /// 设置中指定了语言的，手机与 Mac 相同；跟随系统时，以手机浏览器的语言为准。
+    nonisolated private static func language(_ request: WebRequest, _ choice: Language.Choice) -> Language {
+        let wanted = (request.headers["accept-language"] ?? "").split(separator: ",").map { $0.prefix { $0 != ";" }.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != "*" }
+        return choice.resolve(wanted.isEmpty ? Locale.preferredLanguages : wanted)
+    }
+
     func answer(_ request: WebRequest) async -> WebResponse {
+        let response = await Language.$override.withValue(Self.language(request, settings.value.appearance.language)) { await handle(request) }
+        // 调试级别，平时不写入磁盘；路径中没有机密
+        Self.log.debug("\(request.method, privacy: .public) \(request.path, privacy: .public) \(response.status) \(response.body.count) \((request.headers["user-agent"] ?? "").suffix(60), privacy: .public)")
+        return response
+    }
+
+    private func handle(_ request: WebRequest) async -> WebResponse {
         // 只接受以本机名称发来的请求，防止其他网站把自己的域名指向本机
-        guard request.headers["host"]?.lowercased() == authority else { return .problem(403, "请使用 \(address) 访问") }
+        guard request.headers["host"]?.lowercased() == authority else { return .problem(403, L("请使用 \(address) 访问")) }
         if request.path.hasPrefix("/api/") {
             if request.method == "POST" {
-                guard request.headers["origin"] == address, request.headers["content-type"]?.hasPrefix("application/json") == true else { return .problem(403, "请求来源无效") }
+                guard request.headers["origin"] == address, request.headers["content-type"]?.hasPrefix("application/json") == true else { return .problem(403, L("请求来源无效")) }
             }
             return await api(request)
         }
         guard request.method != "POST" else { return .problem(405, "") }
         if request.path == "/theme.css" { return data.theme() }
-        if request.path.hasPrefix("/icons/") { return data.icon(String(request.path.dropFirst(7))) }
-        if request.path == "/certificate.html" { return .problem(404, "") }
+        // 可能是用户自选的图片
+        if request.path.hasPrefix("/icons/") { return signedIn(request) == nil ? .problem(401, L("请先登录")) : data.icon(String(request.path.dropFirst(7))) }
+        if request.path == "/certificate.html" || request.path == "/certificate.en.html" { return .problem(404, "") }
         if request.path == "/", var page = files["/index.html"] {
             // 写明所载入的页面与主题的版本，供其日后比较
-            page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@page@", with: version).replacingOccurrences(of: "@theme@", with: data.themeMark).utf8)
+            page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@page@", with: mark).replacingOccurrences(of: "@theme@", with: data.themeMark)
+                .replacingOccurrences(of: "lang=\"zh-Hans\"", with: "lang=\"\(Language.current.rawValue)\"").utf8)
             return page
         }
-        return files[request.path] ?? .problem(404, "没有此页面")
+        // 页面自身文字的译文；原文即为中文，不需要译文
+        if request.path == "/strings.js" {
+            let table = Language.current == .english ? files["/en.json"].map { String(decoding: $0.body, as: UTF8.self) } : nil
+            return .init(type: "text/javascript", headers: ["Cache-Control": "no-cache"], body: Data("window.STRINGS = \(table ?? "{}");\n".utf8))
+        }
+        if request.path == "/en.json" { return .problem(404, "") }
+        return files[request.path] ?? .problem(404, L("没有此页面"))
     }
 
     private func api(_ request: WebRequest) async -> WebResponse {
@@ -284,24 +327,40 @@ final class PhoneAccess: ObservableObject {
         case ("POST", "/api/login/start"): return limited(request) { startLogin() }
         case ("POST", "/api/login/finish"): return limited(request) { finishLogin(body, request) }
         case ("POST", "/api/logout"):
-            if let digest = digest(request), record.logins.contains(where: { $0.digest == digest }) { record.logins.removeAll { $0.digest == digest }; save() }
+            if let digest = digest(request), record.logins.contains(where: { $0.digest == digest }) { record.logins.removeAll { $0.digest == digest }; unsubscribe { $0.login == digest }; save() }
             return cookie("", days: 0, .json(["ok": true]))
         default: break
         }
-        guard signedIn(request) != nil else { return .problem(401, "请先登录") }
+        guard let device = signedIn(request) else { return .problem(401, L("请先登录")) }
         switch (request.method, request.path) {
         case ("GET", "/api/sessions"): return marked(.json(data.sessions()))
         case ("GET", "/api/performance"): return marked(.json(data.performance()))
-        case ("GET", "/api/usage"): return marked(.json(await data.usage(range: request.query["range"] ?? "", metric: request.query["metric"] ?? "")))
-        default: return .problem(404, "没有此接口")
+        case ("GET", "/api/usage"):
+            guard let range = PhoneData.range(request.query) else { return .problem(400, L("时间范围无效")) }
+            return marked(.json(await data.usage(range: range, metric: request.query["metric"] ?? "")))
+        case ("GET", "/api/settings"): return marked(.json(data.form.json()))
+        case ("POST", "/api/settings"):
+            guard let path = body["path"] as? String, let value = body["value"] else { return .problem(400, PhoneForm.Problem.value.localizedDescription) }
+            do { try Language.asApplication { try data.form.change(path, to: value) } } catch { return .problem(error as? PhoneForm.Problem == .locked ? 403 : 400, error.localizedDescription) }
+            return marked(.json(data.form.json()))
+        case ("GET", "/api/push"): return .json(["key": signer().publicKey, "on": subscription(device, request) != nil, "mode": settings.value.phone.notify.rawValue])
+        case ("POST", "/api/push"): return subscribe(body, device, request)
+        case ("POST", "/api/push/off"):
+            if let own = subscription(device, request) { unsubscribe { $0 == own }; save() }
+            return .json(["ok": true])
+        case ("POST", "/api/push/test"): return await test(device, request)
+        default: return .problem(404, L("没有此接口"))
         }
     }
+
+    /// 页面的版本；语言改变后，手机同样须重新载入
+    private var mark: String { version + "-" + Language.current.rawValue }
 
     private func marked(_ response: WebResponse) -> WebResponse {
         var response = response
         // 时间另放在此处，使内容未变时正文完全相同，手机不必重画。页面与主题改变后，手机据此重新载入
         response.headers["X-Now"] = String(format: "%.3f", Date().timeIntervalSince1970)
-        response.headers["X-Page"] = version
+        response.headers["X-Page"] = mark
         response.headers["X-Theme"] = data.themeMark
         return response
     }
@@ -310,7 +369,7 @@ final class PhoneAccess: ObservableObject {
     private func limited(_ request: WebRequest, _ work: () -> WebResponse) -> WebResponse {
         let now = Date()
         attempts = attempts.compactMapValues { times in let recent = times.filter { now.timeIntervalSince($0) < 60 }; return recent.isEmpty ? nil : recent }
-        guard attempts[request.peer, default: []].count < 20 else { return .problem(429, "尝试过于频繁，请一分钟后再试") }
+        guard attempts[request.peer, default: []].count < 20 else { return .problem(429, L("尝试过于频繁，请一分钟后再试")) }
         attempts[request.peer, default: []].append(now)
         return work()
     }
@@ -346,11 +405,11 @@ final class PhoneAccess: ObservableObject {
     }
 
     private func startPairing(_ body: [String: Any]) -> WebResponse {
-        guard accepts(body) else { return .problem(403, "二维码已失效，请在 Mac 上重新添加") }
+        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 Mac 上重新添加")) }
         return .json([
             "challenge": challenge(.register).base64URL,
-            "rp": ["id": host, "name": "SessionHelper"],
-            "user": ["id": record.user.base64URL, "name": "SessionHelper", "displayName": (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? host],
+            "rp": ["id": host, "name": "Sessions Helper"],
+            "user": ["id": record.user.base64URL, "name": "Sessions Helper", "displayName": (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? host],
             "pubKeyCredParams": [["type": "public-key", "alg": -7]],
             "authenticatorSelection": ["residentKey": "required", "requireResidentKey": true, "userVerification": "required"],
             "excludeCredentials": record.devices.filter { $0.host == host }.map { ["type": "public-key", "id": $0.credential.id.base64URL] },
@@ -359,24 +418,24 @@ final class PhoneAccess: ObservableObject {
     }
 
     private func finishPairing(_ body: [String: Any], _ request: WebRequest) -> WebResponse {
-        guard accepts(body) else { return .problem(403, "二维码已失效，请在 Mac 上重新添加") }
+        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 Mac 上重新添加")) }
         guard let clientData = data(body, "clientData"), let attestation = data(body, "attestation") else { return .problem(400, Passkeys.Problem.malformed.localizedDescription) }
         do {
             let credential = try Passkeys.register(clientData: clientData, attestation: attestation, challenge: take(clientData, .register), origin: address, host: host)
-            guard !record.devices.contains(where: { $0.credential.id == credential.id }) else { return .problem(400, "此通行密钥已登记") }
-            let device = Device(name: Self.name(request.headers["user-agent"] ?? ""), host: host, credential: credential, added: Date(), lastUsed: Date())
+            guard !record.devices.contains(where: { $0.credential.id == credential.id }) else { return .problem(400, L("此通行密钥已登记")) }
+            let device = Device(name: Language.asApplication { Self.name(request.headers["user-agent"] ?? "") }, host: host, credential: credential, added: Date(), lastUsed: Date())
             record.devices.append(device)
             justAdded = device
             endPairing()
-            onAdded?(device)
+            Language.asApplication { onAdded?(device) }
             return signIn(device, request)
         } catch { return .problem(400, error.localizedDescription) }
     }
 
     /// 由浏览器标识推断的初始名称，可在本机修改
     static func name(_ agent: String) -> String {
-        for (mark, name) in [("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android 手机"), ("Macintosh", "Mac"), ("Windows", "Windows 电脑")] where agent.contains(mark) { return name }
-        return "手机"
+        for (mark, name) in [("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", L("Android 手机")), ("Macintosh", "Mac"), ("Windows", L("Windows 电脑"))] where agent.contains(mark) { return name }
+        return L("手机")
     }
 
     // MARK: 登录
@@ -391,7 +450,7 @@ final class PhoneAccess: ObservableObject {
         }
         do {
             let challenge = try take(clientData, .login)
-            guard let index = record.devices.firstIndex(where: { $0.credential.id == id && $0.host == host }) else { return .problem(401, "此通行密钥未登记或已移除，请在 Mac 上重新添加") }
+            guard let index = record.devices.firstIndex(where: { $0.credential.id == id && $0.host == host }) else { return .problem(401, L("此通行密钥未登记或已移除，请在 Mac 上重新添加")) }
             record.devices[index].credential.counter = try Passkeys.verify(record.devices[index].credential, clientData: clientData, authenticatorData: authenticator, signature: signature,
                                                                            challenge: challenge, origin: address, host: host)
             record.devices[index].lastUsed = Date()
@@ -408,7 +467,10 @@ final class PhoneAccess: ObservableObject {
         // 去掉过期的、由此次取代的，以及同一手机较早的
         record.logins.removeAll { !isValid($0) || $0.digest == old }
         for extra in record.logins.filter({ $0.device == device.id }).sorted(by: { $0.since > $1.since }).dropFirst(Self.loginsPerDevice - 1) { record.logins.removeAll { $0 == extra } }
-        record.logins.append(Login(digest: Data(SHA256.hash(data: Data(token.utf8))), device: device.id, since: Date()))
+        let login = Login(digest: Data(SHA256.hash(data: Data(token.utf8))), device: device.id, since: Date())
+        record.logins.append(login)
+        // 同一浏览器重新登录后，沿用其订阅
+        if let old, let index = record.devices.firstIndex(where: { $0.id == device.id }) { record.devices[index].push = record.devices[index].push?.map { var item = $0; if item.login == old { item.login = login.digest }; return item } }
         save()
         // 有效与否由本机判断；浏览器一律保存到其允许的上限，以便延长有效期后仍然可用
         return cookie(token, days: 400, .json(["ok": true]))
@@ -429,17 +491,108 @@ final class PhoneAccess: ObservableObject {
 
     private func data(_ body: [String: Any], _ key: String) -> Data? { (body[key] as? String).flatMap(Data.init(base64URL:)) }
 
+    // MARK: 通知
+
+    private func signer() -> WebPush.Identity {
+        if let identity { return identity }
+        let stored = record.vapid.flatMap { try? P256.Signing.PrivateKey(rawRepresentation: $0) }, made = WebPush.Identity(stored ?? P256.Signing.PrivateKey())
+        identity = made
+        if stored == nil {
+            record.vapid = made.key.rawRepresentation
+            // 订阅与密钥绑定，原有的不再有效；手机下次打开页面时重新订阅
+            unsubscribe { _ in true }
+            save()
+        }
+        return made
+    }
+
+    /// 发出此请求的手机的订阅
+    private func subscription(_ device: Device, _ request: WebRequest) -> WebPush.Subscription? { digest(request).flatMap { login in device.push?.first { $0.login == login } } }
+
+    private func unsubscribe(_ matches: (WebPush.Subscription) -> Bool) {
+        for index in record.devices.indices where record.devices[index].push?.contains(where: matches) == true { record.devices[index].push?.removeAll(where: matches) }
+    }
+
+    private func subscribe(_ body: [String: Any], _ device: Device, _ request: WebRequest) -> WebResponse {
+        guard let endpoint = body["endpoint"] as? String, let key = data(body, "p256dh"), let auth = data(body, "auth"), let item = WebPush.Subscription(endpoint: endpoint, p256dh: key, auth: auth, login: digest(request)) else { return .problem(400, L("订阅无效，或不支持此浏览器的推送服务")) }
+        // 重新添加过的手机，其订阅可能仍记在原先的名下
+        unsubscribe { $0.endpoint == endpoint || $0.login == item.login }
+        guard let index = record.devices.firstIndex(where: { $0.id == device.id }) else { return .problem(401, L("请先登录")) }
+        record.devices[index].push = ((record.devices[index].push ?? []) + [item]).suffix(Self.loginsPerDevice)
+        save()
+        return .json(["ok": true])
+    }
+
+    private var subscribers: [WebPush.Subscription] { record.devices.filter { $0.host == host }.flatMap { $0.push ?? [] } }
+
+    private var forwards: Bool { settings.value.phone.enabled && settings.value.phone.notify != .off }
+
+    /// 此刻发出的通知是否会送往手机
+    var reaches: Bool { forwards && !subscribers.isEmpty && (settings.value.phone.notify == .always || isAway()) }
+
+    /// 把通知发给每部已订阅的手机。失败时不影响其他手机与 Mac 上的通知。
+    func send(_ message: WebPush.Message) {
+        guard reaches else { return }
+        for phone in subscribers { Task { await deliver(message, to: phone) } }
+    }
+
+    private func test(_ device: Device, _ request: WebRequest) async -> WebResponse {
+        guard let phone = subscription(device, request) else { return .problem(400, L("此手机尚未开启通知")) }
+        let problem = await deliver(.init(title: L("测试通知"), body: L("此手机可以收到 Sessions Helper 的通知。"), tag: "test"), to: phone, attempts: 1)
+        return problem.map { .problem(503, $0) } ?? .json(["ok": true])
+    }
+
+    /// 等待更久才可重试的，放弃
+    private static let longestWait = 300.0
+
+    /// 送达推送服务时返回 nil，否则为原因。推送服务繁忙或无法连接时再试；其间已移除手机、已关闭，或已有同类的新通知时，不再发送。
+    @discardableResult
+    private func deliver(_ message: WebPush.Message, to phone: WebPush.Subscription, attempts: Int = 3) async -> String? {
+        var problem = "", identity = signer()
+        let id = UUID(), kind = phone.endpoint + " " + message.tag
+        latest[kind] = id
+        defer { if latest[kind] == id { latest[kind] = nil } }
+        do {
+            let request = try WebPush.request(message, to: phone, address: address, identity: &identity)
+            self.identity = identity
+            for attempt in 1...attempts {
+                var wait = attempt == 1 ? 2.0 : 10.0
+                do {
+                    let reply = try await transport(request)
+                    switch reply.status {
+                    case 200..<300: return nil
+                    case 404, 410:
+                        unsubscribe { $0.endpoint == phone.endpoint }
+                        save()
+                        return L("此手机的订阅已失效，请重新开启通知")
+                    case 429, 500...: problem = WebPush.refusal(reply)
+                    default: throw LocalCertificate.Failure(text: WebPush.refusal(reply))
+                    }
+                    if let given = reply.headers["retry-after"].flatMap({ WebPush.delay($0) }) { wait = max(wait, given) }
+                } catch let error as URLError { problem = L("无法连接推送服务：\(Web.describe(error))") }
+                guard attempt < attempts, wait <= Self.longestWait else { break }
+                await pause(wait)
+                guard forwards, latest[kind] == id, subscribers.contains(where: { $0.endpoint == phone.endpoint }) else { return problem }
+            }
+        } catch { problem = error.localizedDescription }
+        Self.log.error("推送未送达：\(problem, privacy: .public)") // 不译
+        return problem
+    }
+
     // MARK: 页面文件
 
     /// 启动时一次读入；只提供清单中的文件，请求的路径从不用于访问磁盘。
     private static func load(_ folder: String) -> [String: WebResponse] {
-        let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        let types = ["index.html": "text/html", "certificate.html": "text/html", "app.css": "text/css", "app.js": "text/javascript", "manifest.webmanifest": "application/manifest+json", "icon-180.png": "image/png", "icon-512.png": "image/png"]
-        return Dictionary(uniqueKeysWithValues: types.compactMap { name, type in
+        let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        let types = ["index.html": "text/html", "certificate.html": "text/html", "certificate.en.html": "text/html", "app.css": "text/css", "app.js": "text/javascript", "push.js": "text/javascript", "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json", "apple-touch-icon.png": "image/png", "icon-512.png": "image/png", "glass.js": "text/javascript", "glass.css": "text/css", "en.json": "application/json"]
+        var files = Dictionary(uniqueKeysWithValues: types.compactMap { name, type in
             FileManager.default.contents(atPath: "\(folder)/\(name)").map { data in
-                ("/" + name, WebResponse(type: type, headers: ["Cache-Control": "no-cache", "Content-Security-Policy": policy, "X-Frame-Options": "DENY"], body: data))
+                ("/" + name, WebResponse(type: type, headers: type == "image/png" ? ["Cache-Control": "max-age=86400"] : ["Cache-Control": "no-cache", "Content-Security-Policy": policy, "X-Frame-Options": "DENY"], body: data))
             }
         })
+        // 系统与浏览器按惯例的名称索取图标，不一定依照页面所写
+        for name in ["/apple-touch-icon-precomposed.png", "/apple-touch-icon-180x180.png", "/favicon.ico"] { files[name] = files["/apple-touch-icon.png"] }
+        return files
     }
 
     /// 应用包内的页面文件夹

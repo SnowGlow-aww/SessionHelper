@@ -25,10 +25,10 @@ final class CoreBackend: UsageBackend {
     }
 
     private static func unwrap(_ pointer: UnsafeMutablePointer<CChar>?) throws -> Data {
-        guard let pointer else { throw UsageError(message: "核心库没有返回结果") }
+        guard let pointer else { throw UsageError(message: L("核心库没有返回结果")) }
         defer { usage_core_free(pointer) }
         let data = Data(bytes: pointer, count: strlen(pointer))
-        guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw UsageError(message: "核心库返回的内容无法解析") }
+        guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw UsageError(message: L("核心库返回的内容无法解析")) }
         if let message = envelope["error"] as? String { throw UsageError(message: message) }
         return try JSONSerialization.data(withJSONObject: envelope["ok"] ?? NSNull(), options: .fragmentsAllowed)
     }

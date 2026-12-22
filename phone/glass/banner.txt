@@ -1,0 +1,4 @@
+/*! 液态玻璃，由 phone/glass/ 生成（见其中的 README.md），请勿直接修改。
+ * 改自 Liquid Glass UI (https://github.com/bilalgursen/liquid-glass, d707245), MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen
+ * 其中斜边的折射出自 Glisse (https://github.com/0kzh/glisse), MIT License
+ * 许可全文见 THIRD-PARTY.md */

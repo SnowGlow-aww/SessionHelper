@@ -1,0 +1,17 @@
+/* glass.js 所需的样式。页面的样式策略不允许脚本插入样式表，故单独成文件；应排在 app.css 之后。 */
+[data-glass-host] { isolation: isolate; -webkit-tap-highlight-color: transparent; }
+:where([data-glass-host]) { position: relative; }
+[data-glass-canvas] { position: absolute; max-width: none; pointer-events: none; }
+[data-glass-canvas=layer] { z-index: -2; }
+[data-glass-canvas=lens] { z-index: 9; }
+/* 玻璃画出之后，元素自己的底色、边框、阴影与模糊由它代替。 */
+[data-glass-ready] { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* 透镜：静止时为一片平的高亮，颜色取 --glass-pill。 */
+[data-glass-pill] { position: absolute; z-index: -1; pointer-events: none; background: var(--glass-pill, color-mix(in srgb, currentColor 10%, transparent)); }
+[data-glass-lens] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+[data-glass-lens]::before { content: none !important; }
+[data-glass-lens] [data-glass-item] { background: none !important; box-shadow: none !important; transition: none !important; -webkit-touch-callout: none; }
+[data-glass-moving] > [data-glass-pill] { visibility: hidden; }
+/* 移动期间，透镜之外的各项一律为未选中的颜色：选中的颜色只在透镜之内。 */
+[data-glass-moving] [data-glass-item] { color: var(--glass-rest) !important; }

@@ -1,0 +1,116 @@
+# Sessions Helper
+
+A dashboard for your coding agents, in the macOS menu bar: how many sessions are open, how many agents are running, which model and effort each one uses, how much memory they take, and what it all costs.
+
+[简体中文](README.md)
+
+![Sessions](docs/en/sessions.png)
+
+## Features
+
+### Sessions
+
+- The menu bar shows how many sessions need attention and how many sessions and agents are running. You can add CPU, memory, GPU, today's cost and more
+- Running agents are totaled by model and effort
+- Every session is listed with its state (running, background, needs attention or idle) and its current model and effort. Click one to open it in its app
+- Claude Code workflows expand to show each agent by phase, with its model, effort and running time. Subagents are shown in their hierarchy
+- Agents that have produced no output for a while are marked
+- Tool icons come from the installed desktop apps, including any custom icon you gave them. You can also use the built-in icons or your own pictures, and change the menu bar symbols
+
+Model and effort are read from the requests the agents actually make, not from the options they were started with.
+
+| Tool | Sessions | Subagents | Workflows | Automatic actions |
+| --- | --- | --- | --- | --- |
+| Claude Code (terminal, desktop, IDE) | ✓ | ✓ | ✓ | ✓ |
+| Codex | ✓ | ✓ | — | Alerts only |
+| Antigravity (`agy`, desktop, IDE) | ✓ | ✓ | — | Alerts only |
+
+Cloud sessions started from a session on this Mac are listed too. Their names and states come from the Claude desktop app's cache; when the desktop app isn't running, only the names are shown.
+
+### Alerts
+
+Get a notification when a session asks a question, requests permission or finishes; click it to open the session. You can also be told when a workflow finishes, when agents stop because of a limit, or when an agent goes quiet. Sounds, quiet hours and muted sessions are configurable.
+
+### Performance & Actions
+
+![Performance](docs/en/performance.png)
+
+CPU, memory and GPU are measured per session, alongside the system's memory pressure. The app watches for memory that keeps growing (possible leaks), idle leftover processes, memory above a limit, critical memory pressure, and a CPU or GPU that stays saturated.
+
+**By default it only alerts you and never touches a process.** In Settings you can choose Pause Automatically or Fully Automatic, or set each threshold and response yourself:
+
+- Only commands run by Claude Code sessions are affected, never the sessions themselves, MCP servers or other apps
+- A process is paused briefly before it is ended, and you can let it continue. If memory has recovered by then, it is not ended
+- Services listening on a port are paused at most, unless their own memory keeps growing
+- When memory is critical, only the largest command is handled at a time. If that doesn't help, commands that aren't growing are left alone
+- The number of pauses and terminations in any half hour is capped, and you can exempt processes and sessions
+- Paused processes are marked in the menu bar and on the Performance page, and resume when you quit the app
+
+Ending a process loses its unsaved results. Keep that in mind before you turn this on.
+
+### Usage
+
+![Usage](docs/en/usage.png)
+
+Totals and trends for tokens, cost, requests, cache hit rate, TPS, TTFT and time per request, broken down by model and effort, by tool or by session, with every request available for inspection. The statistics core is ported from [cc-switch](https://github.com/farion1231/cc-switch) and reads the session logs of 16 tools. Currency, exchange rates and model prices are configurable, and history can be imported from CC Switch. Costs are estimated from each model's API prices; they are not what a subscription charges you.
+
+### Phone access
+
+<img src="docs/en/phone.png" alt="Phone page" width="760">
+
+Turn it on in Settings › Phone Access, and a phone on the same local network can view sessions, performance and usage in its browser, change settings, and receive notifications. It is off by default. A phone cannot act on sessions or processes directly, but it can change the settings for automatic actions.
+
+- Encrypted with HTTPS and signed in with a passkey (face, fingerprint or screen lock). There is no password to guess
+- A phone can only be added from the Mac: first the phone trusts this Mac's certificate (send it by AirDrop, or scan to download and compare the fingerprint), then it scans a code to register a passkey. A code works once and expires after ten minutes
+- The certificate is made on the Mac and is valid only for this Mac's name. The key that signed it is discarded right away, so trusting it does not affect any other site
+- Only connections from local network addresses are accepted. Removing a phone signs it out immediately, and every phone added triggers a notification, even during quiet hours
+- Settings changed on the phone take effect on the Mac at once. Phone access itself and folder locations can only be changed on the Mac, where you can also turn off Allow Phones to Change Settings
+- Notifications can go to the phone as well, even away from the local network. On iPhone, add the page to the Home Screen first, open it from there, and turn notifications on in its settings
+- Away from the Mac, `SessionHelper --add-phone <folder> [minutes]` turns phone access on and saves the certificate and codes
+- Passkeys require a name, so use `https://<Mac's name>.local:8443`, not an IP address. If the Mac's name changes, existing passkeys stop working until you change it back
+
+### Appearance and backup
+
+- The sidebar, top bar and menu bar panel use Liquid Glass (macOS 26 or later), with adjustable background strength, or none
+- Several themes are built in. Change the accent color, or duplicate a theme and edit every color and the corner radius. Text sizes, panel width and what is shown are all adjustable
+- Settings, usage data and the action log can be backed up regularly to iCloud Drive or another folder, and restored. Backups from several Macs are kept apart
+- Settings can be exported and imported
+- The interface is available in English and Simplified Chinese, following the system or set separately
+
+## Installation
+
+Requires macOS 15 or later, Xcode, and [Rust](https://rustup.rs) 1.89 or later.
+
+```sh
+git clone https://github.com/SnowGlow-aww/SessionHelper.git
+cd SessionHelper
+./build.sh
+```
+
+`build.sh` compiles and signs the app, installs it to `/Applications/Sessions Helper.app` and opens it. `./build.sh --test` runs the tests; `./build.sh --package` only creates the package.
+
+Launch at login is off by default; turn it on in Settings › General.
+
+## Data and privacy
+
+- Sessions and usage are read from the records each tool keeps on this Mac. No file is changed, and no hooks are installed
+- To find out which session a process belongs to, the app reads the process's environment and takes only the session identifier. Nothing else is stored or shown
+- Data is kept in `~/Library/Application Support/SessionHelper`
+- The names and states of cloud sessions are read from the session list in the Claude desktop app's cache. Only identifiers, names and states are taken; no credentials are read, and nothing is sent
+- The app has no server and collects nothing. Phone access stays on the local network and is off by default. Exchange rate and model price sites are contacted only if you turn on automatic updates or update manually
+- Once you turn on notifications on a phone, their content (session names, process names and so on) is encrypted on the Mac, then delivered by the push service behind the phone's browser: Apple for iPhone, Google for Chrome on Android. The push service cannot read the content, but it can tell that a notification came from SessionHelper, when it was sent, how large it is, and this Mac's public IP address. Nothing more is sent after you remove the phone, sign it out, or turn off notifications on it
+- Backup is off by default. In iCloud Drive, uploading is done by the system. The usage database contains session identifiers and full paths of log files, which may include the names of project folders
+
+## Notes
+
+The tools' record formats are not public interfaces and may need adjusting after they update. This command prints the result of one scan, for troubleshooting:
+
+```sh
+"/Applications/Sessions Helper.app/Contents/MacOS/SessionHelper" --json
+```
+
+It contains session names and similar details. Check it before sharing.
+
+## License
+
+[Apache License 2.0](LICENSE). Sources and licenses of third-party code and artwork are listed in [THIRD-PARTY.md](THIRD-PARTY.md).

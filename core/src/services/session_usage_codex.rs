@@ -19,7 +19,7 @@
 use crate::codex_config::get_codex_config_dir;
 use crate::codex_rollout_file;
 use crate::database::{lock_conn, Database};
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use crate::proxy::usage::calculator::ModelPricing;
 use crate::proxy::usage::codex_pricing;
 use crate::proxy::usage::parser::TokenUsage;
@@ -664,7 +664,12 @@ fn sqlite_table_exists(conn: &rusqlite::Connection, table: &str) -> Result<bool,
         [table],
         |row| row.get(0),
     )
-    .map_err(|error| AppError::Database(format!("查询表 {table} 失败: {error}")))
+    .map_err(|error| {
+        AppError::Database(tr!(
+            "查询表 {table} 失败: {error}",
+            "Couldn’t query table {table}: {error}"
+        ))
+    })
 }
 
 fn sqlite_column_exists(
@@ -677,7 +682,12 @@ fn sqlite_column_exists(
         rusqlite::params![table, column],
         |row| row.get(0),
     )
-    .map_err(|error| AppError::Database(format!("查询列 {table}.{column} 失败: {error}")))
+    .map_err(|error| {
+        AppError::Database(tr!(
+            "查询列 {table}.{column} 失败: {error}",
+            "Couldn’t query column {table}.{column}: {error}"
+        ))
+    })
 }
 
 pub(crate) fn reset_codex_usage_on_conn(
@@ -691,7 +701,12 @@ pub(crate) fn reset_codex_usage_on_conn(
             "DELETE FROM proxy_request_logs WHERE data_source = 'codex_session'",
             [],
         )
-        .map_err(|error| AppError::Database(format!("清理 Codex 会话明细失败: {error}")))?;
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "清理 Codex 会话明细失败: {error}",
+                "Couldn’t clear Codex session details: {error}"
+            ))
+        })?;
     }
     if sqlite_table_exists(conn, "usage_daily_rollups")?
         && sqlite_column_exists(conn, "usage_daily_rollups", "provider_id")?
@@ -700,7 +715,12 @@ pub(crate) fn reset_codex_usage_on_conn(
             "DELETE FROM usage_daily_rollups WHERE provider_id = '_codex_session'",
             [],
         )
-        .map_err(|error| AppError::Database(format!("清理 Codex 用量汇总失败: {error}")))?;
+        .map_err(|error| {
+            AppError::Database(tr!(
+                "清理 Codex 用量汇总失败: {error}",
+                "Couldn’t clear Codex usage totals: {error}"
+            ))
+        })?;
     }
     if sqlite_table_exists(conn, "session_log_sync")?
         && sqlite_column_exists(conn, "session_log_sync", "file_path")?
@@ -709,14 +729,25 @@ pub(crate) fn reset_codex_usage_on_conn(
             let mut statement = conn
                 .prepare("SELECT file_path FROM session_log_sync")
                 .map_err(|error| {
-                    AppError::Database(format!("读取会话同步 cursor 失败: {error}"))
+                    AppError::Database(tr!(
+                        "读取会话同步 cursor 失败: {error}",
+                        "Couldn’t read the session sync cursors: {error}"
+                    ))
                 })?;
             let paths = statement
                 .query_map([], |row| row.get::<_, String>(0))
-                .map_err(|error| AppError::Database(format!("查询会话同步 cursor 失败: {error}")))?
+                .map_err(|error| {
+                    AppError::Database(tr!(
+                        "查询会话同步 cursor 失败: {error}",
+                        "Couldn’t query the session sync cursors: {error}"
+                    ))
+                })?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| {
-                    AppError::Database(format!("解析会话同步 cursor 失败: {error}"))
+                    AppError::Database(tr!(
+                        "解析会话同步 cursor 失败: {error}",
+                        "Couldn’t parse a session sync cursor: {error}"
+                    ))
                 })?;
             paths
         };
@@ -728,7 +759,12 @@ pub(crate) fn reset_codex_usage_on_conn(
                 "DELETE FROM session_log_sync WHERE file_path = ?1",
                 [file_path],
             )
-            .map_err(|error| AppError::Database(format!("清理 Codex 同步 cursor 失败: {error}")))?;
+            .map_err(|error| {
+                AppError::Database(tr!(
+                    "清理 Codex 同步 cursor 失败: {error}",
+                    "Couldn’t clear the Codex sync cursors: {error}"
+                ))
+            })?;
         }
     }
     Ok(())
@@ -739,13 +775,21 @@ impl Database {
         let codex_dir = get_codex_config_dir();
         let conn = lock_conn!(self.conn);
         conn.execute("SAVEPOINT reset_codex_usage", [])
-            .map_err(|error| AppError::Database(format!("开启 Codex 重建事务失败: {error}")))?;
+            .map_err(|error| {
+                AppError::Database(tr!(
+                    "开启 Codex 重建事务失败: {error}",
+                    "Couldn’t start the Codex rebuild transaction: {error}"
+                ))
+            })?;
         let result = reset_codex_usage_on_conn(&conn, &codex_dir);
         match result {
             Ok(()) => {
                 conn.execute("RELEASE reset_codex_usage", [])
                     .map_err(|error| {
-                        AppError::Database(format!("提交 Codex 重建事务失败: {error}"))
+                        AppError::Database(tr!(
+                            "提交 Codex 重建事务失败: {error}",
+                            "Couldn’t commit the Codex rebuild transaction: {error}"
+                        ))
                     })?;
                 drop(conn);
                 clear_codex_replay_caches();

@@ -16,6 +16,7 @@ final class MemoryBackend: UsageBackend, @unchecked Sendable {
     var calls: [String] = []
     var reject = false
     var failing: Set<String> = []
+    var retained: [Int] = []
 
     func call(_ command: String, _ a: [String: Any]) throws -> Data {
         calls.append(command)
@@ -40,6 +41,7 @@ final class MemoryBackend: UsageBackend, @unchecked Sendable {
         case "get_model_pricing": return json(rows)
         case "update_model_pricing": updates.append(a); return json(NSNull())
         case "delete_model_pricing": return json(NSNull())
+        case "maintain": retained.append(a["retainDays"] as! Int); return json(NSNull())
         case "get_model_stats": return json(models)
         case "import_cc_switch": return json(["requests": 1200, "dailyRollups": 90, "pricing": 40, "syncedFiles": 300])
         case "rebuild_codex_usage": return json(["imported": 5, "skipped": 0, "filesScanned": 3, "suspectedDuplicates": 1, "deferredFiles": 2, "errors": []])

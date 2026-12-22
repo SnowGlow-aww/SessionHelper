@@ -54,7 +54,7 @@ final class WebServer: @unchecked Sendable {
         tcp.noDelay = true
         let parameters: NWParameters
         if let identity {
-            guard let wrapped = sec_identity_create(identity) else { throw LocalCertificate.Failure(text: "证书无法载入") }
+            guard let wrapped = sec_identity_create(identity) else { throw LocalCertificate.Failure(text: L("证书无法载入")) }
             let tls = NWProtocolTLS.Options()
             sec_protocol_options_set_local_identity(tls.securityProtocolOptions, wrapped)
             sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
@@ -63,7 +63,7 @@ final class WebServer: @unchecked Sendable {
         } else { parameters = NWParameters(tls: nil, tcp: tcp) }
         parameters.allowLocalEndpointReuse = true
         (parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
-        guard let port = NWEndpoint.Port(rawValue: port), port.rawValue > 0 else { throw LocalCertificate.Failure(text: "端口无效") }
+        guard let port = NWEndpoint.Port(rawValue: port), port.rawValue > 0 else { throw LocalCertificate.Failure(text: L("端口无效")) }
         if loopback {
             parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
             listener = try NWListener(using: parameters)
@@ -77,7 +77,7 @@ final class WebServer: @unchecked Sendable {
             switch state {
             case .ready: report(nil)
             case .failed(let error), .waiting(let error):
-                if case .posix(let code) = error, code == .EADDRINUSE { report("端口已被其他程序占用") } else { report(error.localizedDescription) }
+                if case .posix(let code) = error, code == .EADDRINUSE { report(L("端口已被其他程序占用")) } else { report(error.localizedDescription) }
             default: break
             }
         }
@@ -222,14 +222,14 @@ private final class Link: @unchecked Sendable {
             let from = buffer.startIndex + max(0, searched - 3)
             guard let end = buffer.range(of: Data("\r\n\r\n".utf8), in: from..<buffer.endIndex) else {
                 searched = buffer.count
-                if buffer.count > WebServer.maximumHeader { reject(431, "请求头过长") }
+                if buffer.count > WebServer.maximumHeader { reject(431, L("请求头过长")) }
                 return
             }
             searched = 0
-            guard end.lowerBound - buffer.startIndex <= WebServer.maximumHeader else { return reject(431, "请求头过长") }
+            guard end.lowerBound - buffer.startIndex <= WebServer.maximumHeader else { return reject(431, L("请求头过长")) }
             let text = String(data: buffer[..<end.lowerBound], encoding: .utf8)
             buffer = Data(buffer[end.upperBound...])
-            guard let text else { return reject(400, "请求无效") }
+            guard let text else { return reject(400, L("请求无效")) }
             guard parse(text) else { return }
         }
         guard let head, buffer.count >= head.length else { return }
@@ -237,9 +237,9 @@ private final class Link: @unchecked Sendable {
         request.body = Data(buffer.prefix(head.length))
         buffer = Data(buffer.dropFirst(head.length))
         self.head = nil
-        guard spend() else { return reject(429, "请求过于频繁") }
+        guard spend() else { return reject(429, L("请求过于频繁")) }
         let headOnly = request.method == "HEAD", keep = head.keep
-        watch(WebServer.patience) { [weak self] in self?.reply(.problem(503, "处理超时"), headOnly: headOnly, keep: false) }
+        watch(WebServer.patience) { [weak self] in self?.reply(.problem(503, L("处理超时")), headOnly: headOnly, keep: false) }
         work = Task { [handler, queue] in
             let response = await handler(request)
             queue.async { [weak self] in
@@ -254,19 +254,19 @@ private final class Link: @unchecked Sendable {
     private func parse(_ text: String) -> Bool {
         var lines = text.components(separatedBy: "\r\n")
         let first = lines.removeFirst().split(separator: " ", omittingEmptySubsequences: false).map(String.init)
-        guard lines.count <= WebServer.maximumLines, first.count == 3, first[2] == "HTTP/1.1" || first[2] == "HTTP/1.0", first[1].hasPrefix("/"), ["GET", "HEAD", "POST"].contains(first[0]) else { reject(400, "请求无效"); return false }
+        guard lines.count <= WebServer.maximumLines, first.count == 3, first[2] == "HTTP/1.1" || first[2] == "HTTP/1.0", first[1].hasPrefix("/"), ["GET", "HEAD", "POST"].contains(first[0]) else { reject(400, L("请求无效")); return false }
         var headers: [String: String] = [:]
         for line in lines {
-            guard let colon = line.firstIndex(of: ":"), colon != line.startIndex, !line.hasPrefix(" "), !line.hasPrefix("\t") else { reject(400, "请求无效"); return false }
+            guard let colon = line.firstIndex(of: ":"), colon != line.startIndex, !line.hasPrefix(" "), !line.hasPrefix("\t") else { reject(400, L("请求无效")); return false }
             let name = line[..<colon].lowercased(), value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
             // 长度或主机名重复时含义不明，一律拒绝
-            if headers[name] != nil, ["content-length", "host", "transfer-encoding"].contains(name) { reject(400, "请求无效"); return false }
+            if headers[name] != nil, ["content-length", "host", "transfer-encoding"].contains(name) { reject(400, L("请求无效")); return false }
             headers[name] = headers[name].map { $0 + (name == "cookie" ? "; " : ", ") + value } ?? value
         }
-        guard headers["transfer-encoding"] == nil else { reject(411, "不支持分块传输"); return false }
+        guard headers["transfer-encoding"] == nil else { reject(411, L("不支持分块传输")); return false }
         let given = headers["content-length"] ?? "0"
-        guard !given.isEmpty, given.allSatisfy({ $0.isASCII && $0.isNumber }), let length = Int(given) else { reject(400, "请求无效"); return false }
-        guard length <= WebServer.maximumBody else { reject(413, "请求过大"); return false }
+        guard !given.isEmpty, given.allSatisfy({ $0.isASCII && $0.isNumber }), let length = Int(given) else { reject(400, L("请求无效")); return false }
+        guard length <= WebServer.maximumBody else { reject(413, L("请求过大")); return false }
         let parts = URLComponents(string: "http://x" + first[1])
         let query = Dictionary((parts?.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
         head = (WebRequest(method: first[0], path: parts?.path ?? "", query: query, headers: headers, body: Data(), peer: peer), length, first[2] == "HTTP/1.1" && headers["connection"]?.lowercased() != "close")

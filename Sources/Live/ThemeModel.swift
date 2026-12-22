@@ -29,20 +29,20 @@ struct Palette: Codable, Equatable {
 
         var title: String {
             switch self {
-            case .ground: return "底色"
-            case .surface: return "内容底色"
-            case .text: return "主要文字"
-            case .secondary: return "次要文字"
-            case .tertiary: return "辅助文字"
-            case .line: return "分隔线"
-            case .track: return "控件凹槽"
-            case .selection: return "选中底色"
-            case .accent: return "图表与进度"
-            case .accentText: return "强调文字"
-            case .running: return "运行中"
-            case .background: return "后台运行"
-            case .waiting: return "等待与预警"
-            case .idle: return "空闲"
+            case .ground: return L("底色")
+            case .surface: return L("内容底色")
+            case .text: return L("主要文字")
+            case .secondary: return L("次要文字")
+            case .tertiary: return L("辅助文字")
+            case .line: return L("分隔线")
+            case .track: return L("控件凹槽")
+            case .selection: return L("选中底色")
+            case .accent: return L("图表与进度")
+            case .accentText: return L("强调文字")
+            case .running: return L("运行中")
+            case .background: return L("后台运行")
+            case .waiting: return L("等待与预警")
+            case .idle: return L("空闲")
             }
         }
 
@@ -108,18 +108,30 @@ struct Theme: Codable, Equatable, Identifiable {
 
     static let standard = "cool"
 
+    /// 显示的名称。内置主题的 name 会随主题保存，不翻译
+    var title: String {
+        switch id {
+        case "cool": return L("冷灰")
+        case "graphite": return L("石墨")
+        case "paper": return L("暖纸")
+        case "mint": return L("薄荷")
+        case "contrast": return L("高对比")
+        default: return name
+        }
+    }
+
     static let builtIn: [Theme] = [
-        Theme(id: "cool", name: "冷灰", light: light, dark: night),
-        Theme(id: "graphite", name: "石墨",
+        Theme(id: "cool", name: "冷灰", light: light, dark: night), // 不译
+        Theme(id: "graphite", name: "石墨", // 不译
               light: tone(light, ground: "#eeeeee", surface: "#ffffff", text: "#1b1b1b", secondary: "#4e4e4e", tertiary: "#636363", tint: "#1b1b1b").accented("#6b6b70", dark: false),
               dark: tone(night, ground: "#161616", surface: "#242424", text: "#f0f0f0", secondary: "#b6b6b6", tertiary: "#979797", tint: "#ffffff").accented("#a9a9ae", dark: true)),
-        Theme(id: "paper", name: "暖纸",
+        Theme(id: "paper", name: "暖纸", // 不译
               light: tone(light, ground: "#f1ece3", surface: "#fdfaf4", text: "#2a231a", secondary: "#574c3e", tertiary: "#6e6252", tint: "#4a3413").accented("#c9824a", dark: false),
               dark: tone(night, ground: "#1a1612", surface: "#28221c", text: "#f4ede3", secondary: "#c4b8a7", tertiary: "#a39785", tint: "#ffe9c9").accented("#d99a63", dark: true)),
-        Theme(id: "mint", name: "薄荷",
+        Theme(id: "mint", name: "薄荷", // 不译
               light: tone(light, ground: "#e9f1ee", surface: "#ffffff", text: "#12201c", secondary: "#3c4f49", tertiary: "#546760", tint: "#103a2e").accented("#33ccbb", dark: false),
               dark: tone(night, ground: "#0f1715", surface: "#1b2623", text: "#e9f5f1", secondary: "#aac1ba", tertiary: "#8aa39b", tint: "#c9fff0").accented("#4fd0bf", dark: true)),
-        Theme(id: "contrast", name: "高对比",
+        Theme(id: "contrast", name: "高对比", // 不译
               light: tone(light, ground: "#ffffff", surface: "#ffffff", text: "#000000", secondary: "#262626", tertiary: "#404040", tint: "#000000").accented("#7a2f66", dark: false),
               dark: tone(night, ground: "#000000", surface: "#0d0d0d", text: "#ffffff", secondary: "#e0e0e0", tertiary: "#c4c4c4", tint: "#ffffff").accented("#f0a9d6", dark: true)),
     ]

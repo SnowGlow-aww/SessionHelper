@@ -2,7 +2,7 @@
 
 use super::{lock_conn, Database};
 use crate::config::get_app_config_dir;
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use chrono::Local;
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::Connection;
@@ -33,16 +33,20 @@ impl Database {
         match backup.step(-1)? {
             StepResult::Done => {}
             result => {
-                return Err(AppError::Database(format!(
-                    "创建数据库安全备份未完成: SQLite Backup 返回 {result:?}"
+                return Err(AppError::Database(tr!(
+                    "创建数据库安全备份未完成: SQLite Backup 返回 {result:?}",
+                    "The database backup didn’t finish: SQLite Backup returned {result:?}"
                 )))
             }
         }
         drop(backup);
         Self::validate_sqlite_integrity(&dest_conn)?;
-        dest_conn
-            .close()
-            .map_err(|(_, e)| AppError::Database(format!("关闭数据库安全备份失败: {e}")))?;
+        dest_conn.close().map_err(|(_, e)| {
+            AppError::Database(tr!(
+                "关闭数据库安全备份失败: {e}",
+                "Couldn’t close the database backup: {e}"
+            ))
+        })?;
 
         let mut next_suffix = 0;
         let backup_path = loop {
@@ -114,8 +118,9 @@ impl Database {
         if results.len() == 1 && results[0].eq_ignore_ascii_case("ok") {
             return Ok(());
         }
-        Err(AppError::Database(format!(
+        Err(AppError::Database(tr!(
             "数据库备份完整性检查失败: {}",
+            "The database backup failed its integrity check: {}",
             results.join("; ")
         )))
     }

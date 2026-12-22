@@ -3,7 +3,11 @@ import Foundation
 
 /// 本机整体的内存与处理器状况。
 struct SystemLoad: Equatable {
-    enum Pressure: Int { case normal = 1, warning = 2, critical = 4 }
+    /// 系统判定的内存压力，与“活动监视器”中的绿、黄、红一致
+    enum Pressure: Int {
+        case normal = 1, warning = 2, critical = 4
+        var title: String { self == .normal ? L("正常") : self == .warning ? L("偏高") : L("告急") }
+    }
 
     var memory: UInt64
     var cores: Int
@@ -11,6 +15,11 @@ struct SystemLoad: Equatable {
     var freePercent: Int
     var pressure: Pressure
     var swapUsed: UInt64 = 0
+
+    /// 内存压力，0–100；与“活动监视器”中的压力曲线同源
+    var pressurePercent: Int { min(max(100 - freePercent, 0), 100) }
+    /// 例如“内存压力 18%”；系统判定为偏高或告急时一并注明
+    var pressureText: String { pressure == .normal ? L("内存压力 \(pressurePercent)%") : L("内存压力 \(pressurePercent)%，\(pressure.title)") }
 
     var available: UInt64 { memory / 100 * UInt64(max(0, freePercent)) }
 
@@ -78,10 +87,15 @@ final class Watchdog {
     }
 
     struct Notice: Hashable {
-        var session: String?
+        private var owner: Recorded?
         var process: String?
         var root: Int32?
         var finding: Finding
+        var session: String? { owner?.wrappedValue }
+
+        init(session: String? = nil, process: String? = nil, root: Int32? = nil, finding: Finding) {
+            (owner, self.process, self.root, self.finding) = (session.map(Recorded.init), process, root, finding)
+        }
     }
 
     enum Operation: String { case lowerPriority, pause, terminate }
@@ -100,6 +114,7 @@ final class Watchdog {
         var process: String
         var targets: [ProcessKey]
         var memory: UInt64
+        /// 中文原文，见 Recorded
         var reason: String
         var condition = Condition.always
         /// 正在监听端口的不结束
@@ -224,7 +239,6 @@ final class Watchdog {
         overLimitSince = overLimit ? overLimitSince ?? now : nil
         let aboveLimit = overLimitSince.map { now.timeIntervalSince($0) >= 30 } ?? false
         let tight = short || aboveLimit
-        let tightReason = short ? "系统内存吃紧" : "会话内存超过上限"
         calmSince = system.pressure == .normal && !overLimit ? calmSince ?? now : nil
         let calm = calmSince.map { now.timeIntervalSince($0) } ?? 0
         (result.tight, result.critical, result.calm) = (tight, critical, calm >= 60)
@@ -392,15 +406,15 @@ final class Watchdog {
                 handled = true
             } else if !idle.isEmpty {
                 // 闲置的残留进程一次全部结束，计为一次。
-                for item in idle { handled = act(.shortage, .terminate, item.family, item.processes, "系统内存告急，结束长期闲置的残留进程", .critical, counts: !handled) || handled }
+                for item in idle { handled = act(.shortage, .terminate, item.family, item.processes, Recorded.L("系统内存告急，结束长期闲置的残留进程"), .critical, counts: !handled) || handled }
             } else if let suspect, suspect.memory >= biggest / 2 {
                 // 占用相差悬殊时，先处理真正占去内存的，而不是恰好在增长的。
-                handled = act(.shortage, response, suspect.family, suspect.processes, "系统内存告急，且该进程的内存持续增长", .critical, growing: true)
+                handled = act(.shortage, response, suspect.family, suspect.processes, Recorded.L("系统内存告急，且该进程的内存持续增长"), .critical, growing: true)
             } else if let ending, ending.memory >= (pausing?.memory ?? 0) / 2 {
-                handled = act(.shortage, response, ending.family, ending.processes, "系统内存告急，该进程占用最多", .critical)
+                handled = act(.shortage, response, ending.family, ending.processes, Recorded.L("系统内存告急，该进程占用最多"), .critical)
                 if handled { remember(ending.processes) }
             } else if let pausing {
-                handled = act(.shortage, response, pausing.family, pausing.processes, "系统内存告急，该进程占用最多", .critical)
+                handled = act(.shortage, response, pausing.family, pausing.processes, Recorded.L("系统内存告急，该进程占用最多"), .critical)
                 // 内存主要由它占用，此后同样不再结束其他只是较大的进程。
                 if handled, response == .terminate { remember(pausing.processes) }
             } else if useless, !announcedElsewhere, largest(response, atLeast: minimum) != nil {
@@ -411,14 +425,16 @@ final class Watchdog {
         if !handled {
             var counted = false
             for item in leftovers where tight || !options.leftoverOnlyWhenTight {
-                counted = act(.leftover, options.leftover, item.family, item.processes, (tight ? tightReason + "，" : "") + "进程已长期闲置", options.leftoverOnlyWhenTight ? .tight : .always, counts: !counted) || counted
+                counted = act(.leftover, options.leftover, item.family, item.processes, short ? Recorded.L("系统内存吃紧，进程已长期闲置") : tight ? Recorded.L("会话内存超过上限，进程已长期闲置") : Recorded.L("进程已长期闲置"), options.leftoverOnlyWhenTight ? .tight : .always, counts: !counted) || counted
             }
             for item in suspects {
                 let soon = item.exhaustedIn.map { $0 <= Double(options.leakExhaustMinutes) * 60 } ?? false
                 guard tight || soon || !options.leakOnlyWhenTight else { continue }
-                let what = item.growing ? "该进程的内存持续增长" : "同名进程不断增多"
-                act(.leak, options.leak, item.family, item.processes,
-                    tight ? tightReason + "，且" + what : soon ? "按目前的增长速度，可用内存将在 \(options.leakExhaustMinutes) 分钟内用尽" : what,
+                let reason = short ? item.growing ? Recorded.L("系统内存吃紧，且该进程的内存持续增长") : Recorded.L("系统内存吃紧，且同名进程不断增多")
+                    : tight ? item.growing ? Recorded.L("会话内存超过上限，且该进程的内存持续增长") : Recorded.L("会话内存超过上限，且同名进程不断增多")
+                    : soon ? Recorded.L("按目前的增长速度，可用内存将在 \(options.leakExhaustMinutes) 分钟内用尽")
+                    : item.growing ? Recorded.L("该进程的内存持续增长") : Recorded.L("同名进程不断增多")
+                act(.leak, options.leak, item.family, item.processes, reason,
                     options.leakOnlyWhenTight && !soon ? .tight : .always, growing: item.growing)
             }
         }
@@ -443,7 +459,7 @@ final class Watchdog {
                 let running = group.processes.reduce(UInt64(0)) { $1.paused || terminated.contains($1.key) ? $0 : $0 + $1.memory }
                 guard result.actions.isEmpty, running > sessionLimit, lastSessionAction[group.root].map({ now.timeIntervalSince($0) >= Double(30 + options.graceSeconds) }) ?? true,
                       let item = largest(options.sessionLimit, atLeast: sessionLimit / 10, root: group.root) else { continue }
-                if act(.sessionLimit, options.sessionLimit, item.family, item.processes, "会话内存超过上限，该进程占用最多") { lastSessionAction[group.root] = now }
+                if act(.sessionLimit, options.sessionLimit, item.family, item.processes, Recorded.L("会话内存超过上限，该进程占用最多")) { lastSessionAction[group.root] = now }
             }
         }
         overSession = overSession.filter { names[$0.key] != nil }
@@ -466,7 +482,7 @@ final class Watchdog {
                         let heavy = Dictionary(grouping: group.processes.filter { $0.isCommand && $0.cpu >= 50 }) { tree.command(of: $0) }
                         for (top, processes) in heavy where !top.lowered && !lowered.contains(top.key) {
                             guard let name = processes.max(by: { $0.cpu < $1.cpu })?.name else { continue }
-                            act(.cpu, .lowerPriority, Family(root: group.root, name: name), tree.descendants(of: top), "会话持续占满处理器")
+                            act(.cpu, .lowerPriority, Family(root: group.root, name: name), tree.descendants(of: top), Recorded.L("会话持续占满处理器"))
                         }
                     }
                 } else if options.cpu.intervenes, lastHeavy.map({ now.timeIntervalSince($0) >= 60 }) ?? true {
@@ -475,7 +491,7 @@ final class Watchdog {
                         .filter { item in item.value.contains { operation(options.cpu, item.key, $0, growing: false) != nil } }
                     if let item = load.max(by: { $0.value.reduce(0) { $0 + $1.cpu } < $1.value.reduce(0) { $0 + $1.cpu } }) {
                         lastHeavy = now
-                        act(.cpu, options.cpu, item.key, item.value, "会话持续占满处理器，该进程占用最多")
+                        act(.cpu, options.cpu, item.key, item.value, Recorded.L("会话持续占满处理器，该进程占用最多"))
                     }
                 }
             } else if busy.since == nil { announcedCPU = false }
@@ -491,7 +507,7 @@ final class Watchdog {
                     result.notices.append(Notice(finding: .gpu(percent: percent, span: graphics.lasted(now))))
                     let load = families.mapValues { $0.reduce(0.0) { $0 + $1.gpu } }
                     if let item = load.filter({ $0.value > 0 }).max(by: { $0.value < $1.value })?.key {
-                        act(.gpu, options.gpu, item, families[item]!.filter { $0.gpu >= 10 }, "会话持续占满图形处理器，该进程占用最多")
+                        act(.gpu, options.gpu, item, families[item]!.filter { $0.gpu >= 10 }, Recorded.L("会话持续占满图形处理器，该进程占用最多"))
                     }
                 }
             } else if graphics.since == nil { announcedGraphics = false }

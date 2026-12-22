@@ -13,7 +13,7 @@ mod usage_rollup;
 #[cfg(test)]
 mod tests;
 
-use crate::error::AppError;
+use crate::error::{tr, AppError};
 use rusqlite::{Connection, OpenFlags};
 use std::ops::Deref;
 use std::path::Path;
@@ -167,8 +167,8 @@ impl Database {
             let version = Self::get_user_version(&conn)?;
             if version > SCHEMA_VERSION {
                 // 先检查再建表：较新版本留下的库不能改动
-                return Err(AppError::Database(format!(
-                    "数据库版本过新（{version}），当前应用仅支持 {SCHEMA_VERSION}，请升级应用后再尝试。"
+                return Err(AppError::Database(tr!(
+                    "数据库版本过新（{version}），当前应用仅支持 {SCHEMA_VERSION}，请升级应用后再尝试。", "The database is from a newer version ({version}); this app supports up to {SCHEMA_VERSION}. Update the app and try again."
                 )));
             }
         }
@@ -317,15 +317,26 @@ impl Database {
     /// 回收全部空闲页。`PRAGMA incremental_vacuum` 每释放一页产出一行结果，
     /// 必须把结果读完才会回收完；`execute_batch` 只 step 一次，只能回收 1 页。
     pub(crate) fn incremental_vacuum_on_conn(conn: &Connection) -> Result<(), AppError> {
-        let mut stmt = conn
-            .prepare("PRAGMA incremental_vacuum;")
-            .map_err(|e| AppError::Database(format!("执行 incremental_vacuum 失败: {e}")))?;
-        let mut rows = stmt
-            .query([])
-            .map_err(|e| AppError::Database(format!("执行 incremental_vacuum 失败: {e}")))?;
+        let mut stmt = conn.prepare("PRAGMA incremental_vacuum;").map_err(|e| {
+            AppError::Database(tr!(
+                "执行 incremental_vacuum 失败: {e}",
+                "Couldn’t run incremental_vacuum: {e}"
+            ))
+        })?;
+        let mut rows = stmt.query([]).map_err(|e| {
+            AppError::Database(tr!(
+                "执行 incremental_vacuum 失败: {e}",
+                "Couldn’t run incremental_vacuum: {e}"
+            ))
+        })?;
         while rows
             .next()
-            .map_err(|e| AppError::Database(format!("执行 incremental_vacuum 失败: {e}")))?
+            .map_err(|e| {
+                AppError::Database(tr!(
+                    "执行 incremental_vacuum 失败: {e}",
+                    "Couldn’t run incremental_vacuum: {e}"
+                ))
+            })?
             .is_some()
         {}
         Ok(())

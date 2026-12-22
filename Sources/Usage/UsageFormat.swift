@@ -85,14 +85,6 @@ enum UsageFormat {
         return (value * factor).rounded() / factor
     }
 
-    /// 大数字的中文写法：3.25 亿、48.2 万
-    static func tokensInWords(_ value: Int, decimals: Int = 1) -> String {
-        guard value > 0 else { return "0" }
-        if value >= 100_000_000 { return String(format: "%.2f 亿", Double(value) / 1e8) }
-        if value >= 10_000 { return String(format: "%.\(decimals)f 万", Double(value) / 1e4) }
-        return integer(value)
-    }
-
     /// rate 为 0–1；四舍五入到 100.0 时写作 100%。
     static func percent(_ rate: Double) -> String {
         let percent = max(0, min(100, rate * 100))
@@ -105,12 +97,12 @@ enum UsageFormat {
 
     /// 1.9 秒、2 分 5 秒
     static func seconds(_ value: Double) -> String {
-        value < 60 ? String(format: value < 10 ? "%.1f 秒" : "%.0f 秒", value) : "\(Int(value) / 60) 分 \(Int(value) % 60) 秒"
+        value < 60 ? L("\(String(format: value < 10 ? "%.1f" : "%.0f", value)) 秒", "用时") : L("\(Int(value) / 60) 分 \(Int(value) % 60) 秒")
     }
 
     static func firstToken(_ milliseconds: Double?) -> String? {
         guard let milliseconds, milliseconds >= 0 else { return nil }
-        return String(format: "%.1fs", milliseconds / 1000)
+        return L("\(String(format: "%.1f", milliseconds / 1000))s")
     }
 
     /// 汇总速度：总输出 ÷ 总时长。
@@ -121,10 +113,10 @@ enum UsageFormat {
 
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
-        if minutes < 1 { return "刚刚" }
-        if minutes < 60 { return "\(minutes) 分钟前" }
-        if minutes < 1440 { return "\(minutes / 60) 小时前" }
-        return "\(minutes / 1440) 天前"
+        if minutes < 1 { return L("刚刚") }
+        if minutes < 60 { return L("\(minutes) 分钟前") }
+        if minutes < 1440 { return L("\(minutes / 60) 小时前") }
+        return L("\(minutes / 1440) 天前")
     }
 }
 

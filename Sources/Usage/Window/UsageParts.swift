@@ -56,10 +56,10 @@ struct UsageTable: View {
         let flat = shown.flatMap { row in [row] + (collapsed.contains(row.id) ? [] : row.children.sorted(by: before)) } + (earlier.map { [$0] } ?? [])
         VStack(spacing: 0) {
             DataTable(columns: columns, rows: flat, order: Binding(get: { order }, set: { orders[listing] = $0 }), isChild: \.isChild, tap: tap)
-            if sorted.isEmpty { Text("没有匹配的会话").foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 40) }
+            if sorted.isEmpty { Text(L("没有匹配的会话")).foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 40) }
             if sorted.count > limit {
                 Rule()
-                Button("显示其余 \(sorted.count - limit) 项") { limit = .max }.buttonStyle(QuietButtonStyle()).foregroundStyle(.muted).padding(.vertical, 6)
+                Button(L("显示其余 \(UsageFormat.integer(sorted.count - limit)) 项")) { limit = .max }.buttonStyle(QuietButtonStyle()).foregroundStyle(.muted).padding(.vertical, 6)
             }
         }
     }
@@ -84,12 +84,13 @@ struct UsageTable: View {
     }
 
     private var columns: [DataColumn<Row>] {
+        let english = Language.current == .english // 英文的表头较长
         let money = model.store.settings.money, total = max(rows.reduce(0) { $0 + $1.tokens }, 1)
-        var list = [DataColumn<Row>("name", listing.title, width: listing == .sessions ? 236 : 210, sorts: true) { name($0) }]
-        if listing == .sessions { list.append(.init("last", "最近使用", width: 96, sorts: true) { Text($0.isRest ? "—" : UsageDates.moment($0.last)).foregroundStyle(.muted) }) }
+        var list = [DataColumn<Row>("name", listing.heading, width: listing == .sessions ? 236 : 210, sorts: true) { name($0) }]
+        if listing == .sessions { list.append(.init("last", L("最近使用"), width: 96, sorts: true) { Text($0.isRest ? "—" : UsageDates.moment($0.last)).foregroundStyle(.muted) }) }
         list.append(.init("tokens", "Tokens", width: 66, sorts: true) { Text(UsageFormat.tokens($0.tokens)).fontWeight($0.isChild ? .regular : .medium).help(UsageFormat.integer($0.tokens)) })
         if listing != .sessions {
-            list.append(.init("share", "占比", width: 96, help: "占所选范围内 Tokens 的比例。") { row in
+            list.append(.init("share", L("占比"), width: 96, help: L("占所选范围内 Tokens 的比例。")) { row in
                 let share = Double(row.tokens) / Double(total)
                 HStack(spacing: 8) {
                     Capsule().fill(tones.track).frame(width: Layout.size(40), height: 4)
@@ -99,15 +100,15 @@ struct UsageTable: View {
             })
         }
         list += [
-            .init("cost", "费用", width: 84, sorts: true) { cost($0, money) },
-            .init("requests", "请求", width: 58, sorts: true) { Text(UsageFormat.integer($0.requests)) },
-            .init("hitRate", "命中率", width: 58, help: "命中缓存的输入占全部输入的比例。", sorts: true) { Text($0.cacheable > 0 ? UsageFormat.percent(Double($0.cached) / Double($0.cacheable)) : "—") },
-            .init("speed", "TPS", width: 72, help: "每秒输出的 Token：总输出 ÷ 总耗时。带约等号的由会话日志的时间戳推算；没有计时的写“—”。", sorts: true) { row in
+            .init("cost", L("费用"), width: 84, sorts: true) { cost($0, money) },
+            .init("requests", L("请求"), width: english ? 66 : 58, sorts: true) { Text(UsageFormat.integer($0.requests)) },
+            .init("hitRate", L("命中率"), width: english ? 80 : 58, help: L("命中缓存的输入占全部输入的比例。"), sorts: true) { Text($0.cacheable > 0 ? UsageFormat.percent(Double($0.cached) / Double($0.cacheable)) : "—") },
+            .init("speed", "TPS", width: 72, help: L("每秒输出的 Token：总输出 ÷ 总耗时。带约等号的由会话日志的时间戳推算；没有计时的写“—”。"), sorts: true) { row in
                 if let speed = row.timing?.speed.flatMap({ UsageFormat.speed($0) }) {
                     Text((row.timing?.estimated == true ? "≈" : "") + speed) + Text(" tok/s").font(Layout.font(10)).foregroundStyle(.muted)
                 } else { Text("—").foregroundStyle(.faint) }
             },
-            .init("firstToken", "TTFT", width: 56, help: "从发出请求到收到首个 Token 的时间，取中位数。", sorts: true) { row in
+            .init("firstToken", "TTFT", width: 56, help: L("从发出请求到收到首个 Token 的时间，取中位数。"), sorts: true) { row in
                 if let first = UsageFormat.firstToken(row.timing?.firstTokenMs.map(Double.init)) { Text((row.timing?.estimated == true ? "≈" : "") + first) } else { Text("—").foregroundStyle(.faint) }
             },
         ]
@@ -122,12 +123,12 @@ struct UsageTable: View {
             if let note = row.note { Text(note).foregroundStyle(.muted) }
             if !row.children.isEmpty {
                 Image(systemName: "chevron.down").font(Layout.font(9, .semibold)).foregroundStyle(.muted).rotationEffect(.degrees(collapsed.contains(row.id) ? -90 : 0))
-                    .accessibilityLabel(collapsed.contains(row.id) ? "已收起" : "已展开")
+                    .accessibilityLabel(collapsed.contains(row.id) ? L("已收起") : L("已展开"))
             }
-            if row.running { Circle().fill(tones.running).frame(width: 6, height: 6).accessibilityLabel("运行中") }
+            if row.running { Circle().fill(tones.running).frame(width: 6, height: 6).accessibilityLabel(L("运行中")) }
         }
         .padding(.leading, row.isChild ? row.app == nil ? 16 : 39 : 0)
-        .help(row.isRest ? "超过明细保留天数的请求只保留每日合计，无法归到会话。保留天数可在用量设置中修改。" : "")
+        .help(row.isRest ? L("超过明细保留天数的请求只保留每日合计，无法归到会话。保留天数可在用量设置中修改。") : "")
     }
 
     private var rows: [Row] {
@@ -138,7 +139,7 @@ struct UsageTable: View {
             return groups.map { group in
                 let app = mixed ? group.app : nil, layer = model.color(of: group.model)
                 let children = group.efforts.map { item in
-                    Row(id: item.id, app: app, layer: layer, name: item.effort ?? "未记录 effort", tokens: item.tokens, requests: item.requests, cost: item.cost, cached: item.cached, cacheable: item.cacheable,
+                    Row(id: item.id, app: app, layer: layer, name: item.effort ?? L("未记录 effort"), tokens: item.tokens, requests: item.requests, cost: item.cost, cached: item.cached, cacheable: item.cacheable,
                         timing: model.timing("effort", item.app, item.model, item.effort ?? ""), unpriced: item.unpriced, isChild: true)
                 }
                 return Row(id: group.id, app: app, layer: layer, name: ModelName.display(group.model), tokens: group.tokens, requests: group.requests, cost: group.cost, cached: group.cached, cacheable: group.cacheable,
@@ -164,16 +165,16 @@ struct UsageTable: View {
     private var earlier: Row? {
         guard listing == .sessions, search.isEmpty, let totals = model.totals else { return nil }
         func rest(_ total: Int, _ path: KeyPath<SessionStats, Int>) -> Int { max(0, total - model.sessions.reduce(0) { $0 + $1[keyPath: path] }) }
-        let row = Row(id: "", name: "较早的用量", tokens: rest(totals.tokens, \.totalTokens), requests: rest(totals.requests, \.requestCount), cost: max(0, totals.cost - model.sessions.reduce(0) { $0 + $1.totalCost.value }),
+        let row = Row(id: "", name: L("较早的用量"), tokens: rest(totals.tokens, \.totalTokens), requests: rest(totals.requests, \.requestCount), cost: max(0, totals.cost - model.sessions.reduce(0) { $0 + $1.totalCost.value }),
                       cached: rest(totals.cached, \.cacheReadTokens), cacheable: rest(totals.cacheable, \.cacheableInputTokens), isRest: true)
         return row.requests > 0 ? row : nil
     }
 
     @ViewBuilder private func cost(_ row: Row, _ money: MoneyFormat) -> some View {
         if row.unpriced {
-            Button("设定价格", action: openPricing).buttonStyle(.plain).foregroundStyle(tones.accentText).help("此模型尚无价格，费用未计入")
+            Button(L("设定价格"), action: openPricing).buttonStyle(.plain).foregroundStyle(tones.accentText).help(L("此模型尚无价格，费用未计入"))
         } else {
-            Text(money.full(row.cost, digits: 2)).fontWeight(row.isChild ? .regular : .medium).help(MoneyFormat().full(row.cost, digits: 4) + " 美元")
+            Text(money.full(row.cost, digits: 2)).fontWeight(row.isChild ? .regular : .medium).help(L("\(MoneyFormat().full(row.cost, digits: 4)) 美元"))
         }
     }
 }

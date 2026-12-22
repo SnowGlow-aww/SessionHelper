@@ -11,18 +11,18 @@ enum MainPage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .usage: return "用量统计"
-        case .pricing: return "模型定价"
-        case .theme: return "主题"
-        case .menuBar: return "菜单栏"
-        case .panel: return "面板"
-        case .sessions: return "会话"
-        case .alerts: return "提醒"
-        case .performance: return "性能与干预"
-        case .usageSettings: return "用量"
-        case .phone: return "手机访问"
-        case .backup: return "备份"
-        case .general: return "通用"
+        case .usage: return L("用量统计")
+        case .pricing: return L("模型定价")
+        case .theme: return L("主题")
+        case .menuBar: return L("菜单栏")
+        case .panel: return L("面板")
+        case .sessions: return L("会话")
+        case .alerts: return L("提醒")
+        case .performance: return L("性能与干预")
+        case .usageSettings: return L("用量")
+        case .phone: return L("手机访问")
+        case .backup: return L("备份")
+        case .general: return L("通用")
         }
     }
 
@@ -47,11 +47,19 @@ enum MainPage: String, CaseIterable, Identifiable {
 /// 主窗口当前显示的页。
 @MainActor
 final class Navigation: ObservableObject {
-    @Published var page: MainPage { didSet { if page != oldValue, remembers { UserDefaults.standard.set(page.rawValue, forKey: Self.key) } } }
+    @Published var page: MainPage {
+        didSet {
+            guard page != oldValue else { return }
+            notice = nil
+            if remembers { UserDefaults.standard.set(page.rawValue, forKey: Self.key) }
+        }
+    }
     /// 用量页打开时只看的会话；nil 为全部
     @Published private(set) var session: String?
     /// 每次从面板打开某个会话时改变，使用量页重新建立
     @Published private(set) var request = 0
+    /// 导出、导入设置与恢复默认之后的说明，离开该页即清除。语言随之改变时页面会重建，因此不存于页面之中
+    @Published var notice: String?
     private let remembers: Bool
     private static let key = "windowPage"
 
@@ -63,6 +71,7 @@ final class Navigation: ObservableObject {
     func open(_ page: MainPage, session: String? = nil) {
         if page == .usage, session != nil || self.session != nil { self.session = session; request += 1 }
         self.page = page
+        notice = nil
     }
 }
 
@@ -120,7 +129,7 @@ struct MainWindow: View {
         case .usageSettings: UsageSettingsView(store: app.usage) { navigation.page = .pricing }
         case .phone: PhoneSettings(settings: settings, phone: app.phone)
         case .backup: BackupSettings(settings: settings, backup: app.backup)
-        case .general: GeneralSettings(settings: settings, usage: app.usage)
+        case .general: GeneralSettings(settings: settings, navigation: navigation, usage: app.usage)
         case .usage, .pricing: EmptyView()
         }
     }
@@ -137,7 +146,7 @@ private struct Sidebar: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 20, height: 20).accessibilityHidden(true)
-                Text("SessionHelper").font(Layout.font(13, .semibold)).lineLimit(1)
+                Text("Sessions Helper").font(Layout.font(13, .semibold)).lineLimit(1)
             }
             // 窗口的关闭等按钮在其上方
             .padding(.leading, 8).padding(.top, 48).padding(.bottom, 14)
@@ -145,25 +154,26 @@ private struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(MainPage.tools) { row($0) }
-                    Text("设置").font(Layout.font(11)).foregroundStyle(.muted).padding(.leading, 10).padding(.top, 20).padding(.bottom, 5)
+                    Text(L("设置")).font(Layout.font(11)).foregroundStyle(.muted).padding(.leading, 10).padding(.top, 20).padding(.bottom, 5)
                     ForEach(MainPage.settings) { row($0) }
                 }
                 .slide(page, among: MainPage.allCases, in: space) { tones.inner.fill(tones.selection) }
             }
             .scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                Text("版本 \(version)").font(Layout.font(11)).foregroundStyle(.faint).padding(.leading, 10)
+                Text(L("版本 \(version)")).font(Layout.font(11)).foregroundStyle(.faint).padding(.leading, 10)
             }
         }
         .padding(.horizontal, 10).padding(.bottom, 14)
-        .frame(width: Layout.size(160))
+        // 英文以“Performance & Actions”为准，其中的边距不随字号变化
+        .frame(width: Language.current == .chinese ? Layout.size(160) : 66 + Layout.size(154))
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
         .glass(RoundedRectangle(cornerRadius: tones.corner + 4, style: .continuous), tones)
         .padding(.leading, 10).padding(.vertical, 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("导航")
+        .accessibilityLabel(L("导航"))
     }
 
     private func row(_ item: MainPage) -> some View {
@@ -200,7 +210,7 @@ final class Windows: NSObject, NSWindowDelegate {
     static func make(_ content: some View) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: true)
-        window.title = "SessionHelper"
+        window.title = "Sessions Helper"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -215,8 +225,8 @@ final class Windows: NSObject, NSWindowDelegate {
         return window
     }
 
-    /// 正在显示弹窗：此时不可更换其下的页面，以免丢失弹窗中未保存的内容
-    var hasSheet: Bool { window?.attachedSheet != nil }
+    /// 正在显示弹窗：此时不可更换其下的页面，以免丢失弹窗中未保存的内容。测试时替换
+    static var hasSheet: () -> Bool = { NSApplication.shared.windows.contains { $0.attachedSheet != nil } }
 
     func show(@ViewBuilder content: () -> some View) {
         let window = window ?? {

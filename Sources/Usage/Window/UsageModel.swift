@@ -6,12 +6,12 @@ enum UsageMetric: String, CaseIterable {
     var title: String {
         switch self {
         case .tokens: return "Tokens"
-        case .cost: return "费用"
-        case .requests: return "请求"
-        case .hitRate: return "缓存命中率"
+        case .cost: return L("费用")
+        case .requests: return L("请求")
+        case .hitRate: return L("缓存命中率")
         case .speed: return "TPS"
         case .firstToken: return "TTFT"
-        case .duration: return "单次耗时"
+        case .duration: return L("单次耗时")
         }
     }
 
@@ -123,7 +123,7 @@ final class UsageModel: ObservableObject {
     /// 重新读取。已有内容在新结果到达前保持不变，避免闪动。
     func reload() {
         guard let client = store.client else {
-            problem = store.problem ?? "用量数据库不可用"
+            problem = store.problem ?? L("用量数据库不可用")
             return
         }
         listTask?.cancel()
@@ -152,7 +152,7 @@ final class UsageModel: ObservableObject {
                 if let chosen = self.selection, !list.contains(where: { $0.sessionId == chosen }) { self.selection = nil } else { self.loadDetail() }
             } catch {
                 guard let self, !Task.isCancelled else { return }
-                self.problem = "读取用量失败：\(error.localizedDescription)"
+                self.problem = L("读取用量失败：\(error.localizedDescription)")
                 self.loading = false
             }
         }
@@ -183,7 +183,7 @@ final class UsageModel: ObservableObject {
                 self.rebuild()
             } catch {
                 guard let self, !Task.isCancelled else { return }
-                self.problem = "读取用量失败：\(error.localizedDescription)"
+                self.problem = L("读取用量失败：\(error.localizedDescription)")
             }
         }
     }
@@ -192,7 +192,7 @@ final class UsageModel: ObservableObject {
 
     /// 图中单独着色的模型数；其余合为“其他”
     static let shownModels = 6
-    static let others = "其他"
+    nonisolated static var others: String { L("其他") }
 
     private func rebuild() {
         var combined: [String: Combination] = [:]
@@ -237,9 +237,9 @@ final class UsageModel: ObservableObject {
 
     /// 图中每一段的长短
     var unit: String {
-        guard let first = bars.first, bars.count > 1, let a = Int(first.id), let b = Int(bars[1].id) else { return "合计" }
+        guard let first = bars.first, bars.count > 1, let a = Int(first.id), let b = Int(bars[1].id) else { return L("合计") }
         let days = Double(b - a) / 86400
-        return days < 0.9 ? "按小时" : days < 2 ? "按天" : days < 20 ? "按周" : "按月"
+        return days < 0.9 ? L("按小时") : days < 2 ? L("按天") : days < 20 ? L("按周") : L("按月")
     }
 
     func color(of model: String) -> Int { groups.firstIndex(of: model) ?? max(0, groups.count - 1) }
@@ -273,7 +273,7 @@ final class UsageModel: ObservableObject {
     // MARK: 列表
 
     func name(of session: SessionStats) -> String {
-        names[session.sessionId]?.name ?? "未命名会话 · \(UsageDates.day(session.firstAt))"
+        names[session.sessionId]?.name ?? L("未命名会话 · \(UsageDates.day(session.firstAt))")
     }
 
     func text(_ value: Double) -> String { metric.additive.text(value, store.settings.money) }
@@ -424,18 +424,31 @@ enum UsageDates {
 
     static func label(_ date: Date, _ unit: UsageBuckets.Unit, today: Date, _ calendar: Calendar) -> (String, String) {
         let c = calendar.dateComponents([.year, .month, .day, .hour, .weekday], from: date)
-        let day = "\(c.month!) 月 \(c.day!) 日", weekday = "周" + ["日", "一", "二", "三", "四", "五", "六"][c.weekday! - 1]
+        let month = month(c.month!), day = L("\(month) 月 \(c.day!) 日"), english = Language.current == .english
         switch unit {
-        case .hour: return (String(format: "%02d:00", c.hour!), "\(day) " + String(format: "%02d:00", c.hour!))
-        case .day: return (calendar.isDate(date, inSameDayAs: today) ? "今天" : "\(c.month!)/\(c.day!)", "\(day) \(weekday)")
-        case .week: return ("\(c.month!)/\(c.day!)", "\(day)起的一周")
-        case .month: return ("\(c.month!) 月", "\(c.year!) 年 \(c.month!) 月")
+        case .hour:
+            let clock = String(format: "%02d:00", c.hour!)
+            return (clock, day + (english ? ", " : " ") + clock)
+        case .day:
+            let weekday = names.shortWeekdaySymbols[c.weekday! - 1]
+            return (calendar.isDate(date, inSameDayAs: today) ? L("今天") : "\(c.month!)/\(c.day!)", english ? "\(weekday), \(day)" : "\(day) \(weekday)")
+        case .week: return ("\(c.month!)/\(c.day!)", L("\(day)起的一周"))
+        case .month: return (L("\(month) 月"), L("\(c.year!) 年 \(month) 月"))
         }
     }
 
+    /// 星期与月份的名称
+    private static var names: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Language.current.locale
+        return calendar
+    }
+    /// 中文为数字，英文为缩写
+    private static func month(_ number: Int) -> String { Language.current == .english ? names.shortMonthSymbols[number - 1] : String(number) }
+
     static func day(_ seconds: Int) -> String {
         let c = Calendar.current.dateComponents([.month, .day], from: Date(timeIntervalSince1970: TimeInterval(seconds)))
-        return "\(c.month!) 月 \(c.day!) 日"
+        return L("\(month(c.month!)) 月 \(c.day!) 日")
     }
 
     static func moment(_ seconds: Int) -> String {

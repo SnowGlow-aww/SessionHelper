@@ -23,7 +23,7 @@ struct UsagePanelTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Segments(label: "时间范围", items: Self.ranges.map { .init(value: $0, title: ["当天", "7 天", "30 天", "全部"][Self.ranges.firstIndex(of: $0)!]) }, selection: $model.range, fills: true)
+            Segments(label: L("时间范围"), items: Self.ranges.map { .init(value: $0, title: [L("当天"), L("7 天"), L("30 天"), L("全部")][Self.ranges.firstIndex(of: $0)!]) }, selection: $model.range, fills: true)
             if let problem = store.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(2).padding(.horizontal, 4)
             }
@@ -32,15 +32,15 @@ struct UsagePanelTab: View {
                 if totals.requests > 0 { trend }
                 if !unpriced.isEmpty {
                     HStack(spacing: 8) {
-                        Text("\(unpriced.joined(separator: "、"))尚无价格，费用未计入").font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(1).truncationMode(.middle)
+                        Text(L("\(unpriced.joined(separator: L("、")))尚无价格，费用未计入")).font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
-                        Button("设定价格", action: openPricing).controlSize(.small).fixedSize()
+                        Button(L("设定价格"), action: openPricing).controlSize(.small).fixedSize()
                     }
                     .padding(.horizontal, 4)
                 }
                 list
             } else {
-                Text(model.problem ?? "正在读取…").foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 60)
+                Text(model.problem ?? L("正在读取…")).foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 60)
             }
         }
         .onAppear { if panel.visible || store.client?.backend is DemoBackend { model.reload() } }
@@ -53,12 +53,12 @@ struct UsagePanelTab: View {
         let totals = facts.totals, empty = totals.requests == 0
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
-                StatTile(title: "Tokens", value: facts.value(.tokens), detail: empty ? nil : "输出 \(facts.tokens(totals.output))").help(facts.explain(.tokens))
-                StatTile(title: "费用", value: facts.value(.cost), detail: empty ? nil : "每次 \(facts.average)").help(facts.explain(.cost))
-                StatTile(title: "请求", value: facts.value(.requests), detail: empty ? nil : "每次 \(facts.value(.duration))").help(facts.explain(.requests))
+                StatTile(title: "Tokens", value: facts.value(.tokens), detail: empty ? nil : L("输出 \(facts.tokens(totals.output))")).help(facts.explain(.tokens))
+                StatTile(title: L("费用"), value: facts.value(.cost), detail: empty ? nil : L("每次 \(facts.average)")).help(facts.explain(.cost))
+                StatTile(title: L("请求"), value: facts.value(.requests), detail: empty ? nil : L("每次 \(facts.value(.duration))")).help(facts.explain(.requests))
             }
             HStack(spacing: 8) {
-                StatTile(title: "缓存命中率", value: facts.value(.hitRate)).help(facts.explain(.hitRate))
+                StatTile(title: L("缓存命中率"), value: facts.value(.hitRate)).help(facts.explain(.hitRate))
                 StatTile(title: "TPS", value: facts.figure(.speed, AnyShapeStyle(tones.text))).help(facts.explain(.speed))
                 StatTile(title: "TTFT", value: facts.figure(.firstToken, AnyShapeStyle(tones.text))).help(facts.explain(.firstToken))
             }
@@ -71,7 +71,7 @@ struct UsagePanelTab: View {
             HStack(spacing: 8) {
                 Text(model.unit).font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1)
                 Spacer(minLength: 0)
-                Segments(label: "走势图的指标", items: Self.metrics.map { .init(value: $0, title: $0 == .hitRate ? "命中率" : $0.title) }, selection: $model.metric, compact: true)
+                Segments(label: L("走势图的指标"), items: Self.metrics.map { .init(value: $0, title: $0 == .hitRate ? L("命中率") : $0.title) }, selection: $model.metric, compact: true)
             }
             UsageTrend(bars: model.bars, groups: model.groups, metric: model.metric, money: store.settings.money, style: store.settings.trendChart, height: 138, showsLegend: false)
         }
@@ -86,7 +86,7 @@ struct UsagePanelTab: View {
         let groups = model.modelGroups, mixed = Set(groups.map(\.app)).count > 1
         return VStack(spacing: 0) {
             if groups.isEmpty {
-                Text(store.syncing && store.lastSync == nil ? "正在首次扫描会话日志，可能需要一两分钟…" : "所选范围内暂无用量").foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 40)
+                Text(store.syncing && store.lastSync == nil ? L("正在首次扫描会话日志，可能需要一两分钟…") : L("所选范围内暂无用量")).foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 40)
             }
             ForEach(Array(groups.prefix(Self.shown).enumerated()), id: \.element.id) { index, group in
                 let several = group.efforts.count > 1, open = expanded.contains(group.id)
@@ -105,12 +105,12 @@ struct UsagePanelTab: View {
                     .padding(.horizontal, Layout.inset).frame(height: Layout.size(30)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(several ? open ? "已展开" : "已收起" : "")
+                .accessibilityValue(several ? open ? L("已展开") : L("已收起") : "")
                 if several, open {
                     VStack(spacing: 0) {
                         ForEach(group.efforts) { item in
                             HStack(spacing: 7) {
-                                Text(item.effort ?? "未记录 effort")
+                                Text(item.effort ?? L("未记录 effort"))
                                 Spacer(minLength: 8)
                                 amounts(item.tokens, item.cost)
                             }
@@ -147,7 +147,7 @@ struct TodayUsage: View {
     var body: some View {
         Group {
             if !store.settings.todayItems.isEmpty, let summary {
-                Text("今日  " + store.settings.todayItems.map { text($0, summary) }.joined(separator: "  ·  ")).font(Layout.font(12)).monospacedDigit().foregroundStyle(.muted).lineLimit(1)
+                Text(L("今日  \(store.settings.todayItems.map { text($0, summary) }.joined(separator: "  ·  "))")).font(Layout.font(12)).monospacedDigit().foregroundStyle(.muted).lineLimit(1)
             } else {
                 Color.clear.frame(width: 0, height: 0)
             }
@@ -162,8 +162,8 @@ struct TodayUsage: View {
         switch item {
         case .cost: return store.settings.money.full(s.totalCost.value, digits: 2)
         case .tokens: return UsageFormat.tokens(s.realTotalTokens) + " Tokens"
-        case .requests: return UsageFormat.integer(s.totalRequests) + " 次请求"
-        case .hitRate: return "缓存命中 " + UsageFormat.percent(s.cacheHitRate)
+        case .requests: return L("\(UsageFormat.integer(s.totalRequests)) 次请求")
+        case .hitRate: return L("缓存命中 \(UsageFormat.percent(s.cacheHitRate))")
         }
     }
 }

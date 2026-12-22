@@ -1,6 +1,6 @@
 //! SessionHelper 的用量统计核心库，移植自 cc-switch（MIT）。
 //!
-//! 对外只有 `include/usage_core.h` 声明的三个 C 函数，见 [`ffi`]；命令的名称、参数和返回值
+//! 对外只有 `include/usage_core.h` 声明的四个 C 函数，见 [`ffi`]；命令的名称、参数和返回值
 //! 与 cc-switch 的 Tauri 命令一致，见 [`commands`]。模块划分沿用上游的目录结构。
 
 pub mod commands;

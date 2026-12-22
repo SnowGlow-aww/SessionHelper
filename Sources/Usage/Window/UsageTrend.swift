@@ -24,15 +24,16 @@ struct UsageMetrics: View {
                 HStack(spacing: 0) { ForEach(Self.main[start..<min(start + columns, Self.main.count)], id: \.self) { cell($0, facts) } }
             }
             if showsMore {
-                let parts = [("新增输入", facts.tokens(totals.fresh), UsageFormat.integer(totals.fresh)), ("输出", facts.tokens(totals.output), UsageFormat.integer(totals.output)),
-                             ("缓存写入", facts.tokens(totals.written), UsageFormat.integer(totals.written)), ("缓存命中", facts.tokens(totals.cached), UsageFormat.integer(totals.cached)),
-                             ("单次耗时", facts.value(.duration), facts.explain(.duration)), ("每次费用", facts.average, "平均每次请求的费用")]
+                let parts: [(UsageMetric?, String, String, String)] = [(nil, L("新增输入"), facts.tokens(totals.fresh), UsageFormat.integer(totals.fresh)), (nil, L("输出"), facts.tokens(totals.output), UsageFormat.integer(totals.output)),
+                             (nil, L("缓存写入"), facts.tokens(totals.written), UsageFormat.integer(totals.written)), (nil, L("缓存命中"), facts.tokens(totals.cached), UsageFormat.integer(totals.cached)),
+                             (.duration, L("单次耗时"), facts.value(.duration), facts.explain(.duration)), (nil, L("每次费用"), facts.average, L("平均每次请求的费用"))]
                 VStack(spacing: 0) {
                     ForEach(Array(stride(from: 0, to: parts.count, by: columns)), id: \.self) { start in
                         Rule().padding(.horizontal, 18)
                         HStack(spacing: 0) {
                             ForEach(start..<min(start + columns, parts.count), id: \.self) { index in
-                                if parts[index].0 == "单次耗时" { small(.duration, parts[index]) } else { small(nil, parts[index]) }
+                                let (item, title, value, help) = parts[index]
+                                small(item, title, value, help)
                             }
                         }
                     }
@@ -49,7 +50,7 @@ struct UsageMetrics: View {
                     .frame(width: 26, height: 26).contentShape(Circle()).glass(tones.pill, tones, interactive: true)
             }
             .buttonStyle(.plain).offset(y: 13)
-            .help(showsMore ? "收起" : "更多指标").accessibilityLabel("更多指标").accessibilityValue(showsMore ? "已展开" : "已收起")
+            .help(showsMore ? L("收起") : L("更多指标")).accessibilityLabel(L("更多指标")).accessibilityValue(showsMore ? L("已展开") : L("已收起"))
         }
         .zIndex(1)
         .onAppear { if !Self.main.contains(metric) { showsMore = true } }
@@ -81,16 +82,16 @@ struct UsageMetrics: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    @ViewBuilder private func small(_ item: UsageMetric?, _ part: (String, String, String)) -> some View {
+    @ViewBuilder private func small(_ item: UsageMetric?, _ title: String, _ value: String, _ help: String) -> some View {
         let label = VStack(alignment: .leading, spacing: 2) {
-            Text(part.0).font(Layout.font(11)).foregroundStyle(.muted)
-            Text(part.1).font(Layout.font(13, .semibold)).monospacedDigit().foregroundStyle(item != nil && item == metric ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).minimumScaleFactor(0.7)
+            Text(title).font(Layout.font(11)).foregroundStyle(.muted)
+            Text(value).font(Layout.font(13, .semibold)).monospacedDigit().foregroundStyle(item != nil && item == metric ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).minimumScaleFactor(0.7)
         }
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 18).padding(.trailing, 8).padding(.top, 11).padding(.bottom, 14)
-        .help(part.2)
+        .help(help)
         if let item {
             Button { metric = item } label: { label.slideAnchor(item, in: space).contentShape(Rectangle()) }.buttonStyle(.plain)
                 .accessibilityAddTraits(metric == item ? .isSelected : [])
@@ -133,19 +134,20 @@ struct UsageFacts {
 
     func explain(_ item: UsageMetric) -> String {
         switch item {
-        case .tokens: return UsageFormat.integer(totals.tokens) + "\n新增输入、输出、缓存写入与缓存命中之和"
-        case .cost: return money.full(totals.cost, digits: 2) + (totals.requests > 0 ? "\n平均每次 \(money.full(totals.cost / Double(totals.requests), digits: 4))" : "") + "\n按各模型的 API 单价估算"
-        case .requests: return "发往模型的请求数"
-        case .hitRate: return "命中缓存的输入占全部输入的比例"
-        case .speed: return "每秒输出的 Token：总输出 ÷ 总耗时，只计输出较多的请求" + basis
-        case .firstToken: return "从发出请求到收到首个 Token 的时间，取中位数" + basis
-        case .duration: return "单次请求从发出到结束的时间，取中位数" + basis
+        case .tokens: return UsageFormat.integer(totals.tokens) + "\n" + L("新增输入、输出、缓存写入与缓存命中之和")
+        case .cost: return money.full(totals.cost, digits: 2) + (totals.requests > 0 ? "\n" + L("平均每次 \(money.full(totals.cost / Double(totals.requests), digits: 4))") : "") + "\n" + L("按各模型的 API 单价估算")
+        case .requests: return L("发往模型的请求数")
+        case .hitRate: return L("命中缓存的输入占全部输入的比例")
+        case .speed: return L("每秒输出的 Token：总输出 ÷ 总耗时，只计输出较多的请求") + basis
+        case .firstToken: return L("从发出请求到收到首个 Token 的时间，取中位数") + basis
+        case .duration: return L("单次请求从发出到结束的时间，取中位数") + basis
         }
     }
 
     private var basis: String {
         guard let timing else { return "" }
-        return "\n依据 \(UsageFormat.integer(timing.durationSamples)) 次请求" + (timing.estimated ? "，由会话日志的时间戳推算，与实际略有出入" : "") + "。只含仍保留明细的请求"
+        let count = UsageFormat.integer(timing.durationSamples)
+        return "\n" + (timing.estimated ? L("依据 \(count) 次请求，由会话日志的时间戳推算，与实际略有出入。只含仍保留明细的请求") : L("依据 \(count) 次请求。只含仍保留明细的请求"))
     }
 }
 
@@ -185,13 +187,13 @@ struct UsageTrend: View {
         let smooth = style == .area && bars.count > 1
         return Chart(marks(floor)) { mark in
             if smooth {
-                AreaMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), series: .value("层", mark.series))
+                AreaMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), series: .value("层", mark.series)) // 不译
                     .foregroundStyle(tones.series(mark.layer).opacity(0.24)).interpolationMethod(.monotone)
-                LineMark(x: .value("时段", mark.x), y: .value("止", mark.to), series: .value("层", mark.series))
+                LineMark(x: .value("时段", mark.x), y: .value("止", mark.to), series: .value("层", mark.series)) // 不译
                     .foregroundStyle(tones.series(mark.layer)).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round)).interpolationMethod(.monotone)
             } else if mark.to > mark.from {
                 let width = max(1, min(42, step * 0.7)), radius = mark.isTop ? min(6, width / 2.5) : 0
-                BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(width))
+                BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(width)) // 不译
                     .foregroundStyle(tones.series(mark.layer))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous))
             }
@@ -221,8 +223,8 @@ struct UsageTrend: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isImage)
-        .accessibilityLabel("\(metric.title)走势图")
-        .accessibilityValue(bars.max { (top($0) ?? 0) < (top($1) ?? 0) }.map { "最高为 \(metric.describe($0, money))，\($0.title)" } ?? "暂无数据")
+        .accessibilityLabel(L("\(metric.title)走势图"))
+        .accessibilityValue(bars.max { (top($0) ?? 0) < (top($1) ?? 0) }.map { L("最高为 \(metric.describe($0, money))，\($0.title)") } ?? L("暂无数据"))
     }
 
     /// 以显示的币种与单位计的高度；没有数据时为 nil
@@ -373,7 +375,7 @@ enum UsageAxis {
         case .cost: return value >= 10_000 ? money.currency.symbol + quantity(value) : money.tick(value)
         case .hitRate: return MoneyFormat.trimmed(value * 100, digits: 1) + "%"
         case .tokens, .requests, .speed: return quantity(value)
-        case .firstToken, .duration: return value >= 60 ? MoneyFormat.trimmed(value / 60, digits: 1) + " 分" : MoneyFormat.trimmed(value, digits: 1) + " 秒"
+        case .firstToken, .duration: return value >= 60 ? L("\(MoneyFormat.trimmed(value / 60, digits: 1)) 分", "用时") : L("\(MoneyFormat.trimmed(value, digits: 1)) 秒", "用时")
         }
     }
 }

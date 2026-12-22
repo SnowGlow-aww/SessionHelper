@@ -1,6 +1,6 @@
 import Foundation
 
-/// 虚构的会话，用于界面截图与测试。
+/// 虚构的会话，用于界面截图与测试；名称取当前语言。
 enum DemoSessions {
     static func snapshot(now: Date = Date()) -> Snapshot {
         func use(_ model: String, _ effort: String) -> ModelUse { ModelUse(model: model, effort: effort) }
@@ -10,17 +10,19 @@ enum DemoSessions {
         }
         let opus = use("claude-opus-5-6", "xhigh"), haiku = use("claude-haiku-5-5", "high"), neon = use("gemini-4-neon", "high"), codex = use("gpt-5-codex", "high")
         return Snapshot(sessions: [
-            SessionInfo(id: "1", tool: .claude, pid: 4101, name: "重构登录流程", state: .busy, stateSince: ago(48), use: opus, ultracode: true, workflows: [
+            SessionInfo(id: "1", tool: .claude, pid: 4101, name: L("重构登录流程"), state: .busy, stateSince: ago(48), use: opus, ultracode: true, workflows: [
                 WorkflowInfo(id: "w1", name: "auth-review", running: [
-                    agent("审查：会话续期", "审查", opus, 12), agent("审查：权限边界", "审查", opus, 12), agent("核实：令牌过期", "核实", haiku, 3), agent("核实：并发登录", "核实", haiku, 2),
+                    agent(L("审查：会话续期"), L("审查"), opus, 12), agent(L("审查：权限边界"), L("审查"), opus, 12), agent(L("核实：令牌过期"), L("核实"), haiku, 3), agent(L("核实：并发登录"), L("核实"), haiku, 2),
                 ], finished: 6, failed: 0, startedAt: ago(21)),
             ], agents: []),
-            SessionInfo(id: "2", tool: .claude, pid: 4102, name: "文档站改版", state: .background, stateSince: ago(9), use: use("claude-sonnet-5-6", "medium"), ultracode: false, commands: 1, workflows: [], agents: [
-                agent("整理旧版链接", nil, haiku, 14), agent("核对重定向表", nil, haiku, 6, parent: "整理旧版链接", depth: 1), agent("检查示例代码", nil, opus, 26, quiet: 13),
+            SessionInfo(id: "2", tool: .claude, pid: 4102, name: L("文档站改版"), state: .background, stateSince: ago(9), use: use("claude-sonnet-5-6", "medium"), ultracode: false, commands: 1, workflows: [], agents: [
+                agent(L("整理旧版链接"), nil, haiku, 14), agent(L("核对重定向表"), nil, haiku, 6, parent: L("整理旧版链接"), depth: 1), agent(L("检查示例代码"), nil, opus, 26, quiet: 13),
             ]),
-            SessionInfo(id: "3", tool: .codex, pid: 4103, name: "修复分页边界", state: .waiting, stateSince: ago(2), use: codex, waitingFor: "permission", workflows: [], agents: []),
-            SessionInfo(id: "4", tool: .antigravity, pid: 4104, name: "图表配色方案", state: .busy, stateSince: ago(4), use: neon, ultracode: false, workflows: [], agents: [agent("收集对比度数据", nil, neon, 3)]),
-            SessionInfo(id: "5", tool: .claude, pid: 4105, name: "依赖升级", state: .idle, stateSince: ago(75), use: use("claude-opus-5-6", "high"), ultracode: false, workflows: [], agents: []),
+            SessionInfo(id: "3", tool: .codex, pid: 4103, name: L("修复分页边界"), state: .waiting, stateSince: ago(2), use: codex, waitingFor: "permission", workflows: [], agents: []),
+            SessionInfo(id: "4", tool: .antigravity, pid: 4104, name: L("图表配色方案"), state: .busy, stateSince: ago(4), use: neon, ultracode: false, workflows: [], agents: [agent(L("收集对比度数据"), nil, neon, 3)]),
+            SessionInfo(id: "5", tool: .claude, pid: 4105, name: L("依赖升级"), state: .idle, stateSince: ago(75), use: use("claude-opus-5-6", "high"), ultracode: false, cloud: [
+                CloudTask(id: "session_demo1", title: L("依赖升级 Cloud 01"), state: .busy), CloudTask(id: "session_demo2", title: L("依赖升级 Cloud 02"), state: .idle),
+            ], workflows: [], agents: []),
         ])
     }
 }

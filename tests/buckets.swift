@@ -39,6 +39,20 @@ func testUsageBuckets() {
     let before = range.previous(start: span.start, end: span.end)!
     check(before.start == at(2026, 12, 9) && before.end == at(2026, 12, 15, 12), "与上一个 7 天的同一时刻相比")
     check(UsageRange.all.previous(start: 0, end: 1) == nil && UsageRange(key: "month") == .month && UsageRange(key: "x") == nil, "全部没有可比的时段；保存的范围可读回")
+
+    Language.$override.withValue(.english) {
+        let week = make([slice("2026-12-16", "a", "1"), slice("2026-12-22", "a", "3")], at(2026, 12, 16), at(2026, 12, 22, 12))
+        let hours = make([slice("2026-12-22T09", "a", "2")], at(2026, 12, 22), at(2026, 12, 22, 12))
+        let half = make([slice("2026-06-01", "a", "1"), slice("2026-12-22", "a", "3")], 0, at(2026, 12, 22, 12))
+        let years = make([slice("2024-01-15", "a", "1"), slice("2026-12-22", "a", "3")], 0, at(2026, 12, 22, 12))
+        let titles = [week[0].title, week[6].label, hours[9].title, half[0].title, years[0].label, years[0].title]
+        check(titles == ["Wed, Dec 16", "Today", "Dec 22, 09:00", "Week of Jun 1", "Jan", "Jan 2024"], "英文的日期：\(titles)")
+        check(UsageMetric.firstToken.text(1.94, money) == "1.9 s" && UsageMetric.duration.text(125, money) == "2 min 5 s" && UsageAxis.label(120, .duration, money) == "2 min", "英文的时间")
+        let now = Date()
+        check([10, 300, 7200, 86_400, 200_000].map { UsageFormat.ago(now.addingTimeInterval(-$0), now: now) } == ["Just now", "5 min ago", "2 hr ago", "1 day ago", "2 days ago"], "英文的相对时间")
+        check(L("\(UsageFormat.integer(1)) 次请求") == "1 request" && L("\(UsageFormat.integer(1200)) 次请求") == "1,200 requests", "英文的单复数")
+    }
+    Language.$override.withValue(.chinese) { check(UsageDates.label(Date(timeIntervalSince1970: TimeInterval(at(2026, 12, 22))), .day, today: .distantPast, calendar).1 == "12 月 22 日 周二", "中文的日期") }
 }
 
 func testThemes() {

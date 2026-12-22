@@ -62,7 +62,7 @@ final class BackupModel: ObservableObject {
     func create() async {
         guard !working else { return }
         if usesICloud, !Backup.iCloudAvailable {
-            record("未找到 iCloud 云盘，请在系统设置中登录 iCloud 并开启“iCloud 云盘”，或选择其他文件夹", failed: true)
+            record(L("未找到 iCloud 云盘，请在系统设置中登录 iCloud 并开启“iCloud 云盘”，或选择其他文件夹"), failed: true)
             return
         }
         working = true
@@ -75,9 +75,9 @@ final class BackupModel: ObservableObject {
             }.value
             lastBackup = Date()
             UserDefaults.standard.set(lastBackup, forKey: Self.key)
-            record("备份完成", failed: false)
+            record(L("备份完成"), failed: false)
         } catch {
-            record("备份失败：\(error.localizedDescription)", failed: true)
+            record(L("备份失败：\(error.localizedDescription)"), failed: true)
         }
         await refresh()
     }
@@ -90,7 +90,7 @@ final class BackupModel: ObservableObject {
         } catch {
             items = []
             unreadable = true
-            report("无法读取备份文件夹：\(error.localizedDescription)", failed: true)
+            report(L("无法读取备份文件夹：\(error.localizedDescription)"), failed: true)
         }
     }
 
@@ -109,11 +109,11 @@ final class BackupModel: ObservableObject {
             }.value
             if let data, !settings.load(data, usage: usage) {
                 backup.cancelRestore()
-                throw BackupError(message: "备份中的设置无法读取")
+                throw BackupError(message: L("备份中的设置无法读取"))
             }
             relaunch()
         } catch {
-            report("恢复失败：\(error.localizedDescription)", failed: true)
+            report(L("恢复失败：\(error.localizedDescription)"), failed: true)
         }
     }
 

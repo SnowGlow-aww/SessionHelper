@@ -37,10 +37,10 @@ enum PricingRules {
 
     /// 保存前的检查；没有问题时返回 nil。
     static func problem(_ p: ModelPricing) -> String? {
-        if p.modelId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "请填写模型 ID" }
-        if p.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "请填写显示名称" }
+        if p.modelId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return L("请填写模型 ID") }
+        if p.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return L("请填写显示名称") }
         let prices = [p.inputCostPerMillion, p.outputCostPerMillion, p.cacheReadCostPerMillion, p.cacheCreationCostPerMillion]
-        return prices.allSatisfy(isPrice) ? nil : "价格必须为非负数"
+        return prices.allSatisfy(isPrice) ? nil : L("价格必须为非负数")
     }
 
     static func trimmed(_ p: ModelPricing) -> ModelPricing {
