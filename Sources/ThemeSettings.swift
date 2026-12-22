@@ -15,8 +15,15 @@ struct ThemeSettings: View {
     var body: some View {
         ThemedForm {
             Section("外观") {
-                ChoiceRow("明暗", selection: $settings.value.appearance.mode) {
-                    ForEach(AppSettings.AppearanceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                LabeledContent("明暗") {
+                    Segments(label: "明暗", items: AppSettings.AppearanceMode.allCases.map { .init(value: $0, title: $0.title) }, selection: $settings.value.appearance.mode)
+                }
+                if #available(macOS 26, *) {
+                    Toggle(isOn: $settings.value.appearance.glass) {
+                        Text("液态玻璃")
+                        Text("用于侧栏、顶栏、分段选择与菜单栏面板。系统设置中开启“降低透明度”时不生效。")
+                    }
+                    NumberRow(title: "底色浓度", note: "数值越低越通透，越高文字越清晰。", value: $settings.value.appearance.tint, range: 0...100, step: 5, unit: "%").disabled(!settings.value.appearance.glass)
                 }
             }
             Section("主题") {
@@ -37,7 +44,7 @@ struct ThemeSettings: View {
             }
             Section {
                 HStack(spacing: 8) {
-                    Text("强调色")
+                    Text("强调色").fontWeight(.medium)
                     Spacer()
                     if appearance.accent != nil { Button("使用主题自带的颜色") { settings.value.appearance.accent = nil } }
                     HexColor(title: "强调色", hex: Binding(get: { appearance.accent ?? appearance.selected.light.accent }, set: { settings.value.appearance.accent = $0 }))
@@ -47,8 +54,8 @@ struct ThemeSettings: View {
             }
             if let custom {
                 Section("自定义“\(appearance.themes[custom].name)”") {
-                    TextField("名称", text: $settings.value.appearance.themes[custom].name)
-                    NumberRow(title: "圆角", value: $settings.value.appearance.themes[custom].corner, range: 0...20, unit: "点", zero: "直角")
+                    LabeledContent("名称") { TextField("名称", text: $settings.value.appearance.themes[custom].name).labelsHidden().frame(width: Layout.size(150)) }
+                    NumberRow(title: "圆角", value: $settings.value.appearance.themes[custom].corner, range: 0...28, unit: "点", zero: "直角")
                     Segments(label: "明暗", items: [.init(value: Side.light, title: "浅色"), .init(value: Side.dark, title: "深色")], selection: $side)
                     ForEach(Palette.Slot.allCases) { slot in row(slot, custom) }
                 }
@@ -64,7 +71,7 @@ struct ThemeSettings: View {
     private func row(_ slot: Palette.Slot, _ index: Int) -> some View {
         let current = palette(index)
         return HStack(spacing: 8) {
-            Text(slot.title)
+            Text(slot.title).fontWeight(.medium)
             if let warning = warning(slot, current.wrappedValue) {
                 Label(warning, systemImage: "exclamationmark.triangle.fill").font(Layout.font(11)).foregroundStyle(tones.waiting)
             }
@@ -109,7 +116,7 @@ private struct HexColor: View {
     var body: some View {
         HStack(spacing: 6) {
             TextField("", text: Binding(get: { draft ?? hex }, set: { draft = $0 }))
-                .textFieldStyle(.roundedBorder).labelsHidden().font(.system(size: Layout.points(12), design: .monospaced)).frame(width: Layout.size(96))
+                .labelsHidden().font(.system(size: Layout.points(12), design: .monospaced)).frame(width: Layout.size(96))
                 .focused($focused)
                 .onSubmit(commit)
                 .onChange(of: focused) { if !focused { commit() } }
@@ -139,8 +146,8 @@ private struct ThemeCard: View {
                 half(theme.dark)
             }
             .frame(height: 58)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(chosen ? tones.accentText : tones.line, lineWidth: chosen ? 2 : 1))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(chosen ? tones.accentText : tones.line, lineWidth: chosen ? 2 : 1))
             Text(theme.name).fontWeight(chosen ? .semibold : .regular).lineLimit(1)
         }
         .contentShape(Rectangle())

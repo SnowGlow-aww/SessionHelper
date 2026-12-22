@@ -1,82 +1,112 @@
 import Charts
 import SwiftUI
 
-/// 各项指标等宽排列，点选其一即切换走势图：用量、Token 的组成，以及速度与等待时间。
-struct UsageTiles: View {
+/// 用量指标条：等宽的几格，点选其一即切换下方走势图，选中项底边有一道线；次要的几项平时收起。
+struct UsageMetrics: View {
     var totals: UsageModel.Totals
     var timing: UsageTiming?
     @Binding var metric: UsageMetric
     var money: MoneyFormat
-    /// 数值比设定的字号再大多少
-    var extra: CGFloat = 0
+    /// 窄窗口中排成三列
+    var narrow = false
+    @AppStorage("usage.moreMetrics") private var showsMore = false
     @Environment(\.tones) private var tones
+    @Environment(\.accessibilityReduceMotion) private var still
     @Namespace private var space
 
+    private static let main: [UsageMetric] = [.tokens, .cost, .requests, .hitRate, .speed, .firstToken]
+
     var body: some View {
+        let columns = narrow ? 3 : 6, facts = UsageFacts(totals: totals, timing: timing, money: money)
         VStack(spacing: 0) {
-            HStack(spacing: 2) { ForEach([UsageMetric.tokens, .cost, .requests, .hitRate], id: \.self) { tile($0) } }.padding(4)
-            Rule().padding(.horizontal, 12)
-            HStack(spacing: 2) {
-                part("新增输入", totals.fresh)
-                part("输出", totals.output)
-                part("缓存写入", totals.written)
-                part("缓存命中", totals.cached)
+            ForEach(Array(stride(from: 0, to: Self.main.count, by: columns)), id: \.self) { start in
+                if start > 0 { Rule().padding(.horizontal, 18) }
+                HStack(spacing: 0) { ForEach(Self.main[start..<min(start + columns, Self.main.count)], id: \.self) { cell($0, facts) } }
             }
-            .padding(.horizontal, 4).padding(.vertical, 8)
-            Rule().padding(.horizontal, 12)
-            HStack(spacing: 2) {
-                ForEach([UsageMetric.speed, .firstToken, .duration], id: \.self) { tile($0, small: true) }
-                small("平均每次", totals.requests > 0 ? money.full(totals.cost / Double(totals.requests), digits: 3) : "—").help("平均每次请求的费用")
+            if showsMore {
+                let parts = [("新增输入", facts.tokens(totals.fresh), UsageFormat.integer(totals.fresh)), ("输出", facts.tokens(totals.output), UsageFormat.integer(totals.output)),
+                             ("缓存写入", facts.tokens(totals.written), UsageFormat.integer(totals.written)), ("缓存命中", facts.tokens(totals.cached), UsageFormat.integer(totals.cached)),
+                             ("单次耗时", facts.value(.duration), facts.explain(.duration)), ("每次费用", facts.average, "平均每次请求的费用")]
+                VStack(spacing: 0) {
+                    ForEach(Array(stride(from: 0, to: parts.count, by: columns)), id: \.self) { start in
+                        Rule().padding(.horizontal, 18)
+                        HStack(spacing: 0) {
+                            ForEach(start..<min(start + columns, parts.count), id: \.self) { index in
+                                if parts[index].0 == "单次耗时" { small(.duration, parts[index]) } else { small(nil, parts[index]) }
+                            }
+                        }
+                    }
+                }
+                .transition(.opacity)
             }
-            .padding(4)
+            Rule().padding(.horizontal, 18)
         }
-        .slideHighlight(metric, among: UsageMetric.allCases, in: space, corner: max(3, tones.corner - 2))
-        .card(tones)
-    }
-
-    private func small(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(Layout.font(11)).foregroundStyle(.muted)
-            Text(value).font(Layout.font(12)).monospacedDigit().minimumScaleFactor(0.7)
+        .slide(metric, among: Self.main + (showsMore ? [.duration] : []), in: space) { Marker(inset: 18) }
+        // 展开按钮压在分隔线正中
+        .overlay(alignment: .bottom) {
+            Button { toggle() } label: {
+                Image(systemName: "chevron.down").font(Layout.font(9, .semibold)).foregroundStyle(.muted).rotationEffect(.degrees(showsMore ? 180 : 0))
+                    .frame(width: 26, height: 26).contentShape(Circle()).glass(tones.pill, tones, interactive: true)
+            }
+            .buttonStyle(.plain).offset(y: 13)
+            .help(showsMore ? "收起" : "更多指标").accessibilityLabel("更多指标").accessibilityValue(showsMore ? "已展开" : "已收起")
         }
-        .lineLimit(1)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .accessibilityElement(children: .combine)
+        .zIndex(1)
+        .onAppear { if !Self.main.contains(metric) { showsMore = true } }
     }
 
-    @ViewBuilder private func tile(_ item: UsageMetric, small: Bool) -> some View {
-        Button { metric = item } label: { self.small(item.title, value(item)).slideAnchor(item, in: space).contentShape(Rectangle()) }
-            .buttonStyle(.plain)
-            .help(exact(item))
-            .accessibilityLabel("\(item.title) \(value(item))")
-            .accessibilityAddTraits(metric == item ? .isSelected : [])
+    private func toggle() {
+        withAnimation(still ? nil : .easeOut(duration: 0.18)) { showsMore.toggle() }
+        // 收起后其中的指标不再可见，图表随之换回
+        if !showsMore, !Self.main.contains(metric) { metric = .tokens }
     }
 
-    private func tile(_ item: UsageMetric) -> some View {
+    private func cell(_ item: UsageMetric, _ facts: UsageFacts) -> some View {
         let chosen = metric == item
         return Button { metric = item } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(Layout.font(11)).foregroundStyle(chosen ? AnyShapeStyle(.primary) : AnyShapeStyle(.muted))
-                Text(value(item)).font(Layout.figure(extra)).monospacedDigit().minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title).font(Layout.font(11)).foregroundStyle(chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted))
+                facts.figure(item, chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).font(Layout.figure(3)).monospacedDigit().minimumScaleFactor(0.6)
             }
             .lineLimit(1)
-            // 只在宽度不足时缩小；高度受挤压时保持原有字号
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .padding(.leading, 18).padding(.trailing, 8).padding(.top, 14).padding(.bottom, 18)
             .slideAnchor(item, in: space)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(exact(item))
-        .accessibilityLabel("\(item.title) \(value(item))")
+        .help(facts.explain(item))
+        .accessibilityLabel("\(item.title) \(facts.value(item))")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
+    @ViewBuilder private func small(_ item: UsageMetric?, _ part: (String, String, String)) -> some View {
+        let label = VStack(alignment: .leading, spacing: 2) {
+            Text(part.0).font(Layout.font(11)).foregroundStyle(.muted)
+            Text(part.1).font(Layout.font(13, .semibold)).monospacedDigit().foregroundStyle(item != nil && item == metric ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).minimumScaleFactor(0.7)
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 18).padding(.trailing, 8).padding(.top, 11).padding(.bottom, 14)
+        .help(part.2)
+        if let item {
+            Button { metric = item } label: { label.slideAnchor(item, in: space).contentShape(Rectangle()) }.buttonStyle(.plain)
+                .accessibilityAddTraits(metric == item ? .isSelected : [])
+        } else { label.accessibilityElement(children: .combine) }
+    }
+}
+
+/// 各指标的写法与说明，窗口与面板共用。
+@MainActor
+struct UsageFacts {
+    var totals: UsageModel.Totals
+    var timing: UsageTiming?
+    var money: MoneyFormat
+
     /// 没有请求时写“—”：0 表示有数据而结果为零
-    private func value(_ item: UsageMetric) -> String {
+    func value(_ item: UsageMetric) -> String {
         guard totals.requests > 0 else { return "—" }
         switch item {
         case .tokens: return UsageFormat.tokens(totals.tokens)
@@ -84,11 +114,24 @@ struct UsageTiles: View {
         case .cost: return money.full(totals.cost, digits: totals.cost * money.rate >= 10_000 ? 0 : 2)
         case .requests: return UsageFormat.integer(totals.requests)
         case .hitRate: return totals.hitRate.map(UsageFormat.percent) ?? "—"
-        case .speed, .firstToken, .duration: return item.value(timing).map { (timing?.estimated == true ? "约 " : "") + item.text($0, money) } ?? "—"
+        case .speed, .firstToken, .duration: return item.value(timing).map { mark + item.text($0, money) } ?? "—"
         }
     }
 
-    private func exact(_ item: UsageMetric) -> String {
+    /// 推算所得的标以约等号
+    private var mark: String { timing?.estimated == true ? "≈" : "" }
+
+    /// 大号数值：单位用小一号的字。
+    func figure(_ item: UsageMetric, _ style: AnyShapeStyle) -> Text {
+        let text = value(item)
+        guard [.speed, .firstToken, .duration].contains(item), let cut = text.lastIndex(of: " ") else { return Text(text).foregroundStyle(style) }
+        return Text(text[..<cut]).foregroundStyle(style) + Text(text[cut...]).font(Layout.font(11)).foregroundStyle(.muted)
+    }
+
+    func tokens(_ value: Int) -> String { totals.requests > 0 ? UsageFormat.tokens(value) : "—" }
+    var average: String { totals.requests > 0 ? money.full(totals.cost / Double(totals.requests), digits: 3) : "—" }
+
+    func explain(_ item: UsageMetric) -> String {
         switch item {
         case .tokens: return UsageFormat.integer(totals.tokens) + "\n新增输入、输出、缓存写入与缓存命中之和"
         case .cost: return money.full(totals.cost, digits: 2) + (totals.requests > 0 ? "\n平均每次 \(money.full(totals.cost / Double(totals.requests), digits: 4))" : "") + "\n按各模型的 API 单价估算"
@@ -103,18 +146,6 @@ struct UsageTiles: View {
     private var basis: String {
         guard let timing else { return "" }
         return "\n依据 \(UsageFormat.integer(timing.durationSamples)) 次请求" + (timing.estimated ? "，由会话日志的时间戳推算，与实际略有出入" : "") + "。只含仍保留明细的请求"
-    }
-
-    private func part(_ name: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(Layout.font(11)).foregroundStyle(.muted)
-            Text(totals.requests > 0 ? UsageFormat.tokens(value) : "—").font(Layout.font(12)).monospacedDigit()
-        }
-        .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .help(UsageFormat.integer(value))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -134,6 +165,8 @@ struct UsageTrend: View {
     /// 一层中的一点。命中率没有数据处断开，series 为所属的连续区段
     private struct Mark: Identifiable {
         var x: Int, layer: Int, series: Int, from: Double, to: Double
+        /// 该时段最上面的一层，顶端为圆角
+        var isTop = true
         var id: String { "\(series)|\(x)" }
     }
 
@@ -157,8 +190,10 @@ struct UsageTrend: View {
                 LineMark(x: .value("时段", mark.x), y: .value("止", mark.to), series: .value("层", mark.series))
                     .foregroundStyle(tones.series(mark.layer)).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round)).interpolationMethod(.monotone)
             } else if mark.to > mark.from {
-                BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(max(1, min(56, step * 0.7))))
+                let width = max(1, min(42, step * 0.7)), radius = mark.isTop ? min(6, width / 2.5) : 0
+                BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(width))
                     .foregroundStyle(tones.series(mark.layer))
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous))
             }
         }
         .chartXScale(domain: -0.5...(Double(max(bars.count, 1)) - 0.5))
@@ -206,7 +241,7 @@ struct UsageTrend: View {
         return groups.indices.reversed().flatMap { layer in
             bars.enumerated().map { index, bar in
                 let below = bar.values[..<layer].reduce(0, +) * scale
-                return Mark(x: index, layer: layer, series: layer, from: below, to: below + bar.values[layer] * scale)
+                return Mark(x: index, layer: layer, series: layer, from: below, to: below + bar.values[layer] * scale, isTop: !bar.values[(layer + 1)...].contains { $0 > 0 })
             }
         }
     }
@@ -228,7 +263,7 @@ struct UsageTrend: View {
                 HStack(spacing: 14) {
                     ForEach(0..<count, id: \.self) { layer in
                         HStack(spacing: 5) {
-                            RoundedRectangle(cornerRadius: 2).fill(tones.series(layer)).frame(width: 9, height: 9)
+                            Circle().fill(tones.series(layer)).frame(width: 9, height: 9)
                             Text(ModelName.display(groups[layer]))
                             Text(sums[layer] / total < 0.001 ? "<0.1%" : UsageFormat.percent(sums[layer] / total)).foregroundStyle(.primary).monospacedDigit()
                         }
@@ -289,15 +324,15 @@ private struct TrendHover: View {
             if parts.count > 1 { ForEach(parts.prefix(4), id: \.self) { row(ModelName.display(groups[$0]), metric.short(bar.values[$0], money), $0) } }
         }
         .font(Layout.font(11)).monospacedDigit().lineLimit(1)
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, 13).padding(.vertical, 11)
         .frame(width: Self.tip)
-        .background { RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tones.surface).shadow(color: .black.opacity(0.22), radius: 8, y: 2) }
-        .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(tones.line) }
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tones.surface).shadow(color: .black.opacity(0.22), radius: 8, y: 2) }
+        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tones.line) }
     }
 
     private func row(_ name: String, _ value: String, _ layer: Int?) -> some View {
         HStack(spacing: 6) {
-            if let layer { RoundedRectangle(cornerRadius: 2).fill(tones.series(layer)).frame(width: 8, height: 8) }
+            if let layer { Circle().fill(tones.series(layer)).frame(width: 8, height: 8) }
             Text(name).foregroundStyle(.muted)
             Spacer(minLength: 6)
             Text(value)

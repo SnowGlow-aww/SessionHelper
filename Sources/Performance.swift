@@ -23,6 +23,18 @@ final class PerformanceModel: ObservableObject {
     @Published var expanded: Set<Int32> = []
 
     var visible = false { didSet { if visible != oldValue { restart() } } }
+    /// 供手机读取的最近一次采样。面板关闭时不发布，以免隐藏的面板随之重新排版
+    private(set) var latest: (rows: [Row], system: SystemLoad, measured: Bool) = ([], SystemLoad.current(), false)
+    /// 手机正在查看时，至此时刻之前视同性能页可见
+    private var remoteUntil = Date.distantPast
+    private var watched: Bool { visible || remoteUntil > Date() }
+
+    /// 手机每次取数时调用。
+    func watchRemotely() {
+        let before = watched
+        remoteUntil = Date().addingTimeInterval(12)
+        if !before { restart() }
+    }
 
     private struct Step: Sendable {
         var usage: [Int32: GroupUsage]
@@ -98,6 +110,7 @@ final class PerformanceModel: ObservableObject {
         self.interventions = interventions
         self.paused = paused
         measured = true
+        latest = (rows, SystemLoad.current(), true)
     }
 
     func receive(_ snapshot: Snapshot) {
@@ -120,7 +133,7 @@ final class PerformanceModel: ObservableObject {
     private func step() async -> Duration {
         let options = settings.value.watch, current = sessions
         let watching = [options.leak, options.leftover, options.shortage, options.cpu, options.gpu].contains { $0 != .ignore } || options.totalLimitGB > 0 || options.sessionLimitGB > 0
-        guard visible || watching || !pauses.items.isEmpty || settings.value.menuBar.items.contains(where: \.needsSampling) else { return .seconds(5) }
+        guard watched || watching || !pauses.items.isEmpty || settings.value.menuBar.items.contains(where: \.needsSampling) else { return .seconds(5) }
         let step = await worker.step(current, hidden: hidden, ended: settings.value.tools.claude, options: options, held: pauses.held)
         samples += 1
         // 看护逻辑已将这些记为处理过，即使本轮采样已被取代，也须执行。
@@ -131,15 +144,19 @@ final class PerformanceModel: ObservableObject {
         if Task.isCancelled { return .zero }
         let groups = step.usage.values
         onSample?(samples > 1 ? groups.reduce(0) { $0 + $1.cpu } : nil, groups.reduce(0) { $0 + $1.memory }, samples > 1 ? groups.reduce(0) { $0 + $1.gpu } : nil)
-        if visible {
+        if watched {
             // 多个会话共用一个进程时无法拆分，合为一行。
-            rows = Dictionary(grouping: current, by: \.pid).compactMap { pid, group in
+            let found = Dictionary(grouping: current, by: \.pid).compactMap { pid, group in
                 step.usage[pid].map { Row(id: pid, name: group.count == 1 ? group[0].name : "\(group[0].tool.name)（\(group.count) 个会话）", tool: group[0].tool, usage: $0) }
             } + (step.usage[ProcessSampler.ended].map { [Row(id: ProcessSampler.ended, name: Self.endedName, tool: .claude, usage: $0)] } ?? [])
-            system = step.system
-            if measured != (samples > 1) { measured = samples > 1 }
+            latest = (found, step.system, samples > 1)
+            if visible {
+                rows = found
+                system = step.system
+                if measured != (samples > 1) { measured = samples > 1 }
+            }
         }
-        var interval = samples == 1 ? 0.7 : Double(visible ? options.openSampleSeconds : step.result.urgent ? min(3, options.sampleSeconds) : options.sampleSeconds)
+        var interval = samples == 1 ? 0.7 : Double(watched ? options.openSampleSeconds : step.result.urgent ? min(3, options.sampleSeconds) : options.sampleSeconds)
         if let remaining = pauses.remaining(uptime: step.uptime) { interval = min(interval, max(0.2, remaining)) }
         return .milliseconds(Int(interval * 1000))
     }
@@ -250,7 +267,9 @@ final class PerformanceModel: ObservableObject {
         if visible, !automatic { restart() }
     }
 
-    func sorted(by order: Order) -> [Row] {
+    func sorted(by order: Order) -> [Row] { Self.sort(rows, by: order) }
+
+    static func sort(_ rows: [Row], by order: Order) -> [Row] {
         rows.sorted { a, b in
             let x: Double, y: Double
             switch order {
@@ -298,41 +317,30 @@ struct PerformanceView: View {
         let rows = model.sorted(by: order)
         VStack(spacing: 8) {
             totals(rows)
-                .padding(.horizontal, Layout.inset).padding(.top, 12).padding(.bottom, 4)
-            if !model.paused.isEmpty {
-                pausedList
-                    .padding(.horizontal, Layout.inset).padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card(tones)
-            }
-            if !model.interventions.isEmpty {
-                history
-                    .padding(.horizontal, Layout.inset).padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card(tones)
-            }
+            if !model.paused.isEmpty { pausedList.padding(.horizontal, Layout.inset).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).card(tones, translucent: true) }
+            if !model.interventions.isEmpty { history.padding(.horizontal, Layout.inset).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).card(tones, translucent: true) }
             VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, Layout.inset).padding(.vertical, 7)
-                Rule()
+                header.padding(.horizontal, Layout.inset).frame(height: Layout.size(28))
+                Rule().padding(.horizontal, Layout.inset)
                 if rows.isEmpty {
                     Text(panel.snapshot.sessions.isEmpty ? "当前没有打开的会话" : "正在采样…")
                         .foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(rows) { row in block(row) }
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                                if index > 0 { Rule().padding(.horizontal, Layout.inset) }
+                                block(row)
+                            }
                         }
-                        .padding(.vertical, 4)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { panel.performanceHeight = $0 }
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: panel.visibleHeight(of: panel.performanceHeight, limit: limit))
                 }
             }
-            .card(tones)
+            .card(tones, translucent: true)
         }
-        .padding(.horizontal, Layout.margin)
         .onAppear { model.visible = panel.visible }
         .onChange(of: panel.visible) { model.visible = panel.visible }
         .onDisappear { model.visible = false }
@@ -340,17 +348,18 @@ struct PerformanceView: View {
 
     private func totals(_ rows: [PerformanceModel.Row]) -> some View {
         let info = ProcessInfo.processInfo
-        return HStack(alignment: .top, spacing: 0) {
-            total("CPU", model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.cpu }) : "—", "共 \(info.activeProcessorCount) 核，满载为 \(info.activeProcessorCount * 100)%")
-            total("内存", PerformanceFormat.memory(rows.reduce(0) { $0 + $1.usage.memory }), "可用 \(model.system.freePercent)%，交换 \(PerformanceFormat.memory(model.system.swapUsed))")
-            total("GPU", model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.gpu }) : "—", "满载为 100%")
+        return HStack(spacing: 8) {
+            StatTile(title: "CPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.cpu }) : "—", detail: "满载为 \(info.activeProcessorCount * 100)%").help("本机共 \(info.activeProcessorCount) 核，每核以 100% 计")
+            StatTile(title: "内存", value: PerformanceFormat.memory(rows.reduce(0) { $0 + $1.usage.memory }), detail: "系统可用 \(model.system.freePercent)%").help("系统可用内存 \(model.system.freePercent)%，已用交换空间 \(PerformanceFormat.memory(model.system.swapUsed))")
+            StatTile(title: "GPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.gpu }) : "—", detail: "满载为 100%")
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 由本应用暂停的进程，全部列出，直到恢复或结束。
     private var pausedList: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("已暂停的进程", systemImage: "pause.circle.fill").font(Layout.font(11, .semibold)).foregroundStyle(tones.waiting)
+            Label("已暂停的进程", systemImage: "pause.circle.fill").font(Layout.font(12, .semibold)).foregroundStyle(tones.waiting)
             ForEach(model.paused) { item in
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -405,16 +414,6 @@ struct PerformanceView: View {
         .help("\(item.reason)\n会话：\(item.session)\n占用内存：\(PerformanceFormat.memory(item.memory))")
     }
 
-    private func total(_ title: String, _ value: String, _ note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(Layout.font(11)).foregroundStyle(.muted)
-            Text(value).font(Layout.figure()).monospacedDigit()
-            Text(note).font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
     private var header: some View {
         HStack(spacing: 0) {
             Text("会话").frame(maxWidth: .infinity, alignment: .leading)
@@ -452,7 +451,7 @@ struct PerformanceView: View {
                         .font(Layout.font(9, .semibold)).foregroundStyle(.muted)
                         .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 10)
                     ToolIcon(app: row.tool.rawValue, size: 17).foregroundStyle(.primary)
-                    Text(row.name).fontWeight(.semibold).lineLimit(1)
+                    Text(row.name).fontWeight(.medium).lineLimit(1)
                     Spacer(minLength: 8)
                     figures(cpu: row.usage.cpu, memory: row.usage.memory, gpu: row.usage.gpu)
                 }
@@ -466,7 +465,7 @@ struct PerformanceView: View {
                     HStack(spacing: 6) {
                         Text(process.name).lineLimit(1).truncationMode(.middle)
                         Text(verbatim: "\(process.pid)").font(Layout.font(11)).foregroundStyle(.faint).monospacedDigit().lineLimit(1).fixedSize()
-                        if process.paused { Tag(text: "已暂停") }
+                        if process.paused { Badge(text: "已暂停") }
                         Spacer(minLength: 8)
                         figures(cpu: process.cpu, memory: process.memory, gpu: process.gpu)
                     }
@@ -498,7 +497,7 @@ struct PerformanceView: View {
                 }
             }
         }
-        .padding(.horizontal, Layout.inset).padding(.vertical, 5)
+        .padding(.horizontal, Layout.inset).padding(.vertical, 7)
     }
 
     private func control(_ kind: Intervention.Kind, _ process: ProcessUsage, _ row: PerformanceModel.Row) {

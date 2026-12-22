@@ -1,95 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum SettingsPage: String, CaseIterable, Identifiable {
-    case theme, menuBar, panel, sessions, alerts, performance, usage, backup, general
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .theme: return "主题"
-        case .menuBar: return "菜单栏"
-        case .panel: return "面板"
-        case .sessions: return "会话"
-        case .alerts: return "提醒"
-        case .performance: return "性能与干预"
-        case .usage: return "用量统计"
-        case .backup: return "备份"
-        case .general: return "通用"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .theme: return "paintpalette"
-        case .menuBar: return "menubar.rectangle"
-        case .panel: return "macwindow"
-        case .sessions: return "bubble.left"
-        case .alerts: return "bell"
-        case .performance: return "gauge.with.dots.needle.67percent"
-        case .usage: return "chart.bar"
-        case .backup: return "icloud"
-        case .general: return "gearshape"
-        }
-    }
-}
-
-struct SettingsView: View {
-    let app: AppModel
-    @ObservedObject private var settings: SettingsStore
-    @AppStorage("settingsPage") private var page = SettingsPage.theme
-    @Namespace private var space
-    @Environment(\.tones) private var tones
-
-    init(app: AppModel) {
-        self.app = app
-        settings = app.settings
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 2) {
-                ForEach(SettingsPage.allCases) { item in
-                    Button { page = item } label: {
-                        Label { Text(item.title) } icon: { Image(systemName: item.symbol).frame(width: Layout.size(18)) }
-                            .fontWeight(page == item ? .semibold : .regular)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10).frame(height: Layout.size(28))
-                            .slideAnchor(item, in: space)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(page == item ? .isSelected : [])
-                }
-                Spacer()
-            }
-            .slideHighlight(page, among: SettingsPage.allCases, in: space, corner: max(3, tones.corner - 1))
-            .padding(10)
-            .frame(width: Layout.size(168))
-            Rule(vertical: true)
-            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    @ViewBuilder private var detail: some View {
-        switch page {
-        case .theme: ThemeSettings(settings: settings)
-        case .menuBar: MenuBarSettings(settings: settings)
-        case .panel: PanelSettings(settings: settings)
-        case .sessions: SessionSettings(settings: settings)
-        case .alerts: AlertSettings(settings: settings, notifier: app.notifier)
-        case .performance: WatchSettings(settings: settings, notifier: app.notifier)
-        case .usage: UsageSettingsView(store: app.usage) { app.openPricing() }
-        case .backup: BackupSettings(settings: settings, backup: app.backup)
-        case .general: GeneralSettings(settings: settings, usage: app.usage)
-        }
-    }
-}
-
 // MARK: 部件
 
-/// 数值：可直接输入，也可逐级增减。
+/// 数值：可直接输入，也可逐级增减。单位写在框内，各行右侧对齐。
 struct NumberRow: View {
     var title: String
     var note: String?
@@ -99,20 +13,37 @@ struct NumberRow: View {
     var unit: String
     /// 取零时的含义，例如“不限”
     var zero: String?
+    @Environment(\.tones) private var tones
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         LabeledContent {
             HStack(spacing: 6) {
-                TextField("", value: Binding(get: { value }, set: { value = min(max($0, range.lowerBound), range.upperBound) }), format: .number.grouping(.never))
-                    .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).labelsHidden().frame(width: Layout.size(72))
+                TextField("", value: Binding(get: { value }, set: { set($0) }), format: .number.grouping(.never))
+                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).labelsHidden().monospacedDigit()
                     .accessibilityLabel(title)
-                Text(value == 0 ? zero ?? unit : unit).foregroundStyle(.muted).frame(width: Layout.size(44), alignment: .leading)
-                Stepper("", value: $value, in: range, step: step).labelsHidden().accessibilityLabel(title)
+                Text(value == 0 ? zero ?? unit : unit).foregroundStyle(.muted).fixedSize()
+                VStack(spacing: 0) {
+                    arrow("chevron.up", "增加\(title)", value < range.upperBound) { set(value + step) }
+                    arrow("chevron.down", "减少\(title)", value > range.lowerBound) { set(value - step) }
+                }
             }
+            .font(Layout.font(12))
+            .padding(.leading, 12).padding(.trailing, 5)
+            .frame(width: Layout.size(150), height: Layout.size(26))
+            .background(tones.inner.fill(tones.fill))
+            .opacity(enabled ? 1 : 0.45)
         } label: {
             Text(title)
             if let note { Text(note) }
         }
+    }
+
+    private func set(_ next: Int) { value = min(max(next, range.lowerBound), range.upperBound) }
+
+    private func arrow(_ symbol: String, _ label: String, _ possible: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(Layout.font(7, .bold)).foregroundStyle(.muted).frame(width: Layout.size(16), height: Layout.size(11)).contentShape(Rectangle()) }
+            .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(!possible).accessibilityLabel(label)
     }
 }
 
@@ -150,22 +81,21 @@ private struct NamesRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-            Text(note).font(Layout.font(11)).foregroundStyle(.muted)
+            RowTitle(label: Group { Text(title); Text(note) })
             TextEditor(text: Binding(get: { draft ?? names.joined(separator: "\n") }, set: { draft = $0 }))
                 .modifier(SettledText(draft: $draft) { names = $0.isEmpty ? [] : $0.components(separatedBy: "\n") })
                 .font(Layout.font(12))
                 .frame(height: Layout.size(54))
-                .padding(4)
+                .padding(.horizontal, 7).padding(.vertical, 8)
                 .scrollContentBackground(.hidden)
-                .background(tones.track, in: RoundedRectangle(cornerRadius: 6))
+                .background(tones.inner.fill(tones.fill))
                 .accessibilityLabel(title)
         }
     }
 }
 
 /// 可选择、可调整顺序的项目。
-private struct OrderedItems<Item: Hashable & Identifiable>: View {
+struct OrderedItems<Item: Hashable & Identifiable>: View {
     var all: [Item]
     @Binding var chosen: [Item]
     var minimum = 0
@@ -174,19 +104,22 @@ private struct OrderedItems<Item: Hashable & Identifiable>: View {
     var body: some View {
         ForEach(Array(chosen.enumerated()), id: \.element) { index, item in
             HStack(spacing: 8) {
-                Toggle(title(item), isOn: Binding(get: { true }, set: { _ in if chosen.count > minimum { chosen.remove(at: index) } }))
-                    .toggleStyle(.checkbox).disabled(chosen.count <= minimum)
+                Text(title(item)).fontWeight(.medium)
                 Spacer()
-                Button { chosen.swapAt(index, index - 1) } label: { Image(systemName: "chevron.up") }
-                    .disabled(index == 0).help("上移").accessibilityLabel("上移\(title(item))")
-                Button { chosen.swapAt(index, index + 1) } label: { Image(systemName: "chevron.down") }
-                    .disabled(index == chosen.count - 1).help("下移").accessibilityLabel("下移\(title(item))")
+                Button { chosen.swapAt(index, index - 1) } label: { Image(systemName: "chevron.up").font(Layout.font(10, .medium)) }
+                    .buttonStyle(QuietButtonStyle(padding: 2)).disabled(index == 0).help("上移").accessibilityLabel("上移\(title(item))")
+                Button { chosen.swapAt(index, index + 1) } label: { Image(systemName: "chevron.down").font(Layout.font(10, .medium)) }
+                    .buttonStyle(QuietButtonStyle(padding: 2)).disabled(index == chosen.count - 1).help("下移").accessibilityLabel("下移\(title(item))")
+                Toggle(title(item), isOn: Binding(get: { true }, set: { _ in if chosen.count > minimum { chosen.remove(at: index) } }))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(chosen.count <= minimum)
             }
-            .buttonStyle(.borderless)
         }
         ForEach(all.filter { !chosen.contains($0) }) { item in
-            Toggle(title(item), isOn: Binding(get: { false }, set: { _ in chosen.append(item) }))
-                .toggleStyle(.checkbox).foregroundStyle(.muted).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Text(title(item)).foregroundStyle(.muted)
+                Spacer()
+                Toggle(title(item), isOn: Binding(get: { false }, set: { _ in chosen.append(item) })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }
         }
     }
 }
@@ -199,7 +132,7 @@ private struct Note: View {
 
 // MARK: 菜单栏与面板
 
-private struct MenuBarSettings: View {
+struct MenuBarSettings: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
@@ -218,7 +151,7 @@ private struct MenuBarSettings: View {
     }
 }
 
-private struct PanelSettings: View {
+struct PanelSettings: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
@@ -228,6 +161,12 @@ private struct PanelSettings: View {
                 ChoiceRow("打开面板时显示", selection: Binding(get: { settings.value.panel.openingPage.flatMap { settings.value.panel.pages.contains($0) ? $0 : nil } }, set: { settings.value.panel.openingPage = $0 })) {
                     Text("上次所在的页面").tag(AppSettings.Page?.none)
                     ForEach(settings.value.panel.pages) { Text($0.title).tag(AppSettings.Page?.some($0)) }
+                }
+            }
+            Section {
+                Toggle(isOn: $settings.value.sessions.showToday) {
+                    Text("标题旁显示今日用量")
+                    Text("显示哪几项，在“用量”页选择。")
                 }
             }
             Section {
@@ -254,7 +193,7 @@ private struct PanelSettings: View {
 
 // MARK: 会话
 
-private struct SessionSettings: View {
+struct SessionSettings: View {
     @ObservedObject var settings: SettingsStore
     @State private var folder: String?
 
@@ -271,7 +210,6 @@ private struct SessionSettings: View {
                 NumberRow(title: "标明没有新输出的代理", note: "超过此时长没有新输出时标明。", value: sessions.quietMinutes, range: 0...1440, unit: "分钟", zero: "不标明")
             }
             Section("显示的内容") {
-                Toggle("今日用量", isOn: sessions.showToday)
                 Toggle("代理合计", isOn: sessions.showSummary)
                 Toggle("模型", isOn: sessions.showModel)
                 Toggle("effort", isOn: sessions.showEffort)
@@ -289,7 +227,7 @@ private struct SessionSettings: View {
             Section {
                 Toggle(Tool.claude.name, isOn: tools.claude)
                 LabeledContent("Claude Code 数据目录") {
-                    TextField("", text: Binding(get: { folder ?? settings.value.tools.claudeFolder }, set: { folder = $0 }), prompt: Text("~/.claude")).textFieldStyle(.roundedBorder).labelsHidden().frame(width: Layout.size(200))
+                    TextField("", text: Binding(get: { folder ?? settings.value.tools.claudeFolder }, set: { folder = $0 }), prompt: Text("~/.claude")).labelsHidden().frame(width: Layout.size(200))
                         .accessibilityLabel("Claude Code 数据目录")
                         .modifier(SettledText(draft: $folder) { settings.value.tools.claudeFolder = $0.trimmingCharacters(in: .whitespaces) })
                     Button("选择…") { if let path = FolderPanel.choose() { settings.value.tools.claudeFolder = path } }
@@ -316,7 +254,7 @@ private enum FolderPanel {
 
 // MARK: 提醒
 
-private struct AlertSettings: View {
+struct AlertSettings: View {
     @Environment(\.tones) private var tones
     @ObservedObject var settings: SettingsStore
     @ObservedObject var notifier: Notifier
@@ -355,7 +293,7 @@ private struct AlertSettings: View {
                 }
                 Toggle(isOn: alerts.quiet) {
                     Text("代理长时间没有新输出时")
-                    Text(settings.value.sessions.quietMinutes == 0 ? "“会话”页设为不标明，因此不会提醒。" : "时长在“会话”页设定，目前为 \(settings.value.sessions.quietMinutes) 分钟。")
+                    Text(settings.value.sessions.quietMinutes == 0 ? "“会话”页设为不标明，因此不会提醒。" : "时长在“会话”页设定，目前为 \(settings.value.sessions.quietMinutes) 分钟。").containerValue(\.staysVisible, true)
                 }
                 .disabled(settings.value.sessions.quietMinutes == 0)
                 SoundRow(sound: alerts.finishedSound)
@@ -385,15 +323,14 @@ private struct SoundRow: View {
     var body: some View {
         LabeledContent(title) {
             HStack {
-                Picker(title, selection: $sound) {
+                Button { Notifier.play(sound) } label: { Image(systemName: "play.fill").font(Layout.font(10)) }
+                    .buttonStyle(QuietButtonStyle(padding: 2)).disabled(sound.isEmpty || sound == "default").help("试听").accessibilityLabel("试听")
+                Select(title: title, selection: $sound, width: 150) {
                     Text("系统默认").tag("default")
                     Text("无").tag("")
                     Divider()
                     ForEach(Notifier.systemSounds, id: \.self) { Text($0).tag($0) }
                 }
-                .labelsHidden().fixedSize()
-                Button { Notifier.play(sound) } label: { Image(systemName: "play.fill") }
-                    .disabled(sound.isEmpty || sound == "default").help("试听").accessibilityLabel("试听")
             }
         }
     }
@@ -404,16 +341,18 @@ private struct TimeRow: View {
     @Binding var minutes: Int
 
     var body: some View {
-        DatePicker(title, selection: Binding(
-            get: { Calendar.current.date(byAdding: .minute, value: minutes, to: Calendar.current.startOfDay(for: Date())) ?? Date() },
-            set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0) }
-        ), displayedComponents: .hourAndMinute)
+        LabeledContent(title) {
+            DatePicker(title, selection: Binding(
+                get: { Calendar.current.date(byAdding: .minute, value: minutes, to: Calendar.current.startOfDay(for: Date())) ?? Date() },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0) }
+            ), displayedComponents: .hourAndMinute).labelsHidden()
+        }
     }
 }
 
 // MARK: 性能与干预
 
-private struct WatchSettings: View {
+struct WatchSettings: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var notifier: Notifier
 
@@ -433,7 +372,7 @@ private struct WatchSettings: View {
                         Button("打开系统设置", action: Notifier.openSystemSettings)
                     } label: {
                         Text("系统设置中禁止了通知")
-                        Text("自动干预仍会进行，但不会通知；菜单栏会标明已暂停的进程。")
+                        Text("自动干预仍会进行，但不会通知；菜单栏会标明已暂停的进程。").containerValue(\.staysVisible, true)
                     }
                 }
             } footer: {
@@ -488,7 +427,7 @@ private struct WatchSettings: View {
                 LabeledContent {
                 } label: {
                     Text("正在监听端口的服务")
-                    Text("至多暂停，除非其自身的内存持续增长。")
+                    Text("至多暂停，除非其自身的内存持续增长。").containerValue(\.staysVisible, true)
                 }
                 NumberRow(title: "半小时内最多暂停", value: watch.maximumPauses, range: 0...100, unit: "次")
                 NumberRow(title: "半小时内最多结束", value: watch.maximumTerminations, range: 0...100, unit: "次")
@@ -510,7 +449,7 @@ private struct WatchSettings: View {
 
 // MARK: 备份
 
-private struct BackupSettings: View {
+struct BackupSettings: View {
     @Environment(\.tones) private var tones
     @ObservedObject var settings: SettingsStore
     @ObservedObject var backup: BackupModel
@@ -555,7 +494,7 @@ private struct BackupSettings: View {
                 ForEach(backup.items) { item in
                     HStack {
                         Text(item.date.formatted(date: .abbreviated, time: .standard))
-                        if !backup.isLocal(item) { Tag(text: item.machine ?? "") }
+                        if !backup.isLocal(item) { Badge(text: item.machine ?? "") }
                         Text(item.remote ? "尚在 iCloud 中" : PerformanceFormat.memory(item.size)).foregroundStyle(.muted)
                         Spacer()
                         Button("恢复…") { restoring = item }.disabled(backup.working)
@@ -575,7 +514,7 @@ private struct BackupSettings: View {
 
 // MARK: 通用
 
-private struct GeneralSettings: View {
+struct GeneralSettings: View {
     @Environment(\.tones) private var tones
     @ObservedObject var settings: SettingsStore
     let usage: UsageStore

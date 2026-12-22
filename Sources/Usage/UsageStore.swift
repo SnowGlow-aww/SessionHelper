@@ -14,7 +14,11 @@ final class UsageStore: ObservableObject {
 
     let client: UsageClient?
     /// 用量窗口打开时与在后台时，分别按设置的间隔扫描
-    var windowOpen = false { didSet { if windowOpen != oldValue { schedule(immediately: windowOpen) } } }
+    /// 重建视图时，新的先出现、旧的后消失，因此计数而不是记开关。刚扫描过的，打开时不再立即扫描
+    var viewers = 0 {
+        didSet { if (viewers > 0) != (oldValue > 0) { schedule(immediately: windowOpen && lastSync.map { Date().timeIntervalSince($0) > Double(settings.refreshInterval) } ?? true) } }
+    }
+    var windowOpen: Bool { viewers > 0 }
 
     private let defaults: UserDefaults?
     private var timer: Task<Void, Never>?

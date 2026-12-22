@@ -3,7 +3,18 @@ import SwiftUI
 /// 当前主题下可直接使用的颜色。
 struct Tones: Equatable {
     var ground, surface, text, secondary, tertiary, line, track, selection, accent, accentText, running, background, waiting, idle: Color
+    /// 浮起的选中块；控件的底色；极淡的描边
+    var raised, fill, hairline: Color
+    /// 卡片的圆角
     var corner: CGFloat
+    /// 是否使用液态玻璃，以及玻璃之下底色的浓度
+    var glass = false
+    var tint = 1.0
+
+    /// 卡片；输入框与选中行；按钮与分段。圆角自外向内递减，足够圆润时按钮成为胶囊形
+    var card: RoundedRectangle { .init(cornerRadius: corner, style: .continuous) }
+    var inner: RoundedRectangle { .init(cornerRadius: corner * 0.55, style: .continuous) }
+    var pill: RoundedRectangle { .init(cornerRadius: corner >= 10 ? 999 : corner * 0.7, style: .continuous) }
     /// 区分模型的一组颜色
     var palette: [Color]
 
@@ -19,6 +30,11 @@ struct Tones: Equatable {
         accent = color(\.accent); accentText = color(\.accentText)
         running = color(\.running); background = color(\.background); waiting = color(\.waiting); idle = color(\.idle)
         corner = CGFloat(theme.corner)
+        func pair(_ light: NSColor, _ dark: NSColor) -> Color { Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }) }
+        let (day, night) = (theme.light, theme.dark)
+        raised = pair(NSColor(hex: day.surface), NSColor(hex: night.text).withAlphaComponent(0.17))
+        fill = pair(NSColor(hex: day.text).withAlphaComponent(0.06), NSColor(hex: night.text).withAlphaComponent(0.10))
+        hairline = pair(NSColor(hex: day.text).withAlphaComponent(0.05), NSColor(hex: night.text).withAlphaComponent(0.08))
         let light = theme.light.series(dark: false), dark = theme.dark.series(dark: true)
         palette = zip(light, dark).map { pair in
             let (a, b) = (NSColor(hex: pair.0), NSColor(hex: pair.1))
@@ -39,6 +55,11 @@ extension NSColor {
         let c = usingColorSpace(.sRGB) ?? self
         return Colors.hex((Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)), alpha: Double(c.alphaComponent))
     }
+}
+
+extension EnvironmentValues {
+    /// 当前的字号。字号另存于 Layout，视图读取此值，字号改变时才会重新排版
+    @Entry var textSizes = AppSettings.Fonts()
 }
 
 private struct TonesKey: EnvironmentKey { static let defaultValue = Tones.standard }
@@ -78,52 +99,83 @@ struct Rule: View {
     }
 }
 
-/// 设置表单：每组一张内容卡片，行间以细线分隔。系统的分组表单不能改变底色，因此自行排版。
+/// 设置页的正文：每节一个标题与一张卡片，行间以细线分隔，左为名称，右为控件。
+/// 有标题的节，其脚注收进标题旁的问号；没有标题的，脚注直接写在卡片之下，用于必须让人看到的后果。
 struct ThemedForm<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.tones) private var tones
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 26) {
                 ForEach(sections: content()) { section in
-                    VStack(alignment: .leading, spacing: 7) {
-                        if !section.header.isEmpty { section.header.font(Layout.font(12, .semibold)).padding(.horizontal, 12) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !section.header.isEmpty {
+                            HStack(spacing: 4) {
+                                section.header.font(Layout.font(14, .semibold)).accessibilityAddTraits(.isHeader)
+                                if !section.footer.isEmpty { HelpTip { section.footer } }
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(section.content) { row in
-                                row.frame(maxWidth: .infinity, minHeight: Layout.size(22), alignment: .leading)
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
-                                if row.id != section.content.last?.id { Rule().padding(.leading, 12) }
+                                row.frame(maxWidth: .infinity, minHeight: Layout.size(26), alignment: .leading)
+                                    .padding(.horizontal, 16).padding(.vertical, 9)
+                                if row.id != section.content.last?.id { Rule().padding(.horizontal, 16) }
                             }
                         }
                         .card(tones)
-                        if !section.footer.isEmpty { section.footer.padding(.horizontal, 12) }
+                        if section.header.isEmpty, !section.footer.isEmpty { section.footer.padding(.horizontal, 4) }
                     }
                 }
             }
-            .padding(20)
-            .frame(maxWidth: Layout.size(640))
+            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 36)
+            .frame(maxWidth: Layout.size(700))
             .frame(maxWidth: .infinity)
         }
         .labeledContentStyle(RowContentStyle())
         .toggleStyle(RowToggleStyle())
-        .font(Layout.font(13))
-        // 下拉菜单的字号由系统按控件大小决定
-        .controlSize(Layout.fonts.body >= 15 ? .large : .regular)
+        .textFieldStyle(FieldStyle())
+        .font(Layout.font(12))
     }
 }
 
-/// 行标题：第一段为标题，其后各段为说明。
-private struct RowTitle<Label: View>: View {
+/// 输入框：与下拉框同样的浅色底。
+struct FieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View { Face(field: configuration) }
+
+    private struct Face<Field: View>: View {
+        var field: Field
+        @Environment(\.tones) private var tones
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            field.textFieldStyle(.plain).font(Layout.font(12)).padding(.horizontal, 11).frame(height: Layout.size(26)).background(tones.inner.fill(tones.fill)).opacity(enabled ? 1 : 0.45)
+        }
+    }
+}
+
+extension ContainerValues {
+    /// 说明中须始终可见的部分，例如随设置变化的状态
+    @Entry var staysVisible = false
+}
+
+/// 行标题：第一段为名称，其后各段为说明，收进问号；标明须始终可见的，写在名称之下。
+struct RowTitle<Label: View>: View {
     var label: Label
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.textSizes) private var sizes
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Group(subviews: label) { parts in
-                ForEach(parts) { part in
-                    if part.id == parts.first?.id { part } else { part.font(Layout.font(11)).foregroundStyle(.muted) }
+        let _ = sizes
+        Group(subviews: label) { parts in
+            let notes = parts.dropFirst()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    if let first = parts.first { first.fontWeight(.medium) }
+                    if notes.contains(where: { !$0.containerValues.staysVisible }) {
+                        HelpTip { VStack(alignment: .leading, spacing: 6) { ForEach(notes.filter { !$0.containerValues.staysVisible }) { $0 } } }
+                    }
                 }
+                ForEach(notes.filter(\.containerValues.staysVisible)) { $0.font(Layout.font(11)).foregroundStyle(.muted) }
             }
         }
         .opacity(enabled ? 1 : 0.45)
@@ -162,21 +214,26 @@ struct ChoiceRow<Value: Hashable, Options: View>: View {
         self.options = options
     }
 
-    var body: some View {
-        LabeledContent(title) { Picker(title, selection: $selection, content: options).labelsHidden().pickerStyle(.menu).fixedSize() }
-    }
+    var body: some View { LabeledContent(title) { Select(title: title, selection: $selection, width: 150, options: options) } }
 }
 
 /// 为面板或窗口的全部内容应用主题。
 struct Themed<Content: View>: View {
     @ObservedObject var settings: SettingsStore
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     /// 字号改变后整体重建。设置窗口自身会随设置更新，不重建，以免调整时回到页首
     var rebuilds = true
+    /// 面板由系统提供玻璃底，其上铺一层底色；窗口与弹窗的底不透明
+    var translucent = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         let appearance = settings.value.appearance
-        let tones = Tones(appearance.current)
+        let tones: Tones = {
+            var tones = Tones(appearance.current)
+            if appearance.glass, !opaque, #available(macOS 26, *) { (tones.glass, tones.tint) = (true, Double(appearance.tint) / 100) }
+            return tones
+        }()
         // 字号由设置决定，在排版之前更新。
         let size = settings.value.panel.fonts
         let _ = { Layout.fonts = size }()
@@ -184,10 +241,11 @@ struct Themed<Content: View>: View {
             .id(rebuilds ? size : nil)
             .font(Layout.font(13))
             .environment(\.tones, tones)
+            .environment(\.textSizes, size)
             .foregroundStyle(tones.text)
             .tint(tones.accent)
             .buttonStyle(ThemedButtonStyle())
-            .background(tones.ground.ignoresSafeArea())
+            .background(tones.ground.opacity(translucent && tones.glass ? tones.tint : 1).ignoresSafeArea())
             .background(AppearanceSetter(mode: appearance.mode))
     }
 }
@@ -211,122 +269,5 @@ private struct AppearanceSetter: NSViewRepresentable {
     func makeNSView(context: Context) -> Probe { Probe() }
     func updateNSView(_ view: Probe, context: Context) {
         view.wanted = mode == .system ? nil : NSAppearance(named: mode == .dark ? .darkAqua : .aqua)
-    }
-}
-
-/// 普通按钮：内容底色加细边。危险操作的文字为红色。
-struct ThemedButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
-
-    private struct Face: View {
-        var configuration: ButtonStyleConfiguration
-        @Environment(\.tones) private var tones
-        @Environment(\.isEnabled) private var enabled
-        @Environment(\.controlSize) private var size
-        @State private var hovering = false
-
-        var body: some View {
-            let small = size == .small || size == .mini
-            let shape = RoundedRectangle(cornerRadius: max(3, tones.corner - 2), style: .continuous)
-            configuration.label
-                .font(Layout.font(small ? 11 : 12, .medium))
-                .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(.red) : AnyShapeStyle(tones.text))
-                .lineLimit(1)
-                .padding(.horizontal, small ? 9 : 11)
-                .frame(minHeight: Layout.size(small ? 19 : 23))
-                .background { shape.fill(tones.surface).overlay(shape.fill(tones.track).opacity(configuration.isPressed ? 1.6 : hovering ? 0.8 : 0)) }
-                .overlay { shape.strokeBorder(tones.line, lineWidth: 1) }
-                .opacity(enabled ? 1 : 0.45)
-                .contentShape(shape)
-                .onHover { hovering = $0 }
-        }
-    }
-}
-
-/// 分段选择：浅色凹槽，选中项为强调色的淡底，切换时滑动。
-struct Segments<Value: Hashable>: View {
-    struct Item {
-        var value: Value
-        var title: String
-        /// 只显示图标时，title 用作提示与读屏文字
-        var icon: AnyView?
-        var showsTitle = true
-        var badge: String?
-    }
-
-    var label: String
-    var items: [Item]
-    @Binding var selection: Value
-    var compact = false
-    @Environment(\.tones) private var tones
-    @Namespace private var space
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.value) { item in
-                let chosen = item.value == selection
-                Button { selection = item.value } label: {
-                    HStack(spacing: 5) {
-                        if let icon = item.icon { icon }
-                        if item.showsTitle { Text(item.title).lineLimit(1) }
-                        if let badge = item.badge { Text(badge).foregroundStyle(.muted).monospacedDigit() }
-                    }
-                    .fontWeight(chosen ? .semibold : .regular)
-                    .foregroundStyle(chosen ? AnyShapeStyle(.primary) : AnyShapeStyle(.muted))
-                    .padding(.horizontal, item.showsTitle ? (compact ? 9 : 12) : 8)
-                    .frame(height: Layout.size(compact ? 19 : 23))
-                    .slideAnchor(item.value, in: space)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(item.showsTitle ? "" : item.title)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-        }
-        .font(Layout.font(compact ? 11 : 12))
-        .slideHighlight(selection, among: items.map(\.value), in: space, corner: max(2, tones.corner - 2))
-        .padding(2)
-        .background(tones.track, in: RoundedRectangle(cornerRadius: tones.corner, style: .continuous))
-        .fixedSize()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(label)
-    }
-}
-
-extension View {
-    /// 内容卡片：浮于底色之上的一块内容底色。
-    func card(_ tones: Tones) -> some View {
-        background(tones.surface, in: RoundedRectangle(cornerRadius: tones.corner + 2, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: tones.corner + 2, style: .continuous).strokeBorder(tones.line, lineWidth: 0.5))
-    }
-}
-
-extension View {
-    /// 标出一个选项的位置，供 slideHighlight 跟随。
-    func slideAnchor<ID: Hashable>(_ id: ID, in space: Namespace.ID) -> some View { matchedGeometryEffect(id: id, in: space) }
-
-    /// 选中底色：只有一块，随选中项滑动。选中项保存在系统设置中时，变化不经过动画事务，因此以数值变化驱动。
-    func slideHighlight<ID: Hashable>(_ chosen: ID, among all: [ID], in space: Namespace.ID, corner: CGFloat) -> some View {
-        modifier(SlideHighlight(chosen: chosen, all: all, space: space, corner: corner))
-    }
-}
-
-private struct SlideHighlight<ID: Hashable>: ViewModifier {
-    var chosen: ID
-    var all: [ID]
-    var space: Namespace.ID
-    var corner: CGFloat
-    @Environment(\.tones) private var tones
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                if all.contains(chosen) {
-                    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(tones.selection).matchedGeometryEffect(id: chosen, in: space, isSource: false)
-                }
-            }
-            .animation(still ? nil : .snappy(duration: 0.26, extraBounce: 0), value: chosen)
     }
 }

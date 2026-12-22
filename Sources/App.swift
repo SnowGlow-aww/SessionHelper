@@ -40,7 +40,7 @@ struct SessionHelperApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            Themed(settings: model.settings) { PanelView(app: model, panel: model.panel, settings: model.settings) }
+            Themed(settings: model.settings, translucent: true) { PanelView(app: model, panel: model.panel, settings: model.settings) }
         } label: {
             MenuBarLabel(menu: model.menu)
         }
@@ -62,10 +62,15 @@ final class AppModel: ObservableObject {
     let performance: PerformanceModel
     let backup: BackupModel
     let windows = Windows()
+    let navigation: Navigation
     let live = LiveSessions()
+    let phone: PhoneAccess
+    private let phoneData: PhoneData
     private var pausedWatch: AnyCancellable?
+    private var phoneWatch: AnyCancellable?
 
     init() {
+        navigation = Navigation(remembers: true)
         settings = SettingsStore()
         usage = UsageStore()
         panel = PanelModel()
@@ -75,7 +80,11 @@ final class AppModel: ObservableObject {
         backup = BackupModel(settings: settings, usage: usage)
         backup.onFailure = { [weak notifier] in notifier?.backupFailed($0) }
         performance.onSample = { [weak menu] in menu?.receive(cpu: $0, memory: $1, gpu: $2) }
+        phoneData = PhoneData(settings: settings, store: usage, monitor: performance)
+        phone = PhoneAccess(settings: settings, data: phoneData, path: UsageStore.folder + "/phone.json", pages: PhoneAccess.pages)
         pausedWatch = performance.$paused.map(\.count).removeDuplicates().sink { [weak menu] in menu?.receive(paused: $0) }
+        // 设置改变后才读取新值，延后一拍
+        phoneWatch = settings.$value.map(\.phone).removeDuplicates().receive(on: RunLoop.main).sink { [weak phone] _ in phone?.apply() }
         Task { [weak self] in
             let worker = ScanWorker()
             while !Task.isCancelled {
@@ -85,6 +94,8 @@ final class AppModel: ObservableObject {
                 self.menu.receive(latest)
                 self.panel.receive(latest)
                 self.live.receive(latest)
+                self.phoneData.receive(latest)
+                self.phone.check()
                 self.notifier.receive(latest)
                 self.performance.receive(latest)
                 try? await Task.sleep(for: .seconds(self.settings.value.panel.refreshSeconds), tolerance: .milliseconds(500))
@@ -94,6 +105,7 @@ final class AppModel: ObservableObject {
 
     /// 截图与测试：固定内容，不读取本机数据，也不启动任何定时任务。
     init(demo snapshot: Snapshot, expandAll: Bool) {
+        navigation = Navigation(remembers: false)
         settings = SettingsStore(defaults: nil)
         usage = UsageStore(client: UsageClient(backend: DemoBackend()))
         panel = PanelModel(fixed: snapshot, expandAll: expandAll)
@@ -101,6 +113,9 @@ final class AppModel: ObservableObject {
         notifier = Notifier(settings: settings)
         performance = DemoPerformance.model(settings)
         backup = BackupModel(settings: settings, usage: usage, automatic: false)
+        phoneData = PhoneData(settings: settings, store: usage, monitor: performance)
+        phone = PhoneAccess(settings: settings, data: phoneData, path: nil, pages: PhoneAccess.pages, loopback: true)
+        phoneData.receive(snapshot)
         menu.receive(snapshot)
         live.receive(snapshot)
     }

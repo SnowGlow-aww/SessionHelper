@@ -7,10 +7,11 @@ struct PricingView: View {
     @ObservedObject private var store: UsageStore
     @StateObject private var model: PricingModel
     @State private var query: String
-    @State private var selected: String?
+    @State private var order = TableOrder(column: "")
     @State private var editing: Editing?
     @State private var deleting: ModelPricing?
     @State private var importing = false
+    @Environment(\.tones) private var tones
 
     private struct Editing: Identifiable {
         var pricing: ModelPricing
@@ -27,23 +28,42 @@ struct PricingView: View {
     }
 
     var body: some View {
-        let rows = PricingRules.filter(model.rows, query: query)
-        SheetFrame(title: "管理定价") {
-            VStack(alignment: .leading, spacing: 12) {
-                // 数据库无法打开时，错误信息只在价格表中显示一次
-                if model.catalog != nil || model.problem == nil { CatalogPanel(model: model) }
-                if let notice = model.notice { NoticeText(notice: notice) }
-                if !model.unpriced.isEmpty { UnpricedHint(models: model.unpriced) { add($0) } }
-                toolbar(rows)
+        let rows = sorted(PricingRules.filter(model.rows, query: query))
+        Page(title: MainPage.pricing.title) { toolbar(rows) } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // 数据库无法打开时，错误信息只在价格表中显示一次
+                    if model.catalog != nil || model.problem == nil { CatalogPanel(model: model) }
+                    if let notice = model.notice { NoticeText(notice: notice) }
+                    if !model.unpriced.isEmpty { UnpricedHint(models: model.unpriced) { add($0) } }
+                    if model.loaded {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 6) {
+                                Text("价格表").font(Layout.font(14, .semibold))
+                                Badge(text: "\(model.rows.count)")
+                                SettingHelp(title: "成本如何计算", text: "每条请求按模型定价计算成本：新增输入、输出、缓存命中、缓存写入各乘以对应单价，再相加。")
+                                Spacer()
+                                Text("美元 / 每百万 Token").font(Layout.font(11)).foregroundStyle(.muted)
+                            }
+                            VStack(spacing: 0) {
+                                DataTable(columns: columns, rows: rows, order: $order, tap: edit, menu: { row in
+                                    AnyView(Group {
+                                        Button("编辑…") { edit(row) }
+                                        Button("删除…", role: .destructive) { deleting = row }
+                                    })
+                                }, delete: { deleting = $0 })
+                                placeholder(rows)
+                            }
+                            .card(tones)
+                        }
+                    } else {
+                        ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 90)
+                    }
+                }
+                .padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 20)
             }
-            .padding(16)
-            if model.loaded {
-                table(rows)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(minWidth: 680, idealWidth: 760, minHeight: 420, idealHeight: 600)
         .task(id: store.revision) { await model.reload() }
         .sheet(item: $editing) { PricingEditView(model: model, pricing: $0.pricing, isNew: $0.isNew) }
         .sheet(isPresented: $importing) {
@@ -58,64 +78,50 @@ struct PricingView: View {
     }
 
     private func toolbar(_ rows: [ModelPricing]) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Text("模型定价 · \(model.rows.count)").font(Layout.font(13, .semibold)).monospacedDigit()
-                SettingHelp(title: "成本如何计算", text: "每条请求按模型定价计算成本：新增输入、输出、缓存命中、缓存写入各乘以对应单价，再相加。")
-            }
-            .fixedSize()
-            Text("美元 / 每百万 Token").font(Layout.font(12)).foregroundStyle(.muted).fixedSize()
-            Spacer(minLength: 0)
-            SearchBox(text: $query, prompt: "搜索模型 ID 或名称") {
+        Group {
+            SearchField(prompt: "搜索模型 ID 或名称", text: $query, width: 190, floats: true) {
                 let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty, model.loaded else { return }
                 if let first = rows.first { edit(first) } else { add(name) }
             }
-            .frame(minWidth: Layout.size(120), maxWidth: Layout.size(200))
             // 更换目录期间不可导入，以免取用原目录的价格
             if let source = model.catalog?.config.catalog {
                 Button("从 \(source.rawValue) 导入…") { importing = true }.disabled(model.savingCatalog).fixedSize()
             }
-            Button { add("") } label: { Label("新增定价", systemImage: "plus") }.disabled(store.client == nil).fixedSize()
+            Button { add("") } label: { HStack(spacing: 5) { Image(systemName: "plus").font(Layout.font(10, .semibold)); Text("新增定价") } }.disabled(store.client == nil).fixedSize()
         }
+        .buttonStyle(GlassButtonStyle())
     }
 
-    private func table(_ rows: [ModelPricing]) -> some View {
-        Table(rows, selection: $selected) {
-            TableColumn("模型") { row in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.displayName.isEmpty ? row.modelId : row.displayName).lineLimit(1)
-                    if !row.displayName.isEmpty, row.displayName != row.modelId {
-                        Text(row.modelId).font(.caption.monospaced()).foregroundStyle(.muted).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                .help(row.modelId)
+    private var columns: [DataColumn<ModelPricing>] {
+        func price(_ id: String, _ title: String, _ path: KeyPath<ModelPricing, String>) -> DataColumn<ModelPricing> { .init(id, title, width: 72, sorts: true) { UnitPrice($0[keyPath: path]) } }
+        return [
+            .init("name", "模型", width: 170, sorts: true) { Text($0.displayName.isEmpty ? $0.modelId : $0.displayName).fontWeight(.medium).truncationMode(.middle) },
+            .init("id", "模型 ID", width: 190, sorts: true) { Text($0.modelId).font(.system(size: Layout.points(11), design: .monospaced)).foregroundStyle(.muted).truncationMode(.middle).help($0.modelId) },
+            price("input", "输入", \.inputCostPerMillion), price("output", "输出", \.outputCostPerMillion),
+            price("cacheRead", "缓存命中", \.cacheReadCostPerMillion), price("cacheWrite", "缓存写入", \.cacheCreationCostPerMillion),
+            .init("delete", "", width: 24) { row in
+                Button { deleting = row } label: { Image(systemName: "trash").font(Layout.font(11)).foregroundStyle(.muted) }
+                    .buttonStyle(QuietButtonStyle(padding: 0)).help("删除").accessibilityLabel("删除 \(row.displayName.isEmpty ? row.modelId : row.displayName) 的定价")
+            },
+        ]
+    }
+
+    /// 未点选表头时保持价格表原有的顺序
+    private func sorted(_ rows: [ModelPricing]) -> [ModelPricing] {
+        let paths: [String: KeyPath<ModelPricing, String>] = ["input": \.inputCostPerMillion, "output": \.outputCostPerMillion, "cacheRead": \.cacheReadCostPerMillion, "cacheWrite": \.cacheCreationCostPerMillion]
+        if let path = paths[order.column] {
+            return rows.sorted { a, b in
+                let (x, y) = (Double(a[keyPath: path]) ?? 0, Double(b[keyPath: path]) ?? 0)
+                return x == y ? a.modelId < b.modelId : order.ascending ? x < y : x > y
             }
-            TableColumn("输入") { UnitPrice($0.inputCostPerMillion) }.width(Layout.size(76))
-            TableColumn("输出") { UnitPrice($0.outputCostPerMillion) }.width(Layout.size(76))
-            TableColumn("缓存命中") { UnitPrice($0.cacheReadCostPerMillion) }.width(Layout.size(76))
-            TableColumn("缓存写入") { UnitPrice($0.cacheCreationCostPerMillion) }.width(Layout.size(76))
-            TableColumn("操作") { row in
-                let name = row.displayName.isEmpty ? row.modelId : row.displayName
-                HStack(spacing: 10) {
-                    Button { edit(row) } label: { Image(systemName: "pencil") }.help("编辑").accessibilityLabel("编辑 \(name) 的定价")
-                    Button { deleting = row } label: { Image(systemName: "trash") }.help("删除").accessibilityLabel("删除 \(name) 的定价")
-                }
-                .buttonStyle(.borderless)
-            }
-            .width(Layout.size(52))
         }
-        .contextMenu(forSelectionType: String.self) { ids in
-            if let row = rows.first(where: { ids.contains($0.modelId) }) {
-                Button("编辑…") { edit(row) }
-                Button("删除…", role: .destructive) { deleting = row }
-            }
-        } primaryAction: { ids in
-            if let row = rows.first(where: { ids.contains($0.modelId) }) { edit(row) }
+        guard order.column == "name" || order.column == "id" else { return rows }
+        func key(_ row: ModelPricing) -> String { order.column == "id" || row.displayName.isEmpty ? row.modelId : row.displayName }
+        return rows.sorted { a, b in
+            let result = key(a).localizedStandardCompare(key(b))
+            return result == .orderedSame ? a.modelId < b.modelId : (result == .orderedAscending) != order.ascending
         }
-        .onDeleteCommand { deleting = rows.first { $0.modelId == selected } }
-        .alternatingRowBackgrounds(rows.isEmpty ? .disabled : .automatic)
-        .overlay { placeholder(rows) }
     }
 
     @ViewBuilder
@@ -179,6 +185,7 @@ private struct CatalogPanel: View {
     @ObservedObject var model: PricingModel
     @State private var confirmingEnable = false
     @State private var choosing = false
+    @Environment(\.tones) private var tones
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -194,8 +201,8 @@ private struct CatalogPanel: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 36)
             }
         }
-        .padding(12)
-        .background(TrackStyle(), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .card(tones)
         .sheet(isPresented: $choosing) {
             if let config = model.catalog?.config { CatalogSelectionView(model: model, config: config) }
         }
@@ -218,18 +225,15 @@ private struct CatalogPanel: View {
                     .help(config.lastSyncAt.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .standard) } ?? "")
             }
             Spacer(minLength: 0)
-            Picker("定价数据源", selection: Binding(get: { source }, set: { next in Task { await model.use(next) } })) {
+            Select(title: "定价数据源", selection: Binding(get: { source }, set: { next in Task { await model.use(next) } })) {
                 ForEach(CatalogSource.allCases) { Text($0.rawValue).tag($0) }
             }
-            .labelsHidden()
-            .fixedSize()
             .disabled(busy)
             Toggle("自动同步 \(source.rawValue) 定价", isOn: Binding(get: { config.autoSyncEnabled }, set: { on in
                 if on { confirmingEnable = true } else { Task { await model.setAutoSync(false) } }
             }))
             .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
+            .toggleStyle(.switch).controlSize(.small)
             .help("自动同步 \(source.rawValue) 定价")
             .disabled(busy)
             Button("选择模型…") { choosing = true }.disabled(busy)

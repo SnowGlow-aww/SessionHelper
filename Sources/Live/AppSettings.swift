@@ -3,6 +3,16 @@ import Foundation
 /// 全部可自定义的选项（用量统计的选项见 UsageSettings）。
 /// 逐项读取：缺少或无法识别的项采用默认值，不影响其他项，因此可以安全地导入旧版本或手工修改过的文件。
 struct AppSettings: Codable, Equatable {
+    // MARK: 手机访问
+
+    struct Phone: Codable, Equatable {
+        /// 向局域网开放手机页面
+        var enabled = false
+        var port = 8443
+        /// 登录后多少天内不需再次验证
+        var loginDays = 30
+    }
+
     // MARK: 外观
 
     enum AppearanceMode: String, Codable, CaseIterable {
@@ -17,6 +27,10 @@ struct AppSettings: Codable, Equatable {
         var accent: String?
         /// 自定义主题
         var themes: [Theme] = []
+        /// 侧栏、顶栏与面板使用液态玻璃（macOS 26 及以上）
+        var glass = true
+        /// 玻璃之下底色的浓度（%）：越低越通透
+        var tint = 45
 
         var all: [Theme] { Theme.builtIn + themes }
         var selected: Theme { all.first { $0.id == theme } ?? Theme.builtIn[0] }
@@ -345,6 +359,7 @@ struct AppSettings: Codable, Equatable {
     var alerts = Alerts()
     var watch = Watch()
     var backups = Backups()
+    var phone = Phone()
 
     init() {}
 }
@@ -405,6 +420,9 @@ extension AppSettings {
     mutating func clamp() {
         func limit(_ value: inout Int, _ range: ClosedRange<Int>) { value = min(max(value, range.lowerBound), range.upperBound) }
         limit(&panel.width, 420...1200)
+        limit(&appearance.tint, 0...100)
+        limit(&phone.port, 1024...65534)
+        limit(&phone.loginDays, 1...365)
         limit(&panel.fonts.body, 11...26)
         limit(&panel.fonts.note, 10...24)
         limit(&panel.fonts.figure, 13...40)

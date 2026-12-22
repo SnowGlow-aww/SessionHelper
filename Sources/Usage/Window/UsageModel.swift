@@ -46,6 +46,8 @@ final class UsageModel: ObservableObject {
         var model: String
         var effort: String?
         var requests = 0, tokens = 0, cost = 0.0
+        /// 命中缓存的输入，与全部可缓存的输入
+        var cached = 0, cacheable = 0
         var id: String { "\(app)|\(model)|\(effort ?? "")" }
         /// 有用量而没有价格；价格设为 0 的与免费渠道不算
         var unpriced = false
@@ -96,15 +98,18 @@ final class UsageModel: ObservableObject {
     }
 
     /// compact 用于面板：只取合计、会话与模型，不取图表。
-    init(store: UsageStore, compact: Bool = false) {
+    /// detached 用于手机：不读写所选的范围与指标。
+    init(store: UsageStore, compact: Bool = false, detached: Bool = false) {
         self.store = store
         self.compact = compact
         let demo = store.client?.backend is DemoBackend
-        remembers = !demo
+        remembers = !demo && !detached
         resolver = Resolver(demo ? nil : SessionNames())
         let defaults = UserDefaults.standard
-        range = demo ? .week : defaults.string(forKey: compact ? "usage.panelRange" : "usage.range").flatMap(UsageRange.init(key:)) ?? (compact ? .today : .week)
-        metric = demo ? .tokens : defaults.string(forKey: compact ? "usage.panelMeasure" : "usage.measure").flatMap(UsageMetric.init) ?? .tokens
+        range = demo || detached ? .week : defaults.string(forKey: compact ? "usage.panelRange" : "usage.range").flatMap(UsageRange.init(key:)) ?? (compact ? .today : .week)
+        metric = demo || detached ? .tokens : defaults.string(forKey: compact ? "usage.panelMeasure" : "usage.measure").flatMap(UsageMetric.init) ?? .tokens
+        // 面板不提供单次耗时
+        if compact, metric == .duration { metric = .tokens }
     }
 
     private func remember() {
@@ -153,6 +158,13 @@ final class UsageModel: ObservableObject {
         }
     }
 
+    /// 重新读取，并等到全部结果就绪。
+    func refresh() async {
+        reload()
+        await listTask?.value
+        await detailTask?.value
+    }
+
     private func loadDetail() {
         guard let client = store.client else { return }
         detailTask?.cancel()
@@ -192,6 +204,8 @@ final class UsageModel: ObservableObject {
             item.requests += slice.requestCount
             item.tokens += slice.totalTokens
             item.cost += slice.totalCost.value
+            item.cached += slice.cacheReadTokens
+            item.cacheable += slice.freshInputTokens + slice.cacheReadTokens + slice.cacheCreationTokens
             combined[item.id] = item
             weight[slice.model, default: 0] += slice.value(metric)
             totals.cost += slice.totalCost.value
@@ -239,6 +253,8 @@ final class UsageModel: ObservableObject {
         var tokens: Int { efforts.reduce(0) { $0 + $1.tokens } }
         var requests: Int { efforts.reduce(0) { $0 + $1.requests } }
         var cost: Double { efforts.reduce(0) { $0 + $1.cost } }
+        var cached: Int { efforts.reduce(0) { $0 + $1.cached } }
+        var cacheable: Int { efforts.reduce(0) { $0 + $1.cacheable } }
         var unpriced: Bool { efforts.contains(where: \.unpriced) }
         func value(_ metric: UsageMetric) -> Double { efforts.reduce(0) { $0 + $1.value(metric) } }
     }

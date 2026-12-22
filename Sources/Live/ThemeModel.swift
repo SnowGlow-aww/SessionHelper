@@ -104,7 +104,7 @@ struct Theme: Codable, Equatable, Identifiable {
     var light: Palette
     var dark: Palette
     /// 控件与卡片的圆角
-    var corner = 8
+    var corner = 18
 
     static let standard = "cool"
 

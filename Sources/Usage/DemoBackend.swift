@@ -13,7 +13,7 @@ final class DemoBackend: UsageBackend, @unchecked Sendable {
     ]
 
     private let lock = NSLock()
-    private var pricing: [[String: Any]] = profiles.map {
+    private var pricing: [[String: Any]] = Dictionary(grouping: profiles, by: \.model).values.map { $0[0] }.sorted { $0.model < $1.model }.map {
         ["modelId": $0.model, "displayName": $0.model, "inputCostPerMillion": MoneyFormat.trimmed($0.input, digits: 4), "outputCostPerMillion": MoneyFormat.trimmed($0.output, digits: 4),
          "cacheReadCostPerMillion": MoneyFormat.trimmed($0.input / 10, digits: 4), "cacheCreationCostPerMillion": MoneyFormat.trimmed($0.input * 1.25, digits: 4)]
     }

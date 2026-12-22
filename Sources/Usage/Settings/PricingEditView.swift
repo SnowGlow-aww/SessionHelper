@@ -12,6 +12,7 @@ struct PricingEditView: View {
     @State private var picking = false
     @State private var confirmingDiscard = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tones) private var tones
     private let original: ModelPricing
 
     init(model: PricingModel, pricing: ModelPricing, isNew: Bool, problem: String? = nil) {
@@ -28,15 +29,15 @@ struct PricingEditView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(isNew ? "新增定价" : "编辑定价").font(Layout.font(13, .semibold)).padding(.top, 14)
+            Text(isNew ? "新增定价" : "编辑定价").font(Layout.font(14, .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 18)
             ThemedForm {
                 Section {
                     if isNew {
-                        TextField("模型 ID", text: $draft.modelId, prompt: Text("例如：claude-opus-5-6"))
+                        field("模型 ID", $draft.modelId, prompt: "例如：claude-opus-5-6")
                     } else {
                         LabeledContent("模型 ID") { Text(draft.modelId).textSelection(.enabled).lineLimit(2).truncationMode(.middle) }
                     }
-                    TextField("显示名称", text: $draft.displayName, prompt: Text("例如：Claude Opus 5.6"))
+                    field("显示名称", $draft.displayName, prompt: "例如：Claude Opus 5.6")
                 } footer: {
                     if isNew {
                         VStack(alignment: .leading, spacing: 6) {
@@ -65,11 +66,12 @@ struct PricingEditView: View {
                 Spacer()
                 Button("取消", role: .cancel) { if draft == original { dismiss() } else { confirmingDiscard = true } }
                     .keyboardShortcut(.cancelAction)
-                BusyButton(isNew ? "添加" : "保存", busy: saving) { Task { await save() } }.keyboardShortcut(.defaultAction)
+                BusyButton(isNew ? "添加" : "保存", busy: saving) { Task { await save() } }.keyboardShortcut(.defaultAction).buttonStyle(PrimaryButtonStyle())
             }
-            .padding(12)
+            .padding(.horizontal, 24).padding(.vertical, 12)
         }
-        .frame(width: Layout.size(440), height: isNew ? 440 : 430)
+        .frame(width: Layout.size(460), height: Layout.size(isNew ? 450 : 410))
+        .background(tones.ground)
         .onChange(of: draft) { problem = nil }
         .interactiveDismissDisabled(draft != original)
         .alert("有未保存的修改", isPresented: $confirmingDiscard) {
@@ -90,8 +92,12 @@ struct PricingEditView: View {
         return model.rows.contains { $0.modelId == id }
     }
 
+    private func field(_ title: String, _ value: Binding<String>, prompt: String) -> some View {
+        LabeledContent(title) { TextField(title, text: value, prompt: Text(prompt)).labelsHidden().frame(width: Layout.size(230)) }
+    }
+
     private func price(_ title: String, _ value: Binding<String>) -> some View {
-        TextField(title, text: value).monospacedDigit()
+        LabeledContent(title) { TextField(title, text: value).labelsHidden().multilineTextAlignment(.trailing).monospacedDigit().frame(width: Layout.size(120)) }
     }
 
     private func save() async {

@@ -75,6 +75,7 @@ mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
 lipo -create -output "$STAGE/Contents/MacOS/SessionHelper" $binaries
 cp "$DIR/Info.plist" "$STAGE/Contents/"
 cp "$DIR/AppIcon.icns" "$DIR/LICENSE" "$DIR/THIRD-PARTY.md" "$DIR/core/LICENSES.txt" "$STAGE/Contents/Resources/"
+cp -R "$DIR/phone" "$STAGE/Contents/Resources/"
 
 IDENTITY="${SESSIONHELPER_SIGN_IDENTITY:-}"
 # Apple Development 证书的名称含开发者邮箱，只用于安装到本机，不用于对外分发的安装包。

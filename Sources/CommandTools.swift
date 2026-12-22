@@ -45,24 +45,25 @@ enum CommandTools {
     }
 
     /// --render <文件>：把面板与菜单栏图标绘制为 PNG。窗口从不显示。
-    ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--settings 绘制设置窗口；--usage 绘制用量窗口。
-    /// 页面以 -panelPage、-settingsPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定。
+    ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--window 绘制主窗口。
+    /// 页面以 -panelPage、-windowPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定。
     @MainActor
     static func render(to path: String, _ options: Set<String>) {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let dark = options.contains("--dark")
         let app = AppModel(demo: options.contains("--demo") ? DemoSessions.snapshot() : Scanner().scan(), expandAll: options.contains("--expand"))
+        // 玻璃由系统合成，离屏绘制时画不出来
+        app.settings.value.appearance.glass = false
         if let theme = options.first(where: { $0.hasPrefix("--theme=") }) { app.settings.value.appearance.theme = String(theme.dropFirst(8)) }
         if let accent = options.first(where: { $0.hasPrefix("--accent=") }) { app.settings.value.appearance.accent = String(accent.dropFirst(9)) }
         if let size = options.first(where: { $0.hasPrefix("--text=") }).flatMap({ AppSettings.TextSize(rawValue: String($0.dropFirst(7))) }) { app.settings.value.panel.fonts = size.fonts }
-        if options.contains("--settings") {
-            draw(Themed(settings: app.settings) { SettingsView(app: app) }.frame(width: Windows.Kind.settings.size.width, height: 1700), to: path, dark: dark)
-        } else if options.contains("--usage") {
-            draw(Themed(settings: app.settings) { UsageWindowView(store: app.usage, live: app.live, selection: options.contains("--session") ? DemoBackend.sessions[0].id : nil, openSettings: {}, openPricing: {}) }.frame(width: Windows.Kind.usage.size.width, height: Windows.Kind.usage.size.height), to: path, dark: dark)
+        if options.contains("--window") {
+            if options.contains("--session") { app.navigation.open(.usage, session: DemoBackend.sessions[0].id) }
+            draw(Themed(settings: app.settings, rebuilds: false) { MainWindow(app: app) }.frame(width: Windows.size.width, height: options.contains("--tall") ? 1900 : Windows.size.height), to: path, dark: dark)
         } else {
             draw(VStack(spacing: 0) {
                 HStack { Spacer(); Image(nsImage: app.menu.image).padding(6) }.background(.quaternary)
-                Themed(settings: app.settings) { PanelView(app: app, panel: app.panel, settings: app.settings) }
+                Themed(settings: app.settings, translucent: true) { PanelView(app: app, panel: app.panel, settings: app.settings) }
             }.fixedSize(), to: path, dark: dark)
         }
     }

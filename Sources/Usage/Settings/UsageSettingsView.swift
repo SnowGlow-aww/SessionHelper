@@ -19,20 +19,18 @@ struct UsageSettingsView: View {
     }
 
     var body: some View {
-        SheetFrame(title: "用量设置") {
-            ThemedForm {
-                SourceSection(store: store, model: model)
-                DisplaySection(store: store, model: model)
-                Section("定价") {
-                    LabeledContent {
-                        Button("管理定价…", action: openPricing)
-                    } label: {
-                        SettingCaption("按模型设置每百万 Token 的价格，可从 models.dev 或 modelinfo.dev 同步。")
-                    }
+        ThemedForm {
+            SourceSection(store: store, model: model)
+            DisplaySection(store: store, model: model)
+            Section("定价") {
+                LabeledContent {
+                    Button("管理定价", action: openPricing)
+                } label: {
+                    Text("模型单价")
+                    Text("按模型设置每百万 Token 的价格，可从 models.dev 或 modelinfo.dev 同步。")
                 }
             }
         }
-        .frame(minWidth: 440, idealWidth: 460, minHeight: 360, idealHeight: 680)
         .onAppear { model.refreshAvailability() }
         .alert(model.confirming?.title ?? "", isPresented: $model.isConfirming, presenting: model.confirming) { action in
             switch action {
@@ -294,14 +292,11 @@ private struct DisplaySection: View {
                     ManualRate(store: store, currency: store.settings.currency).id(store.settings.currency)
                 }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("面板今日用量") {
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                        GridRow { today(.cost); today(.tokens) }
-                        GridRow { today(.requests); today(.hitRate) }
-                    }
-                }
-                SettingCaption("显示在菜单栏面板顶部，最多选择 \(TodayItem.limit) 项；全部取消时不显示。")
+            LabeledContent {
+                HStack(spacing: 6) { today(.cost); today(.tokens); today(.requests); today(.hitRate) }
+            } label: {
+                Text("面板今日用量")
+                Text("显示在菜单栏面板的标题旁，最多选择 \(TodayItem.limit) 项；全部取消时不显示。")
             }
             ChoiceRow("趋势图样式", selection: $store.settings.trendChart) {
                 ForEach(TrendChartType.allCases, id: \.self) { Text($0.settingLabel).tag($0) }
@@ -316,7 +311,7 @@ private struct DisplaySection: View {
             get: { items.contains(item) },
             set: { store.settings.setToday(item, $0) }
         ))
-        .toggleStyle(.checkbox)
+        .toggleStyle(ChipStyle())
         .disabled(items.count >= TodayItem.limit && !items.contains(item))
     }
 }
@@ -378,7 +373,6 @@ private struct ManualRate: View {
                     Text("1 USD =")
                     TextField("汇率", text: $draft)
                         .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.trailing)
                         .frame(width: Layout.size(96))
                         .focused($focused)

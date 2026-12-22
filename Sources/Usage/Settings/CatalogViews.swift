@@ -26,6 +26,7 @@ struct CatalogImportView: View {
     @State private var importing = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tones) private var tones
 
     /// 全部内容近万条：默认只列出最新发布的一批，搜索或筛选时匹配全部
     private static let defaultRows = 50
@@ -56,7 +57,7 @@ struct CatalogImportView: View {
                     TableColumn("缓存命中") { PriceText($0.cacheRead) }.width(Layout.size(64))
                     TableColumn("缓存写入") { PriceText($0.cacheWrite) }.width(Layout.size(64))
                 }
-                .alternatingRowBackgrounds(matches.isEmpty ? .disabled : .automatic)
+                .alternatingRowBackgrounds(.disabled).scrollContentBackground(.hidden)
                 .overlay { if matches.isEmpty { Text("没有匹配的模型").foregroundStyle(.muted) } }
                 CatalogCount(shown: rows.count, total: matches.count, filtering: filter.isActive)
             }
@@ -66,12 +67,13 @@ struct CatalogImportView: View {
                 Spacer()
                 Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(importing)
                 BusyButton("导入", busy: importing) { Task { await run() } }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).buttonStyle(PrimaryButtonStyle())
                     .disabled(!matches.contains { $0.key == selected })
             }
             .padding(12)
         }
         .frame(width: 850, height: 640)
+        .background(tones.ground)
         .task { if load == .loading { await fetch() } }
     }
 
@@ -103,6 +105,7 @@ struct CatalogSelectionView: View {
     @State private var saving = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tones) private var tones
 
     private static let defaultRows = 80
     private static let maximumRows = 300
@@ -125,7 +128,7 @@ struct CatalogSelectionView: View {
             CatalogContent(source: selection.source, load: load, retry: { Task { await fetch() } }) {
                 VStack(alignment: .leading, spacing: 10) {
                     Toggle(isOn: $selection.includeCommon) {
-                        Text("自动包含常用模型")
+                        Text("自动包含常用模型").fontWeight(.medium)
                         SettingCaption("自动选择 \(selection.common.count) 个近期的 Claude、GPT、Gemini、Grok、DeepSeek、Qwen、MiMo、LongCat、Kimi、MiniMax 与 GLM 模型。")
                     }
                     CatalogFilterBar(entries: load.entries, filter: $filter)
@@ -150,7 +153,7 @@ struct CatalogSelectionView: View {
                     TableColumn("缓存命中") { PriceText($0.cacheRead) }.width(Layout.size(64))
                     TableColumn("缓存写入") { PriceText($0.cacheWrite) }.width(Layout.size(64))
                 }
-                .alternatingRowBackgrounds(matches.isEmpty ? .disabled : .automatic)
+                .alternatingRowBackgrounds(.disabled).scrollContentBackground(.hidden)
                 .overlay { if matches.isEmpty { Text("没有匹配的模型").foregroundStyle(.muted) } }
                 CatalogCount(shown: rows.count, total: matches.count, filtering: filter.isActive)
             }
@@ -160,12 +163,13 @@ struct CatalogSelectionView: View {
                 Spacer()
                 Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
                 BusyButton("保存", busy: saving) { Task { await save() } }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).buttonStyle(PrimaryButtonStyle())
                     .disabled(load.entries.isEmpty)
             }
             .padding(12)
         }
         .frame(width: 900, height: 700)
+        .background(tones.ground)
         .task { if load == .loading { await fetch() } }
     }
 
@@ -200,7 +204,7 @@ private struct DialogHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(Layout.font(13, .semibold))
+            Text(title).font(Layout.font(14, .semibold))
             SettingCaption(text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -242,14 +246,12 @@ private struct CatalogFilterBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Picker("供应商", selection: $filter.providerID) {
+            Select(title: "供应商", selection: $filter.providerID, width: 190) {
                 Text("全部供应商").tag(String?.none)
-                Rule()
+                Divider()
                 ForEach(CatalogFilter.providers(entries), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
             }
-            .labelsHidden()
-            .frame(width: Layout.size(200))
-            SearchBox(text: $filter.query, prompt: "搜索模型或供应商")
+            SearchField(prompt: "搜索模型或供应商", text: $filter.query)
         }
     }
 }
@@ -264,7 +266,7 @@ private struct CatalogName: View {
                 Text(entry.modelName).lineLimit(1).layoutPriority(1)
                 Text(entry.providerName).foregroundStyle(.muted).lineLimit(1)
                 if common {
-                    Text("常用").font(Layout.font(11)).foregroundStyle(.muted).padding(.horizontal, 5).background(.quaternary, in: Capsule()).fixedSize()
+                    Badge(text: "常用")
                 }
                 if !entry.releaseDate.isEmpty { Text(entry.releaseDate).font(Layout.font(11)).foregroundStyle(.faint).fixedSize() }
             }
