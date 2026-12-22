@@ -73,21 +73,32 @@ fn collect_t3_code_homes(home_dir: &Path, env_home: Option<PathBuf>) -> Vec<Path
 /// Where Orca keeps its per-chat slots: `agy-sessions` in its Electron user data directory, or
 /// `~/.gemini/sessions` when that is on another Windows drive than `~/.gemini`.
 fn orca_slot_roots() -> Vec<PathBuf> {
+    // Tests stay under their own home even when these variables are set.
+    let env = match (crate::config::test_home_override(), std::env::consts::OS) {
+        (Some(_), _) => None,
+        (None, "windows") => non_empty_env_path("APPDATA"),
+        (None, "macos") => None,
+        (None, _) => non_empty_env_path("XDG_CONFIG_HOME"),
+    };
     let home = crate::config::get_home_dir();
-    // `dirs` ignores CC_SWITCH_TEST_HOME, so tests use the platform default under their own home.
-    let app_data = match crate::config::test_home_override() {
-        Some(_) => None,
-        None => std::env::home_dir().map(|home| home.join("Library/Application Support")),
-    }
-    .unwrap_or_else(|| match std::env::consts::OS {
-        "macos" => home.join("Library").join("Application Support"),
-        "windows" => home.join("AppData").join("Roaming"),
-        _ => home.join(".config"),
-    });
     vec![
-        app_data.join("orca").join("agy-sessions"),
+        electron_data_root(&home, std::env::consts::OS, env)
+            .join("orca")
+            .join("agy-sessions"),
         home.join(".gemini").join("sessions"),
     ]
+}
+
+/// The parent of an Electron app's user data directory. `env` is `%APPDATA%` or
+/// `$XDG_CONFIG_HOME`; the latter counts only when absolute, as the XDG specification requires.
+fn electron_data_root(home: &Path, os: &str, env: Option<PathBuf>) -> PathBuf {
+    match (os, env) {
+        ("macos", _) => home.join("Library").join("Application Support"),
+        ("windows", None) => home.join("AppData").join("Roaming"),
+        ("windows", Some(path)) => path,
+        (_, Some(path)) if path.is_absolute() => path,
+        _ => home.join(".config"),
+    }
 }
 
 /// Orca names a slot after the first 32 hex digits of the chat id's SHA-256.
@@ -352,6 +363,22 @@ mod tests {
         }
         let raw: String = lines.iter().map(|v| format!("{v}\n")).collect();
         fs::write(path, raw).unwrap();
+    }
+
+    #[test]
+    fn orca_data_follows_the_platform() {
+        let home = tempfile::tempdir().unwrap();
+        let (home, other) = (home.path(), home.path().join("elsewhere"));
+        for (os, env, expected) in [
+            ("macos", None, home.join("Library/Application Support")),
+            ("windows", None, home.join("AppData/Roaming")),
+            ("windows", Some(other.clone()), other.clone()),
+            ("linux", None, home.join(".config")),
+            ("linux", Some(other.clone()), other.clone()),
+            ("linux", Some("relative".into()), home.join(".config")),
+        ] {
+            assert_eq!(electron_data_root(home, os, env), expected, "{os}");
+        }
     }
 
     #[test]

@@ -196,6 +196,7 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"external edit");
     }
 
+    #[cfg(unix)]
     #[test]
     fn panicking_first_write_keeps_dangling_symlink() {
         let dir = tempfile::tempdir().unwrap();

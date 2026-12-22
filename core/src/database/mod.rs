@@ -358,7 +358,7 @@ pub(crate) fn open_foreign(path: &Path) -> rusqlite::Result<Connection> {
     };
     let closed = is_wal(path)
         && sibling("-shm").is_none()
-        && sibling("-wal").map_or(true, |meta| meta.len() == 0);
+        && sibling("-wal").is_none_or(|meta| meta.len() == 0);
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     if closed {
         Connection::open_with_flags(

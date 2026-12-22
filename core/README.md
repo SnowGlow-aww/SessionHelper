@@ -1,6 +1,8 @@
 # 用量统计核心库
 
-读取各编程工具的本地会话日志，计算 Token 用量与费用，保存在一个 SQLite 数据库里，供应用查询。接口是 `include/usage_core.h` 声明的 C 函数，参数和返回值都是 JSON。
+读取各编程工具的本地会话日志，计算 Token 用量与费用，保存在一个 SQLite 数据库里，供应用查询。接口是 `include/usage_core.h` 声明的 C 函数，参数和返回值都是 JSON；桌面版（`desktop/`）以 Rust 直接调用 `usage_core::open` 与 `usage_core::call`，命令相同。
+
+在 macOS、Windows 与 Linux 上使用。各工具日志的默认位置沿用上游的规则，随系统而不同。
 
 代码移植自 [cc-switch](https://github.com/farion1231/cc-switch) 4.0.60（提交 6c5f88a，MIT）。命令的名称、参数与返回值和它的 Tauri 命令（`src-tauri/src/commands/usage.rs`）一致，文件位置也与上游对应，每个移植的文件第一行注明出处。会话日志的供应商同样返回占位名（如 `Claude (Session)`），它是筛选的取值，由界面在显示时翻译。
 
@@ -22,6 +24,8 @@ Claude Code、Codex、Gemini CLI、OpenCode、Grok Build、Pi、Oh My Pi、MiniM
 - 统计查询使用单独的只读连接，扫描期间不必等待。
 - 重建 Codex 用量之前的备份保留 3 份，放在数据库旁边的 `backups` 目录。
 - 读取其他工具的数据库时，不在对方的文件夹里留下 `-wal` 与 `-shm`。
+- 扫描的各线程沿用调用方的优先级。
+- Windows 上替换文件遇到拒绝访问时稍候再试；Oh My Pi 在 Windows 上不看 `XDG_DATA_HOME`。
 - 价格目录的自动同步默认关闭；内置价格增补了 Claude Opus 5.6 与 Sonnet 5.6。
 - 每日维护时补算此前因缺少价格而按 0 计入的明细。
 

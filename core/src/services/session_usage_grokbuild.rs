@@ -1741,6 +1741,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlink_cycle_does_not_cause_stack_overflow() {
         let temp = tempdir().expect("tempdir");
