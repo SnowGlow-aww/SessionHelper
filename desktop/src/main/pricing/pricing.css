@@ -1,0 +1,58 @@
+/* 模型定价与其对话框 */
+.p-page { display: flex; flex-direction: column; gap: 20px; padding: 2px 20px 20px; font-size: var(--f12); container-type: inline-size; }
+.p-catalog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 18px; }
+.p-catalog > :is(.m-notice, .p-credit) { flex: 1 0 100%; }
+.p-state { min-width: 0; }
+.p-state > div { display: flex; align-items: center; gap: 4px; }
+.p-state strong { font-size: var(--f13); font-weight: 600; white-space: nowrap; }
+.p-state > span { display: block; margin-top: 3px; color: var(--secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.p-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.p-credit { margin: 0; color: var(--secondary); }
+.p-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.p-heading h2 { margin: 0; font-size: var(--f14); font-weight: 600; }
+.p-heading > :last-child { margin-left: auto; font-size: var(--f11); color: var(--secondary); }
+.p-problem { margin-bottom: 10px; }
+.p-name { font-weight: 500; }
+.p-id { font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: var(--f11); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; }
+.p-delete { color: var(--secondary); }
+.p-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.p-add { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.p-blank { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 20px; color: var(--secondary); text-align: center; overflow-wrap: anywhere; }
+
+.p-editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.p-editor h3 { margin: 10px 0 0; font-size: var(--f13); font-weight: 600; }
+.p-text > *, .p-price > * { width: 100%; }
+.p-text { width: calc(230px * var(--scale)); }
+.p-price { width: calc(120px * var(--scale)); font-variant-numeric: tabular-nums; }
+.p-price input { text-align: right; }
+.p-aside { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; color: var(--secondary); }
+
+.p-picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; height: min(560px, calc(100vh - 190px)); }
+.p-picker > p { margin: 0; color: var(--secondary); }
+.p-fill { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.p-filter { display: flex; gap: 10px; }
+.p-filter > :last-child { flex: 1; min-width: 0; }
+.p-common .m-check { align-items: flex-start; }
+.p-common input { margin-top: 2px; }
+.p-common b { display: block; font-weight: 500; }
+.p-common small { font-size: var(--f12); color: var(--secondary); }
+.p-bulk { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.p-bulk > :first-child { flex: 1; }
+.p-entries { flex: 1; min-height: 0; overflow: auto; border-radius: var(--card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+.p-entries table { width: 100%; min-width: 560px; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.p-entries thead { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.p-entries th { width: calc(76px * var(--scale)); width: round(76px * var(--scale), 1px); height: calc(28px * var(--scale)); padding: 0 10px 0 0; border-bottom: 1px solid var(--line); font-size: var(--f11); font-weight: 500; text-align: left; color: var(--secondary); white-space: nowrap; }
+.p-entries th:first-child { width: auto; padding-left: 16px; }
+.p-entries td { padding: 0 10px 0 0; border-top: 1px solid var(--line); white-space: nowrap; }
+.p-entries tbody tr:first-child td { border-top: 0; }
+.p-entries tbody tr:hover { background: var(--fill); }
+.p-entries tbody tr[data-on] { background: var(--selection); }
+.p-entries label { display: flex; align-items: center; gap: 10px; padding: 7px 0 7px 16px; }
+.p-entries input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent-text); }
+.p-entries label > span { flex: 1; min-width: 0; }
+.p-entries label > span > span { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.p-entries b { font-weight: 500; }
+.p-entries em { font-style: normal; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; }
+.p-entries small { font-size: var(--f11); color: var(--tertiary); }
+.p-entries code { display: block; margin-top: 1px; font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: var(--f10); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; }
+.p-count { text-align: center; }
