@@ -114,8 +114,9 @@ macro_rules! revised {
 macro_rules! plain {
     ($($name:ty),*) => { $(impl Revised for $name {})* };
 }
-revised!(SettingsState, SessionsState, PerformanceState, UsageStatus);
-plain!(AppInfo, Navigation, PanelState, ThemeState, Vec<ToolIcon>, CatalogState, PhoneState, BackupState, crate::sources::Snapshot, crate::watch::Sample);
+revised!(SettingsState, SessionsState, PerformanceState);
+// UsageStatus 的版本号只在须重新取数时改变，由 usage 自己维护
+plain!(UsageStatus, AppInfo, Navigation, PanelState, ThemeState, Vec<ToolIcon>, CatalogState, PhoneState, BackupState, crate::sources::Snapshot, crate::watch::Sample);
 
 #[derive(Clone)]
 pub struct App(Arc<Parts>);

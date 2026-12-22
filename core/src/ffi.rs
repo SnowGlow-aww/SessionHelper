@@ -1,11 +1,10 @@
-//! `include/usage_core.h` 声明的 C 接口：解析参数、转交 [`crate::commands`]、把结果包成 JSON。
-//! panic 不能越过 C 边界，在这里接住并当作错误返回。
+//! `include/usage_core.h` 声明的 C 接口：解析参数、转交 [`crate::open`] 与 [`crate::call`]、把结果包成 JSON。
+//! panic 不能越过 C 边界，由这两个函数接住并当作错误返回。
 
 use crate::commands;
-use crate::error::{english, set_english, tr};
+use crate::error::{set_english, tr};
 use serde_json::{json, Value};
 use std::ffi::{c_char, CStr, CString};
-use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// # Safety
 /// `text` 为空指针，或指向以 NUL 结尾、调用期间有效的字符串。
@@ -34,22 +33,7 @@ fn parse(json: &str) -> Result<Value, String> {
     })
 }
 
-fn respond(work: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
-    let result = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|payload| {
-        let reason = payload
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-            .unwrap_or(if english() {
-                "unknown reason"
-            } else {
-                "未知原因"
-            });
-        Err(tr!(
-            "核心库内部错误：{reason}",
-            "Internal error in the usage component: {reason}"
-        ))
-    });
+fn respond(result: Result<Value, String>) -> *mut c_char {
     let reply = match result {
         Ok(value) => json!({ "ok": value }),
         Err(message) => json!({ "error": message }),
@@ -66,11 +50,13 @@ fn respond(work: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
 /// `options_json` 为空指针，或指向以 NUL 结尾、调用期间有效的字符串。
 #[no_mangle]
 pub unsafe extern "C" fn usage_core_open(options_json: *const c_char) -> *mut c_char {
-    respond(|| {
+    let open = || {
         // SAFETY: 由调用方保证，见函数说明。
         let options = parse(unsafe { text(options_json, "options") }?)?;
-        commands::open(&options).map_err(|error| error.to_string())
-    })
+        let path = commands::db_path(options).map_err(|error| error.to_string())?;
+        crate::open(&path).map(|()| Value::Null)
+    };
+    respond(open())
 }
 
 /// 执行一条命令。
@@ -82,7 +68,7 @@ pub unsafe extern "C" fn usage_core_call(
     command: *const c_char,
     args_json: *const c_char,
 ) -> *mut c_char {
-    respond(|| {
+    let call = || {
         // SAFETY: 由调用方保证，见函数说明。
         let command = unsafe { text(command, "command") }?;
         let args = if args_json.is_null() {
@@ -91,8 +77,9 @@ pub unsafe extern "C" fn usage_core_call(
             // SAFETY: 同上。
             parse(unsafe { text(args_json, "args") }?)?
         };
-        commands::call(command, args).map_err(|error| error.to_string())
-    })
+        crate::call(command, args)
+    };
+    respond(call())
 }
 
 /// 设置错误信息的语言：`en` 为英文，其余为中文。只影响之后产生的错误。

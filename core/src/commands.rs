@@ -137,9 +137,12 @@ fn encode<T: Serialize>(value: T) -> Result<Value, AppError> {
     })
 }
 
-pub(crate) fn open(options: &Value) -> Result<Value, AppError> {
-    let options: OpenOptions = decode(options.clone())?;
-    let path = options.db_path;
+/// `usage_core_open` 的参数中的数据库路径
+pub(crate) fn db_path(options: Value) -> Result<PathBuf, AppError> {
+    decode(options).map(|options: OpenOptions| options.db_path)
+}
+
+pub(crate) fn open(path: &Path) -> Result<(), AppError> {
     let folder = path
         .parent()
         .filter(|_| path.is_absolute())
@@ -150,12 +153,12 @@ pub(crate) fn open(options: &Value) -> Result<Value, AppError> {
             ))
         })?;
     let mut opened = OPENED.write().unwrap_or_else(|e| e.into_inner());
-    if opened.as_ref().is_some_and(|(current, _)| *current == path) {
-        return Ok(Value::Null);
+    if opened.as_ref().is_some_and(|(current, _)| current == path) {
+        return Ok(());
     }
     crate::config::set_app_config_dir(folder.to_path_buf());
-    *opened = Some((path.clone(), Database::open(&path)?));
-    Ok(Value::Null)
+    *opened = Some((path.to_path_buf(), Database::open(path)?));
+    Ok(())
 }
 
 pub(crate) fn call(command: &str, args: Value) -> Result<Value, AppError> {

@@ -4,10 +4,17 @@ pub mod axis;
 pub mod buckets;
 pub mod catalog;
 pub mod cc_switch;
+pub mod client;
+pub mod demo;
 pub mod format;
 pub mod model;
 pub mod pricing;
 pub mod rates;
+pub mod region;
 pub mod store;
+pub mod web;
 
 pub use store::{Today, Usage};
+
+#[cfg(test)]
+mod tests;

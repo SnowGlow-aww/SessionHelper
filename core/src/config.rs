@@ -259,6 +259,26 @@ fn join_link_target(parent: &Path, target: &Path) -> PathBuf {
     resolved
 }
 
+/// 与上游不同：Windows 上目标正被杀毒或同步软件读取时会短暂地拒绝访问，稍候再试三次。
+fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    retry_denied(cfg!(windows), || fs::rename(from, to))
+}
+
+fn retry_denied(
+    enabled: bool,
+    mut work: impl FnMut() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    for wait in [20, 80, 200] {
+        match work() {
+            Err(error) if enabled && error.kind() == std::io::ErrorKind::PermissionDenied => {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+            }
+            result => return result,
+        }
+    }
+    work()
+}
+
 /// 原子写的后半步：用 `tmp` 替换 `path`。
 /// `path` 是软链接时替换它指向的文件，链接本身保留。
 ///
@@ -267,7 +287,7 @@ fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
     let resolved = resolve_symlink_target(path);
     let path = resolved.as_path();
 
-    if let Err(source) = fs::rename(tmp, path) {
+    if let Err(source) = rename(tmp, path) {
         return Err(AppError::IoContext {
             context: tr!(
                 "原子替换失败: {} -> {}",
@@ -328,6 +348,27 @@ mod tests {
         // 一次性的原子写不留临时文件。
         assert!(staged.commit().is_err());
         assert!(!tmp.exists());
+    }
+
+    #[test]
+    fn a_denied_replacement_is_retried_three_times() {
+        use std::io::{Error, ErrorKind};
+        let run = |enabled: bool, kind: ErrorKind, failures: usize| {
+            let mut calls = 0;
+            let result = retry_denied(enabled, || {
+                calls += 1;
+                if calls > failures {
+                    Ok(())
+                } else {
+                    Err(Error::from(kind))
+                }
+            });
+            (calls, result.is_ok())
+        };
+        assert_eq!(run(true, ErrorKind::PermissionDenied, 3), (4, true));
+        assert_eq!(run(true, ErrorKind::PermissionDenied, 9), (4, false));
+        assert_eq!(run(true, ErrorKind::NotFound, 9), (1, false));
+        assert_eq!(run(false, ErrorKind::PermissionDenied, 9), (1, false));
     }
 
     /// dotfiles 用户把 settings.json 等配置软链到别的目录（#6764 / #9283）：原子写要
