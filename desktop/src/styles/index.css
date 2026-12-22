@@ -1,7 +1,12 @@
-/* 层次由低到高。Tailwind 只供 glass/kit/ 中原样复制的组件使用，不扫描本项目的其他文件，也不使用其重置样式。 */
-@layer theme, base, components, utilities;
+/* 层次由低到高。Tailwind 只供 glass/kit/ 中原样复制的组件使用，不扫描本项目的其他文件，也不使用其重置样式。本项目的样式不在任何层中，因此总是优先。 */
+@layer ui-sdk, theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./base.css";
+@import "./parts.css";
+@import "./popups.css";
+@import "./table.css";
+@import "./form.css";
 @source "../glass/kit";
 
 /* 组件的深色样式依 <html data-theme> 而定，不看系统 */

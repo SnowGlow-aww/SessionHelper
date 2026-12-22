@@ -93,7 +93,7 @@ def check():
     problems, used = [], set()
     files = [p for pattern in ("src/**/*.ts", "src/**/*.tsx", "src-tauri/src/**/*.rs") for p in glob.glob(os.path.join(DESKTOP, pattern), recursive=True)]
     for path in sorted(files):
-        if "/glass/kit/" in path or path.endswith(("types.ts", ".test.ts", ".test.tsx")) or path.endswith("/tests.rs"):
+        if "/glass/kit/" in path or "/ui/gallery/" in path or path.endswith(("types.ts", ".test.ts", ".test.tsx")) or path.endswith("/tests.rs"):
             continue
         source = open(path, encoding="utf-8").read()
         lines, name = source.split("\n"), os.path.relpath(path, DESKTOP)

@@ -1,9 +1,11 @@
 // 每个事件一份状态：先监听、再取初值，版本号较小的丢弃。start() 完成后才绘制界面，因此各 use… 总有内容。
 //
-// 契约阶段的实现，已可使用；由“界面基础与面板”部分接手（面板隐藏时停止、主题写入样式等）。
+// 面板隐藏期间照常收下新的状态，但不通知界面，时钟也停下，因此隐藏的面板不再重绘；重新显示时一并更新。
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { call, failure, here, listen, type Commands, type ErrorInfo, type Events, type UiPatch, type UiState, type UsageQuery, type UsageReport } from "@/api";
+import { applyGlass } from "@/glass/level";
 import { setLanguage } from "@/i18n";
+import { applyTheme } from "./theme";
 
 type Name = keyof Events;
 /** 各状态的初值由哪个命令取得，与所属的窗口 */
@@ -14,13 +16,26 @@ const sources = {
 } as const satisfies { [K in Name]: readonly [keyof Commands, "both" | "main" | "panel"] };
 
 const values = new Map<Name, unknown>(), watchers = new Map<Name, Set<() => void>>();
+/** 面板已隐藏；其间改变的各份状态记在 held 中 */
+let asleep = false;
+const held = new Set<Name>();
 
 function put<K extends Name>(name: K, value: Events[K]) {
   const known = values.get(name) as { revision?: number } | undefined, next = value as { revision?: number };
   if (known?.revision !== undefined && next.revision !== undefined && next.revision < known.revision) return;
   values.set(name, value);
   if (name === "state/settings") setLanguage((value as Events["state/settings"]).language);
+  if (name === "state/theme") { applyTheme(value as Events["state/theme"]); applyGlass(value as Events["state/theme"]); }
+  if (name === "state/panel") sleep(!(value as Events["state/panel"]).visible);
+  else if (asleep) { held.add(name); return; }
   watchers.get(name)?.forEach((notify) => notify());
+}
+
+function sleep(next: boolean) {
+  if (asleep === next) return;
+  asleep = next;
+  if (!asleep) for (const name of [...held]) { held.delete(name); watchers.get(name)?.forEach((notify) => notify()); }
+  clock();
 }
 
 let ui: UiState;
@@ -68,18 +83,30 @@ export function useUi(): [UiState, (patch: UiPatch) => void] {
   return [value, (patch) => { ui = { ...ui, ...patch }; uiWatchers.forEach((notify) => notify()); void call("ui_set", { patch }).catch(() => undefined); }];
 }
 
-/** 现在的时刻，页面可见时每秒更新一次 */
-export function useNow(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const run = () => { clearInterval(timer); if (!document.hidden) { setNow(Date.now()); timer = setInterval(() => setNow(Date.now()), 1000); } };
-    run();
-    document.addEventListener("visibilitychange", run);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", run); };
-  }, []);
-  return now;
+// ───────────── 时钟 ─────────────
+
+let now = Date.now(), timer: ReturnType<typeof setInterval> | undefined;
+const ticks = new Set<() => void>();
+const tick = () => { now = Date.now(); ticks.forEach((notify) => notify()); };
+/** 全窗口共用一个时钟：有人使用、且窗口可见时才走 */
+function clock() {
+  const run = ticks.size > 0 && !asleep && !document.hidden;
+  if (run === (timer !== undefined)) return;
+  if (run) { tick(); timer = setInterval(tick, 1000); } else { clearInterval(timer); timer = undefined; }
 }
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", clock);
+
+const onTick = (notify: () => void) => {
+  if (!ticks.size) now = Date.now();
+  ticks.add(notify);
+  clock();
+  return () => { ticks.delete(notify); clock(); };
+};
+
+/** 现在的时刻，窗口可见时每秒更新一次。只需要一段随时间改变的文字时用 useClock，不必每秒重绘 */
+export const useNow = (): number => useSyncExternalStore(onTick, () => now);
+/** 由现在的时刻得出的文字；只在文字改变时重绘，因此数百行时长也不费力 */
+export const useClock = <T extends string | null>(write: (now: number) => T): T => useSyncExternalStore(onTick, () => write(now));
 
 /** 按查询条件取得用量；条件或数据改变后重新取，新结果到达之前保留旧内容，较早的结果丢弃 */
 export function useReport(query: UsageQuery): { report: UsageReport | null; problem: ErrorInfo | null; loading: boolean } {
