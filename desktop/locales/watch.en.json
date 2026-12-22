@@ -1,1 +1,5 @@
-{}
+{
+ "Sessions Helper 的通知可以正常显示。": "Notifications from Sessions Helper are working.",
+ "应用正在退出": "The app is quitting",
+ "进程已退出，或系统不允许此操作": "The process has already ended, or the system doesn’t allow this operation"
+}
