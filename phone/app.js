@@ -1,6 +1,6 @@
 "use strict";
 // Sessions Helper 的手机页面。所有文字都以文本节点写入，不拼接 HTML。
-// 默认只给结论：页首一句话说明现状，其下每项一行；细节在点按后就地展开。一颗玻璃珠就是一个代理，颜色即模型。
+// 工具类页面：各项参数直接列出，以分栏对齐保持整齐；逐个代理、逐个进程的内容在点按后就地展开。
 
 const app = document.getElementById("app");
 const state = { tab: "sessions", section: null, range: "today", metric: "tokens", custom: null, open: new Set(), data: {}, picked: null, trouble: "", push: "" };
@@ -45,7 +45,7 @@ const button = (props, ...children) => h("button", { type: "button", ...props },
 
 const glyphs = {
   sessions: ["M4 7a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v3.6a3 3 0 0 1-3 3H9.2L5.6 16.4a.5.5 0 0 1-.8-.4v-3.1A3 3 0 0 1 4 10.600z", "M20 10.200a3 3 0 0 1 .8 2v2.900a3 3 0 0 1-1 2.200v2.500a.5.5 0 0 1-.8.4L15.600 18H12"],
-  performance: ["M7.500 3.800h9", "M8.800 3.800v13a3.200 3.200 0 0 0 6.400 0v-13", "M8.800 11.500c1.600-1.100 2.800 1 6.400 0v5.300a3.200 3.200 0 0 1-6.400 0z"],
+  performance: ["M4.500 17a8.500 8.500 0 1 1 15 0", "M12 14l3.500-4.500"],
   usage: ["M5.200 13.500v5.700", "M12 4.800v14.400", "M18.800 9.200v10"],
   settings: ["M4 8h7.500", "M17.500 8H20", "M4 16h2.500", "M12.500 16H20", "M14.500 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z", "M9.500 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"],
   back: ["M14.500 5.500L8 12l6.500 6.500"],
@@ -59,6 +59,7 @@ const glyphs = {
   backups: ["M4.500 12a7.500 7.500 0 1 1 2.300 5.400", "M4 18.200l2.600-1 .7 2.700", "M12 8v4.300l2.800 1.700"],
   fold: ["M7 10l5 5 5-5"],
   open: ["M8 10l4-4 4 4", "M8 14l4 4 4-4"],
+  next: ["M9.500 6.500L15 12l-5.500 5.500"],
   up: ["M12 18.500v-12", "M6.800 11.200L12 6l5.200 5.200"],
   down: ["M12 5.500v12", "M6.800 12.800L12 18l5.200-5.200"],
   plus: ["M12 6v12", "M6 12h12"],
@@ -78,12 +79,15 @@ const lookOf = (x) => x.look || (x.value === "custom" ? "picture" : x.value === 
 let dark = 0;
 const lookUp = () => { dark = getComputedStyle(document.documentElement).getPropertyValue("--dark").trim() === "1" ? 1 : 0; };
 const tone = (color) => (Array.isArray(color) && color[dark]) || "var(--accent)";
-const bead = (color) => h("i", { class: "bead", vars: { "--c": tone(color) } });
+const dot = (color) => h("i", { class: "dot", vars: { "--c": tone(color) } });
+const spinner = () => s("svg", { class: "spin", viewBox: "0 0 18 18", fill: "none", "stroke-width": 2.4, "stroke-linecap": "round", "aria-hidden": "true" }, s("circle", { cx: 9, cy: 9, r: 7 }), s("path", { d: "M9 2a7 7 0 0 1 6.060 10.500" }));
+const num = (...text) => h("span", { class: "num" }, text);
+const track = (level, alarm) => h("span", { class: `track ${alarm ? "alarm" : ""}`, "aria-hidden": "true" }, h("i", { vars: { "--level": Math.min(1, Math.max(0, level || 0)).toFixed(3) } }));
 const timed = (since, form) => (form ? T(form, { time: elapsed(since) }) : elapsed(since));
 const clock = (since, form) => since && h("span", { class: "num", "data-since": since, "data-form": form }, timed(since, form));
 setInterval(() => document.querySelectorAll("[data-since]").forEach((e) => { const text = timed(+e.dataset.since, e.dataset.form); if (e.textContent !== text) e.textContent = text; }), 5000);
-/// 展开后的小字：各项之间以间隔分开
-const facts = (...list) => h("p", { class: "facts num" }, list.flat(Infinity).filter(Boolean).map((x) => h("span", null, x)));
+/// 小字的参数：各项之间以间隔分开
+const facts = (...list) => h("span", { class: "facts num" }, list.flat(Infinity).filter(Boolean).map((x) => h("span", null, x)));
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const spring = "cubic-bezier(.3, 1.35, .5, 1)", glide = "cubic-bezier(.32, .72, 0, 1)";
@@ -155,74 +159,46 @@ function fold(id) {
   const own = node && run(node, [{ height: `${node.offsetHeight}px`, opacity: 1 }, { height: 0, opacity: 0 }], { duration: 260, fill: "forwards" });
   if (own) own.onfinish = done; else done();
 }
-/// 可点开的一行：左为名称，右至多一项；没有时为箭头
-function row(kind, id, lead, name, right, inside, more) {
+/// 可点开的一行：左为名称与其下的参数，右为数值；没有数值时为箭头
+function row(kind, id, lead, name, right, inside, more, under) {
   const open = state.open.has(id);
   return h("div", { class: `${kind} ${open ? "open" : ""}`, "data-id": id, ...more },
-    button({ "data-key": id, "aria-expanded": String(open), on: { click: () => fold(id) } }, lead, h("span", { class: "name" }, name), right ? h("span", { class: "right" }, right) : glyph("fold")),
+    button({ "data-key": id, "aria-expanded": String(open), on: { click: () => fold(id) } }, h("span", { class: "main" }, lead, h("span", { class: "name" }, name), glyph("fold"), right && h("span", { class: "right" }, right)), under),
     open && h("div", { class: "fold", "data-fold": id }, inside()));
 }
-/// 页首图形的说明：每行一个名称与一个数
-const legend = (id, list) => state.open.has(id) && h("div", { class: "fold", "data-fold": id, "data-id": id }, h("ul", { class: "legend" }, list.map(([name, value, lead]) => h("li", null, lead, h("span", { class: "name" }, name), h("span", { class: "right num" }, value)))));
 const paper = (id, ...children) => h("section", { class: "paper", "data-id": id }, children);
-
-// 珠簇：一颗珠子就是一个运行中的代理，同一模型的相邻；数量多时自动缩小
-
-function hexagons(n) {
-  // 以六角密排取距中心最近的 n 处；依次试三种中心，取最紧凑的，再略微偏转
-  const grid = [], k = Math.ceil(Math.sqrt(n)) + 2, tall = Math.sqrt(3) / 2;
-  for (let r = -k; r <= k; r++) for (let q = -k; q <= k; q++) grid.push([q + (r & 1 ? 0.5 : 0), r * tall]);
-  let best;
-  for (const [cx, cy] of [[0, 0], [0.5, 0], [0.5, tall / 3]]) {
-    const points = grid.map(([x, y]) => [x - cx, y - cy]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[0] - b[0]).slice(0, n);
-    const sum = (k) => points.reduce((all, p) => all + p[k], 0) / n, reach = points.reduce((all, p) => all + p[0] ** 2 + p[1] ** 2, 0) - n * (sum(0) ** 2 + sum(1) ** 2);
-    if (!best || reach < best.reach - 1e-6) best = { points, reach };
-  }
-  const [c, sn] = [Math.cos(0.26), Math.sin(0.26)]; best.points = best.points.map(([x, y]) => [x * c - y * sn, x * sn + y * c]);
-  const xs = best.points.map((p) => p[0]), ys = best.points.map((p) => p[1]), mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
-  return { points: best.points.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[0] + a[1] * 0.35 - b[0] - b[1] * 0.35), wide: Math.max(...xs) - Math.min(...xs) + 1, high: Math.max(...ys) - Math.min(...ys) + 1 };
-}
-
-function cluster() {
-  const node = button({ class: "cluster", "data-key": "legend", on: { click: () => fold("legend") } }), beads = new Map(), limit = 150;
-  return { node, set(uses, total) {
-    node.hidden = !uses.length;
-    node.setAttribute("aria-label", T("{n} 个代理在运行", { n: total })); node.setAttribute("aria-expanded", String(state.open.has("legend")));
-    const all = uses.flatMap((u) => Array.from({ length: u.count }, (_, i) => [`${u.model}/${u.effort}/${i}`, tone(u.color)])).slice(0, limit), known = new Set(all.map((b) => b[0]));
-    for (const [key, old] of beads) if (!known.has(key)) { beads.delete(key); const run = animate(old, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.2 }], { duration: 240, fill: "forwards" }); if (run) run.onfinish = () => old.remove(); else old.remove(); }
-    if (!all.length) return;
-    const { points, wide, high } = hexagons(all.length), box = 100, d = Math.min(all.length < 3 ? 44 : 34, box / Math.max(high, wide * 0.9));
-    node.style.setProperty("--wide", `${Math.ceil(wide * d)}px`); node.style.setProperty("--high", `${Math.ceil(high * d)}px`);
-    all.forEach(([key, color], i) => {
-      let one = beads.get(key); const fresh = !one;
-      if (fresh) { one = h("i", { class: "bead" }); beads.set(key, one); node.append(one); }
-      for (const [name, value] of [["--c", color], ["--d", `${(d * 0.95).toFixed(2)}px`], ["--x", `${(points[i][0] * d).toFixed(2)}px`], ["--y", `${(points[i][1] * d).toFixed(2)}px`]]) if (one.style.getPropertyValue(name) !== value) one.style.setProperty(name, value);
-      if (fresh) animate(one, [{ opacity: 0, scale: 0.1 }, { opacity: 1, scale: 1 }], { duration: 460, delay: Math.min(i * 22, 500), easing: spring, fill: "backwards" });
-    });
-  } };
+/// 带标题的一组：标题在卡片之外，右侧为数量或单位
+const group = (id, title, count, ...children) => h("section", { class: "part", "data-id": id }, h("h2", null, h("span", null, title), count != null && h("span", { class: "num" }, count)), h("div", { class: `paper ${id}` }, children));
+/// 模型、强度与数量；同一模型的颜色处处一致
+const crew = (uses) => uses.length > 0 && h("span", { class: "crew num" }, uses.map((u) => h("span", null, dot(u.color), [u.model, u.effort].filter(Boolean).join(" "), h("b", null, `× ${u.count}`))));
+function tally(agents) {
+  const all = new Map(); for (const a of agents) { const key = `${a.model}/${a.effort}`; if (!all.has(key)) all.set(key, { model: a.model, effort: a.effort, color: a.color, count: 0 }); all.get(key).count += 1; }
+  return [...all.values()].sort((a, b) => b.count - a.count);
 }
 
 // 会话
 
-const agent = (key, a) => row("leaf", `${key}/${a.id}`, bead(a.color), a.title, a.quiet ? T("{time}无输出", { time: a.quiet }) : clock(a.since) || T("运行中"),
-  () => facts(a.model, a.effort, !a.title.startsWith(a.phase) && a.phase, a.quiet && clock(a.since, "已运行 {time}")), { vars: { "--depth": Math.min(a.depth || 0, 4) || null } });
+const agent = (key, a) => h("div", { class: "leaf", "data-id": `${key}/${a.id}`, vars: { "--depth": Math.min(a.depth || 0, 4) || null } },
+  h("div", { class: "main" }, dot(a.color), h("span", { class: "name" }, a.title), h("span", { class: "right" }, clock(a.since) || T("运行中"))), facts(a.model, a.effort, !a.title.startsWith(a.phase) && a.phase, a.quiet && h("span", { class: "warn" }, T("{time}无输出", { time: a.quiet }))));
 /// 代理很多时先列出几个
 function crowd(key, agents) {
   const id = `${key}/rest`, open = state.open.has(id), many = agents.length > 7;
   return [(many ? agents.slice(0, 5) : agents).map((a) => agent(key, a)), many && row("leaf", id, null, T("其余 {n} 个", { n: agents.length - 5 }), null, () => agents.slice(5).map((a) => agent(key, a)))];
 }
-function workflow(w) {
-  const done = w.finished + w.failed + w.limited;
-  return [row("leaf flow", w.id, null, w.name, h("span", { class: "num", "aria-label": T("已结束 {done} 个，共 {total} 个", { done, total: done + w.running }) }, `${done} / ${done + w.running}`),
-    () => facts(clock(w.since, "已运行 {time}"), w.failed > 0 && T("失败 {n}", { n: w.failed }), w.limited > 0 && T("受限 {n}", { n: w.limited }))), crowd(w.id, w.agents)];
-}
+const ended = (w) => w.finished + w.failed + w.limited;
+/// 一个 workflow 的进度，常驻于会话之下
+const progress = (w) => h("span", { class: "flow" }, h("span", { class: "main" }, h("span", { class: "name" }, w.name), h("span", { class: "right num", "aria-label": T("已结束 {done} 个，共 {total} 个", { done: ended(w), total: ended(w) + w.running }) }, w.failed > 0 && h("span", { class: "warn" }, T("失败 {n}", { n: w.failed })), w.limited > 0 && h("span", { class: "warn" }, T("受限 {n}", { n: w.limited })), clock(w.since), `${ended(w)} / ${ended(w) + w.running}`)), track(ended(w) / Math.max(1, ended(w) + w.running)), crew(w.uses?.length ? w.uses : tally(w.agents)));
+const workflow = (w, titled) => [titled && h("p", { class: "caption" }, w.name), crowd(w.id, w.agents)];
 const cloud = (c) => h("div", { class: "leaf" }, h("a", { href: c.link || null, rel: "noreferrer", target: "_blank" }, glyph("cloud"), h("span", { class: "name" }, c.title), h("span", { class: "right" }, T(c.label || "云端"))));
 
+/// 只用一种工具时，图标没有区分的作用，不显示
+let mixed = false;
 function session(x) {
-  const id = `s/${x.id}`, waits = x.state === "waiting";
-  return row(`item ${state.flash?.id === x.id ? "flash" : ""}`, id, mark(x), x.name, waits ? T(x.reason || x.label) : clock(x.since) || T(x.label), () => [
-    facts(x.model, x.effort, x.ultracode && "Ultracode", x.state === "background" && !x.commands && T(x.label), waits && clock(x.since, "已等待 {time}"), x.commands > 0 && T("后台命令 {n} 个", { n: x.commands })),
-    crowd(id, x.agents), x.workflows.map(workflow), x.cloud.map(cloud)], { "data-session": x.id });
+  const id = `s/${x.id}`, waits = x.state === "waiting", busy = !waits && x.state !== "idle", nothing = !x.agents.length && !x.cloud.length && !x.workflows.some((w) => w.agents.length);
+  const under = [facts(x.model, x.effort, x.ultracode && "Ultracode", x.state === "background" && !x.commands && T(x.label), x.commands > 0 && T("后台命令 {n} 个", { n: x.commands }), x.cloud.length > 0 && T("云端 {n} 个", { n: x.cloud.length }), waits && clock(x.since, "已等待 {time}")), crew(tally(x.agents)), x.workflows.map(progress)];
+  const lead = [busy ? spinner() : waits && h("i", { class: "dot now" }), mixed && mark(x)], right = waits ? T(x.reason || x.label) : clock(x.since) || T(x.label), look = `item ${busy || waits ? "led" : ""} ${state.flash?.id === x.id ? "flash" : ""}`;
+  if (nothing) return h("div", { class: look, "data-id": id, "data-session": x.id }, h("div", { class: "line" }, h("span", { class: "main" }, lead, h("span", { class: "name" }, x.name), h("span", { class: "right" }, right)), under));
+  return row(look, id, lead, x.name, right, () => [crowd(id, x.agents), x.workflows.map((w) => workflow(w, x.workflows.length > 1 || x.agents.length > 0)), x.cloud.map(cloud)], { "data-session": x.id }, under);
 }
 
 const blank = (text) => h("p", { class: "empty" }, text);
@@ -230,59 +206,36 @@ const blank = (text) => h("p", { class: "empty" }, text);
 const reading = () => h("p", { class: "empty later" }, T("正在读取…"));
 
 function sessions(d) {
-  const waiting = d.sessions.filter((x) => x.state === "waiting"), idle = d.sessions.filter((x) => x.state === "idle"), active = d.sessions.filter((x) => !waiting.includes(x) && !idle.includes(x)), n = waiting.length || d.waiting.length;
+  const waiting = d.sessions.filter((x) => x.state === "waiting"), idle = d.sessions.filter((x) => x.state === "idle"), active = d.sessions.filter((x) => !waiting.includes(x) && !idle.includes(x)), many = idle.length > 12;
+  mixed = new Set(d.sessions.map((x) => x.tool)).size > 1;
   return {
-    title: n ? T("{n} 个会话等你处理", { n }) : d.running ? T("{n} 个会话在运行", { n: d.running }) : d.open ? T("会话都已空闲") : T("没有打开的会话"),
-    below: d.uses.length > 0 && legend("legend", d.uses.map((u) => [`${u.model} ${u.effort}`, u.count, bead(u.color)])),
-    body: [waiting.length > 0 && h("section", { class: "paper alarm", "data-id": "waiting" }, waiting.map(session)), active.length > 0 && paper("active", active.map(session)),
-      idle.length > 0 && paper("idle", row("item group", "idle", null, T("{n} 个空闲", { n: idle.length }), null, () => idle.map(session)))],
+    title: T("会话"),
+    body: d.sessions.length ? [waiting.length > 0 && group("waiting", T("等你处理"), waiting.length, waiting.map(session)), active.length > 0 && group("active", T("运行中"), active.length, active.map(session)),
+      d.uses.length > 0 && group("agents", d.workflows > 0 ? T("代理（{n} 个 workflow）", { n: d.workflows }) : T("代理"), d.agents, d.uses.map((u) => h("div", { class: "item", "data-id": `${u.model}/${u.effort}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(u.color), h("span", { class: "name" }, u.model, " ", h("small", null, u.effort)), h("span", { class: "right num" }, u.count)))))),
+      idle.length > 0 && group("idle", T("空闲"), idle.length, (many ? idle.slice(0, 9) : idle).map(session), many && row("item", "idle", null, T("其余 {n} 个", { n: idle.length - 9 }), null, () => idle.slice(9).map(session)))] : blank(T("没有打开的会话")),
   };
 }
 
-// 性能：三支玻璃管各为 CPU、内存压力与 GPU，满管即用尽。CPU 与 GPU 中按会话分层；内存压力是整机的，不分层
+// 性能：整机的四项在前，其下按会话分栏
 
-function tubes() {
-  const layers = {}, texts = {}, kinds = [["cpu", "CPU"], ["memory", "内存压力"], ["gpu", "GPU"]];
-  const node = button({ class: "tubes", "data-key": "machine", on: { click: () => fold("machine") } }, kinds.map(([kind, name]) => {
-    layers[kind] = { box: h("span", { class: "tube", "aria-hidden": "true" }), all: new Map() };
-    texts[kind] = h("span", { class: "reading" });
-    return h("span", { class: "gauge" }, layers[kind].box, texts[kind], h("small", null, T(name)));
-  }));
-  return { node, set(d) {
-    node.setAttribute("aria-expanded", String(state.open.has("machine")));
-    // 点开的会话在液体中着色较深
-    const sessions = [...d.rows].sort((a, b) => state.open.has(`p/${b.id}`) - state.open.has(`p/${a.id}`)), whole = [{ id: "whole", share: { memory: d.pressure.percent / 100 } }];
-    for (const [kind] of kinds) {
-      const { box, all } = layers[kind], rows = kind === "memory" ? whole : sessions; let level = 0;
-      if (kind === "memory") box.classList.toggle("alarm", d.pressure.level !== "normal");
-      for (const [id, layer] of all) if (!rows.some((r) => r.id === id)) { layer.remove(); all.delete(id); }
-      rows.forEach((r, i) => {
-        level = Math.min(1, level + (r.share?.[kind] || 0));
-        let layer = all.get(r.id); if (!layer) { layer = h("i", { vars: { "--level": 0 } }); all.set(r.id, layer); box.append(layer); layer.getBoundingClientRect(); }
-        layer.classList.toggle("on", state.open.has(`p/${r.id}`));
-        for (const [name, value] of [["--level", String(level)], ["z-index", String(rows.length - i)], ["visibility", r.share?.[kind] > 0 ? "visible" : "hidden"]]) if (layer.style.getPropertyValue(name) !== value) layer.style.setProperty(name, value);
-      });
-      patch(texts[kind], [document.createTextNode(kind === "memory" ? `${d.pressure.percent}%` : d.total[kind])]);
-    }
-  } };
-}
-
+const cells = (x, paused) => h("span", { class: "cells num" }, paused ? h("span", { class: "warn" }, T("已暂停")) : [h("span", null, x.cpu), h("span", null, x.gpu)], h("span", null, x.memory));
 function performance_(d) {
-  const rows = [...d.rows].sort((a, b) => (b.share?.memory || 0) - (a.share?.memory || 0)), level = d.pressure.level, n = d.paused.length;
-  const load = (x) => [["CPU {value}", x.cpu], ["GPU {value}", x.gpu]].map(([form, value]) => value !== "0%" && T(form, { value }));
+  const rows = [...d.rows].sort((a, b) => (b.share?.memory || 0) - (a.share?.memory || 0)), level = d.pressure.level, alarm = level !== "normal", share = d.share || {};
+  const meter = (id, name, more, value, part, warn) => h("div", { class: `meter ${warn ? "alarm" : ""}`, "data-id": id }, h("div", { class: "main" }, h("span", { class: "name" }, name, " ", h("small", { class: "num" }, more)), h("b", { class: "num" }, value)), track(part, warn));
   return {
-    title: level === "critical" ? T("内存即将用尽") : level === "warning" ? T("内存压力偏高") : n ? T("{n} 个进程已暂停", { n }) : T("运行正常"),
-    below: legend("machine", [[T("处理器核心"), d.cores], [T("本机内存"), d.installed], [T("会话占用内存"), d.total.memory], [T("已用交换"), d.swap]]),
+    title: T("性能"),
     body: [
-      n > 0 && h("section", { class: "paper alarm", "data-id": "paused" }, d.paused.map((p) => row("item", `paused/${p.at}/${p.name}`, null, p.name, level === "normal" ? h("span", { class: "num" }, p.memory) : T("已暂停"), () => facts(p.session, level !== "normal" && p.memory, moment(p.at), p.reason)))),
-      rows.length ? paper("rows", rows.map((r) => row("item", `p/${r.id}`, null, r.name, h("span", { class: "num" }, r.memory), () => [facts(load(r)),
-        r.processes.map((p) => row("leaf", `p/${r.id}/${p.pid}`, null, p.name, p.paused ? T("已暂停") : h("span", { class: "num" }, p.memory), () => facts(load(p), p.paused && p.memory, T("进程号 {pid}", { pid: p.pid }))))]))) : blank(T("没有会话占用资源")),
-      d.history.length > 0 && paper("history", row("item group", "history", null, T("干预记录"), null, () => d.history.map((e) => { const [what, ...where] = e.title.split(" · "); return row("leaf", `history/${e.at}/${e.title}`, null, what, h("span", { class: "num" }, moment(e.at)), () => facts(where.join(" "), e.reason)); }))),
+      paper("machine", meter("cpu", "CPU", T("{n} 核", { n: d.cores }), d.total.cpu, share.cpu), meter("pressure", T(level === "critical" ? "内存即将用尽" : alarm ? "内存压力偏高" : "内存压力"), T("交换 {size}", { size: d.swap }), `${d.pressure.percent}%`, d.pressure.percent / 100, alarm),
+        meter("gpu", "GPU", null, d.total.gpu, share.gpu), meter("memory", T("会话内存"), T("本机 {size}", { size: d.installed }), d.total.memory, share.memory)),
+      d.paused.length > 0 && group("paused", T("已暂停"), d.paused.length, d.paused.map((p) => h("div", { class: "item", "data-id": `paused/${p.at}/${p.name}` }, h("div", { class: "line" }, h("span", { class: "main" }, h("span", { class: "name" }, p.name), h("span", { class: "right num" }, p.memory)), facts(p.session, moment(p.at), p.reason))))),
+      rows.length ? h("section", { class: "part", "data-id": "rows" }, h("h2", null, h("span", null, T("各会话")), h("span", { class: "cells" }, h("span", null, "CPU"), h("span", null, "GPU"), h("span", null, T("内存")))),
+        h("div", { class: "paper rows" }, rows.map((r) => row("item", `p/${r.id}`, null, r.name, cells(r), () => r.processes.map((p) => h("div", { class: "leaf", "data-id": `p/${r.id}/${p.pid}` }, h("div", { class: "main" }, h("span", { class: "name" }, p.name, " ", h("small", { class: "num" }, p.pid)), h("span", { class: "right" }, cells(p, p.paused))))))))) : blank(T("没有会话占用资源")),
+      d.history.length > 0 && group("history", T("干预记录"), null, d.history.map((e) => { const [what, ...where] = e.title.split(" · "); return h("div", { class: "item", "data-id": `history/${e.at}/${e.title}` }, h("div", { class: "line" }, h("span", { class: "main" }, h("span", { class: "name" }, what), h("span", { class: "right num" }, moment(e.at))), facts(where.join(" "), e.reason))); })),
     ],
   };
 }
 
-// 用量：标题即金额，时间范围是唯一的一枚玻璃按钮
+// 用量：六项指标常驻，点按其一即为走势图所示
 
 const ranges = [["today", "今天"], ["day", "近 24 小时"], ["week", "近 7 天"], ["twoWeeks", "近 14 天"], ["month", "近 30 天"], ["all", "全部"], ["custom", "自定义"]];
 const metrics = ["tokens", "cost", "requests", "hitRate", "speed", "firstToken"];
@@ -302,7 +255,7 @@ function spanTitle() {
 
 /// 时间范围：按钮、菜单与自定义的起止时间。只建一次，重画页面时不受影响
 function timeline() {
-  const label = h("span"), open = glass(button({ class: "range", "aria-haspopup": "menu", "aria-expanded": "false", on: { click: (e) => toggle(!shown, !e.detail) } }, label, glyph("fold")), "range");
+  const label = h("span"), open = button({ class: "range", "aria-haspopup": "menu", "aria-expanded": "false", on: { click: (e) => toggle(!shown, !e.detail) } }, label, glyph("fold"));
   const list = h("div", { class: "options", role: "menu", tabindex: -1, "aria-label": T("时间范围") }, ranges.map(([value, title]) => button({ role: "menuitemradio", "data-value": value, on: { click: () => (value === "custom" ? edit() : (toggle(false), value !== state.range && choose({ range: value }))) } }, h("span", { class: "name" }, T(title)), glyph("check"))));
   const local = (at) => new Date((at - new Date(at * 1000).getTimezoneOffset() * 60) * 1000).toISOString().slice(0, 16), seconds = (value) => Math.floor(new Date(value).getTime() / 1000);
   const from = h("input", { type: "datetime-local", id: "from" }), to = h("input", { type: "datetime-local", id: "to" }), problem = h("p", { class: "warn", role: "alert" });
@@ -350,9 +303,9 @@ function timeline() {
 
 function chart(d) {
   // 与屏幕上的宽度一致，文字不会被拉伸
-  const u = parseFloat(getComputedStyle(document.body).fontSize) / 17, W = Math.max(200, screen.body.clientWidth - 36), ticks = d.ticks, floor = ticks[0].value, last = d.bars.length - 1;
+  const u = parseFloat(getComputedStyle(document.body).fontSize) / 17, W = Math.max(200, screen.body.clientWidth - 32), ticks = d.ticks, floor = ticks[0].value, last = d.bars.length - 1;
   // 自零起算的不标刻度，只看高低，以最高的一根为顶；点按即有确切的数。不自零起算的须标明上下限
-  const cut = floor !== 0, peak = cut && ticks.length > 1 ? ticks[ticks.length - 1].value : Math.max(...d.bars.map((b) => (d.layered ? b.values.reduce((n, v) => n + v, 0) : Math.max(0, ...b.values)))) || floor + 1, foot = 28 * u, top = cut ? 24 * u : 0, H = 180 + foot + top;
+  const cut = floor !== 0, peak = cut && ticks.length > 1 ? ticks[ticks.length - 1].value : Math.max(...d.bars.map((b) => (d.layered ? b.values.reduce((n, v) => n + v, 0) : Math.max(0, ...b.values)))) || floor + 1, foot = 28 * u, top = cut ? 24 * u : 0, H = 150 + foot + top;
   const y = (v) => top + (H - foot - top) * (1 - (v - floor) / (peak - floor || 1)), step = W / Math.max(1, d.bars.length), width = Math.max(1.5, Math.min(30, step * 0.62)), gap = width > 16 ? 2 : width > 5 ? 1 : 0.6;
   const place = (i) => (d.bars.length < 2 ? W / 2 : width / 2 + (i * (W - width)) / last), color = (i) => tone(d.groups[i]?.color);
   const bars = d.bars.map((b, i) => {
@@ -361,7 +314,7 @@ function chart(d) {
       if (!(v > 0)) return null;
       const from = d.layered ? base : floor, to = d.layered ? base + v : v; base = to;
       const a = y(to), z = y(from) - (from > floor ? gap : 0); if (z - a < 0.4) return null;
-      const r = k === crown ? Math.min(9, width / 2, (z - a) / 2) : 0;
+      const r = k === crown ? Math.min(6, width / 2, (z - a) / 2) : 0;
       return s("path", { fill: d.layered ? color(k) : "var(--accent)", d: `M${x} ${z}V${a + r}Q${x} ${a} ${x + r} ${a}H${x + width - r}Q${x + width} ${a} ${x + width} ${a + r}V${z}Z` });
     }));
   });
@@ -369,7 +322,7 @@ function chart(d) {
   const point = () => {
     const picked = d.bars[state.picked]; bars.forEach((b, i) => b.setAttribute("opacity", picked && d.bars[i] !== picked ? 0.3 : 1));
     readout.hidden = !picked; if (!picked) return;
-    readout.replaceChildren(d.layered ? row("leaf", "bar", null, picked.title, h("span", { class: "num" }, picked.total), () => h("ul", null, d.groups.map((g, k) => h("li", { class: "leaf" }, bead(g.color), h("span", { class: "name" }, g.name), h("span", { class: "right num" }, picked.texts[k]))))) : h("ul", null, h("li", { class: "leaf" }, h("span", { class: "name" }, picked.title), h("span", { class: "right num" }, picked.total))));
+    readout.replaceChildren(d.layered ? h("ul", null, h("li", { class: "leaf" }, h("span", { class: "name" }, picked.title), h("span", { class: "right num" }, picked.total)), d.groups.map((g, k) => h("li", { class: "leaf" }, dot(g.color), h("span", { class: "name" }, g.name), h("span", { class: "right num" }, picked.texts[k])))) : h("ul", null, h("li", { class: "leaf" }, h("span", { class: "name" }, picked.title), h("span", { class: "right num" }, picked.total))));
   };
   // 手指划过时逐根查看；再点同一根则取消
   let began;
@@ -389,17 +342,18 @@ function usage(d, stale) {
   const side = chrome.range.node;
   if (state.trouble && (stale || !d)) return { title: T("用量"), side, body: [blank(T("未能读取此范围的用量"))] };
   if (!d || d.problem) return { title: T("用量"), side, body: [d ? blank(d.problem) : reading()] };
-  if (d.empty) return { title: T("暂无用量"), side, stale, body: [] };
-  const cost = d.tiles[1].value, open = state.open.has("more"), now = metrics.indexOf(state.metric), name = (i) => T(i === 3 ? "命中率" : d.tiles[i].title), value = (i) => d.tiles[i].value.replace(" tok/s", "");
-  const tile = (i) => button({ "data-key": `metric/${metrics[i]}`, "data-id": metrics[i], "aria-pressed": String(i === now), on: { click: () => metrics[i] !== state.metric && choose({ metric: metrics[i] }) } }, h("small", null, name(i)), h("span", { class: "num" }, value(i)));
-  const speed = (x) => h("p", { class: "facts pairs num" }, [["Tokens", x.tokens], ["请求", x.requests], ["TPS", x.speed], ["TTFT", x.first]].map(([label, v]) => h("span", null, `${T(label)} ${v}`)));
-  // 只有金额示出，故按金额排列；未定价的在后
-  const price = (m) => parseFloat(m.cost.replace(/[^\d.]/g, "")) || 0;
+  if (d.empty) return { title: T("用量"), side, stale, body: [blank(T("暂无用量"))] };
+  const now = metrics.indexOf(state.metric), name = (i) => T(i === 3 ? "命中率" : d.tiles[i].title), price = (m) => parseFloat(m.cost.replace(/[^\d.]/g, "")) || 0;
+  const tile = (i) => { const [value, unit] = d.tiles[i].value.split(" "); return button({ "data-key": `metric/${metrics[i]}`, "data-id": metrics[i], "aria-pressed": String(i === now), on: { click: () => metrics[i] !== state.metric && choose({ metric: metrics[i] }) } }, h("small", null, name(i)), h("span", { class: "num" }, value, unit && h("small", null, ` ${unit}`))); };
+  const figures = (x) => h("span", { class: "figures num" }, [x.tokens, x.requests, x.hitRate, x.speed, x.first].map((v) => h("span", null, v)));
+  const money = (x) => h("span", { class: "money num" }, h("span", null, x.share), h("span", null, x.cost));
   return {
-    title: /\d/.test(cost) ? cost : T("用量"), side, stale,
-    // 走势图下的一行即所示的指标；点开后更换，其时右侧改为该指标的补充说明
-    body: [paper("trend", chart(d), row("item", "more", null, name(now), [h("span", { class: "num" }, open ? d.tiles[now].detail : value(now)), glyph("fold")], () => h("div", { class: "metrics", role: "group", "aria-label": T("走势图的指标") }, metrics.map((_, i) => tile(i))))),
-      paper("models", [...d.models].sort((a, b) => price(b) - price(a)).map((m) => row("item", `m/${m.id}`, bead(m.color), m.name, h("span", { class: "num" }, m.cost), () => [speed(m), m.efforts.length > 1 ? m.efforts.map((e) => row("leaf", `m/${m.id}/${e.name}`, null, T(e.name), h("span", { class: "num" }, e.cost), () => speed(e))) : m.efforts[0] && m.efforts[0].known !== false && facts(m.efforts[0].name)])))],
+    title: T("用量"), side, stale,
+    body: [paper("trend", h("div", { class: "metrics", role: "group", "aria-label": T("走势图的指标") }, metrics.map((_, i) => tile(i))), chart(d), d.parts && h("dl", { class: "parts num" }, d.parts.map(([title, value]) => h("div", null, h("dt", null, title), h("dd", null, value))))),
+      h("section", { class: "part", "data-id": "models" }, h("h2", null, h("span", null, T("模型")), h("span", { class: "money" }, h("span", null, T("占比")), h("span", null, T("费用")))), h("div", { class: "paper models" }, h("div", { class: "figures head", "aria-hidden": "true" }, ["Tokens", T("请求数"), T("命中率"), "TPS", "TTFT"].map((x) => h("span", null, x))),
+        [...d.models].sort((a, b) => price(b) - price(a)).map((m) => { const efforts = m.efforts.filter((e) => e.known !== false), one = efforts.length === 1 && m.efforts.length === 1 && T(efforts[0].name), title = [m.name, one && " ", one && h("small", null, one)];
+          return m.efforts.length > 1 ? row("item", `m/${m.id}`, dot(m.color), title, money(m), () => m.efforts.map((e) => h("div", { class: "leaf", "data-id": e.name }, h("div", { class: "main" }, h("span", { class: "name" }, T(e.name)), h("span", { class: "right" }, money(e))), figures(e))), null, figures(m))
+            : h("div", { class: "item", "data-id": `m/${m.id}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(m.color), h("span", { class: "name" }, title), h("span", { class: "right" }, money(m))), figures(m))); })))],
   };
 }
 
@@ -576,7 +530,7 @@ const locked = (d) => !d.canChange && paper("locked", remark("note/locked", T("�
 const pushWords = { on: "已开启", off: "未开启", install: "未开启", denied: "未开启", unsupported: "不可用" };
 async function checkPush() { let now = "unsupported"; try { now = (await window.Push?.state()) || now; } catch { /* 视为不支持 */ } if (now !== state.push) { state.push = now; draw(); } }
 
-const entry = (id, icon, title, right) => button({ class: "entry", "data-id": id, "data-key": `section/${id}`, on: { click: () => enter(id) } }, glyph(icon), h("span", { class: "name" }, title), right && h("span", { class: "right" }, right));
+const entry = (id, icon, title, right) => button({ class: "entry", "data-id": id, "data-key": `section/${id}`, on: { click: () => enter(id) } }, glyph(icon), h("span", { class: "name" }, title), h("span", { class: "right" }, right, glyph("next")));
 /// 目录的分组；此处没有写到的归入最后一组
 const parts = [["appearance", "menuBar", "panel", "sessions", "alerts"], []];
 function directory(d) {
@@ -625,17 +579,17 @@ function settings(d) {
     body = [lock]; let sheet;
     for (const { g, id, shut } of groups) {
       if (!shut) {
-        const info = g.title && g.note && tip(`note/${id}`), node = h("section", { class: "paper" });
-        sheet = null; body.push(node); form.sheets.push({ node, above: [g.title && h("h2", null, h("span", null, T(g.title)), info), info && folded(`note/${id}`, h("p", { class: "note" }, T(g.note)), info)] }); continue;
+        const info = g.title && g.note && tip(`note/${id}`), node = h("div", { class: "paper" });
+        sheet = null; body.push(h("section", { class: "part" }, g.title && h("h2", null, h("span", null, T(g.title)), info), info && folded(`note/${id}`, h("p", { class: "note" }, T(g.note)), info), node)); form.sheets.push({ node }); continue;
       }
       if (!sheet) body.push((sheet = h("section", { class: "paper" })));
-      const head = button({ "data-key": id, on: { click: () => fold(id) } }, h("span", { class: "name" }, T(g.title)), glyph("fold")), node = h("div");
+      const head = button({ "data-key": id, on: { click: () => fold(id) } }, h("span", { class: "main" }, h("span", { class: "name" }, T(g.title)), glyph("fold"))), node = h("div");
       sheet.append(h("div", { class: "item group" }, head, folded(id, node, head))); form.sheets.push({ node, below: g.note && h("p", { class: "note" }, T(g.note)) });
     }
   }
   if (form.shape !== shape) {
     form.shape = shape;
-    groups.forEach(({ g }, i) => { const { node, above, below } = form.sheets[i]; patch(node, [above, g.items.map((item, k) => {
+    groups.forEach(({ g }, i) => { const { node, below } = form.sheets[i]; patch(node, [g.items.map((item, k) => {
       let own = form.rows.get(item.path); if (own?.kind !== item.kind) form.rows.set(item.path, (own = line(item, g, k || g.title ? "" : g.note)));
       // 新增的行由 set 淡入
       if (!own.node.isConnected) own.node.hidden = true;
@@ -649,7 +603,7 @@ function settings(d) {
 function folded(id, node, head) { node.classList.add("fold"); node.setAttribute("data-fold", id); form.folds.push({ id, node, head }); return node; }
 addEventListener("focusout", () => setTimeout(() => { if (form.late && !typing()) { form.late = false; draw(); } }));
 
-// 页面：页首的一句话与其下的几张纸
+// 页面：标题与其下的几张卡片
 
 const tabs = { sessions: "会话", performance: "性能", usage: "用量", settings: "设置" }, names = Object.keys(tabs);
 const views = { sessions, performance: performance_, usage, settings };
@@ -665,9 +619,9 @@ function build() {
 }
 
 function make(key) {
-  const title = h("h1"), side = h("div", { class: "side" }), below = h("div", { class: "below" }), body = h("div", { class: "body" }), live = key === "sessions" ? cluster() : key === "performance" ? tubes() : null;
-  const node = h("main", { class: `page ${key.split("/")[0]} ${key.includes("/") ? "detail" : ""}` }, h("header", null, title, side, below), body);
-  return { key, node, title, side, below, body, live };
+  const title = h("h1"), side = h("div", { class: "side" }), body = h("div", { class: "body" });
+  const node = h("main", { class: `page ${key.split("/")[0]} ${key.includes("/") ? "detail" : ""}` }, h("header", null, title, side), body);
+  return { key, node, title, side, body };
 }
 
 function refocus(root, key) { [...root.querySelectorAll("[data-key]")].find((e) => e.dataset.key === key)?.focus({ preventScroll: true }); }
@@ -685,10 +639,9 @@ function draw() {
   seek();
   const focus = screen.node.contains(document.activeElement) ? document.activeElement.dataset.key : null, held = focus && document.activeElement;
   const view = !data && state.tab !== "settings" && state.tab !== "usage" ? { title: T(tabs[state.tab]), body: [reading()] } : views[state.tab](data, stale);
-  if (screen.title.textContent !== view.title) { screen.title.textContent = view.title; screen.title.style.setProperty("--chars", view.title.length); }
-  patch(screen.side, [view.side || (data && screen.live?.node)]); patch(screen.below, [view.below]);
-  if (view.body) patch(screen.body, view.body);
-  if (screen.live && data) state.tab === "sessions" ? screen.live.set(data.uses, data.agents) : screen.live.set(data);
+  if (screen.title.textContent !== view.title) screen.title.textContent = view.title;
+  patch(screen.side, [view.side]);
+  if (view.body) patch(screen.body, [view.body]);
   screen.node.classList.toggle("stale", !!view.stale); screen.body.setAttribute("aria-busy", String(!!view.stale));
   // 替换与调换次序都会使焦点丢失
   if (focus && document.activeElement !== held) refocus(screen.node, focus);

@@ -160,6 +160,7 @@ final class PhoneData {
         let color = palette()
         let ticks = UsageAxis.ticks(metric, values: model.bars.map { metric.isAdditive ? $0.total * (metric == .cost ? money.rate : 1) : $0.ratio(metric) })
         func speed(_ timing: UsageTiming?) -> String { UsageMetric.speed.value(timing).flatMap { UsageFormat.speed($0) }.map { (timing?.estimated == true ? "≈" : "") + $0 } ?? "—" }
+        func hit(_ cached: Int, _ cacheable: Int) -> String { cacheable > 0 ? UsageFormat.percent(Double(cached) / Double(cacheable)) : "—" }
         func first(_ timing: UsageTiming?) -> String { UsageFormat.firstToken(timing?.firstTokenMs.map(Double.init)).map { (timing?.estimated == true ? "≈" : "") + $0 } ?? "—" }
         return [
             "empty": totals.requests == 0, "unit": model.unit,
@@ -168,6 +169,8 @@ final class PhoneData {
                 ["title": L("请求"), "value": facts.value(.requests), "detail": L("每次 \(facts.value(.duration))")], ["title": L("缓存命中率"), "value": facts.value(.hitRate), "detail": L("命中 \(facts.tokens(totals.cached))")],
                 ["title": "TPS", "value": facts.value(.speed), "detail": L("输出速度")], ["title": "TTFT", "value": facts.value(.firstToken), "detail": L("首字延迟")],
             ],
+            // 走势图下的明细：Token 的构成与每次请求的平均
+            "parts": [[L("新增输入"), facts.tokens(totals.fresh)], [L("输出"), facts.tokens(totals.output)], [L("缓存写入"), facts.tokens(totals.written)], [L("缓存命中"), facts.tokens(totals.cached)], [L("单次费用"), facts.average], [L("单次耗时"), facts.value(.duration)]],
             "ticks": ticks.map { ["value": $0, "label": UsageAxis.label($0, metric, money)] },
             "layered": metric.isAdditive,
             "groups": model.groups.enumerated().map { ["name": ModelName.display($0.element), "color": color($0.offset)] as [String: Any] },
@@ -178,10 +181,10 @@ final class PhoneData {
             },
             "models": model.modelGroups.map { group -> [String: Any] in
                 tool(group.app).merging(["id": group.id, "name": ModelName.display(group.model), "color": color(model.color(of: group.model)), "tokens": UsageFormat.tokens(group.tokens), "cost": group.unpriced ? L("未定价") : money.full(group.cost, digits: 2),
-                 "requests": UsageFormat.integer(group.requests), "speed": speed(model.timing("model", group.app, group.model)), "first": first(model.timing("model", group.app, group.model)),
+                 "share": UsageFormat.percent(Double(group.tokens) / Double(max(1, totals.tokens))), "hitRate": hit(group.cached, group.cacheable), "requests": UsageFormat.integer(group.requests), "speed": speed(model.timing("model", group.app, group.model)), "first": first(model.timing("model", group.app, group.model)),
                  "efforts": group.efforts.map { item in
                      ["name": item.effort ?? L("未记录 effort"), "known": item.effort != nil, "tokens": UsageFormat.tokens(item.tokens), "cost": item.unpriced ? L("未定价") : money.full(item.cost, digits: 2), "requests": UsageFormat.integer(item.requests),
-                      "speed": speed(model.timing("effort", item.app, item.model, item.effort ?? "")), "first": first(model.timing("effort", item.app, item.model, item.effort ?? ""))]
+                      "share": UsageFormat.percent(Double(item.tokens) / Double(max(1, totals.tokens))), "hitRate": hit(item.cached, item.cacheable), "speed": speed(model.timing("effort", item.app, item.model, item.effort ?? "")), "first": first(model.timing("effort", item.app, item.model, item.effort ?? ""))]
                  }]) { $1 }
             },
         ]

@@ -66,12 +66,12 @@ func pageTests() async {
     view.load(URLRequest(url: URL(string: "http://localhost:\(testPort + 1)/")!))
     for _ in 0..<100 { if await run("return [document.readyState === 'complete' && typeof probe]") == ["object"] { break }; try? await Task.sleep(for: .milliseconds(50)) }
 
-    let first = await run("await enter(); return [title()]"), subscribed = phone.devices[0].receives
+    let first = await run("await enter(); return [title(), one('[data-id=waiting] h2 .num')?.textContent]"), subscribed = phone.devices[0].receives
     phone.signOutAll()
     let left = await run("await until(() => document.querySelector('.gate .primary')); return [document.querySelectorAll('nav').length]"), stopped = phone.devices[0].receives
     _ = await run("await enter(); return []")
     for _ in 0..<50 where !phone.devices[0].receives { try? await Task.sleep(for: .milliseconds(20)) }
-    check(first == ["1 个会话等你处理"] && subscribed && left == ["0"] && !stopped && phone.devices[0].receives, "手机页面：登录后补上通知的订阅；退出后在同一页面中重新登录，同样补上 \(first)")
+    check(first == ["会话", "1"] && subscribed && left == ["0"] && !stopped && phone.devices[0].receives, "手机页面：登录后补上通知的订阅；退出后在同一页面中重新登录，同样补上 \(first)")
 
     // 打开“按时段免打扰”后多出三项，其余各项仍须可用
     let grown = await run("""
