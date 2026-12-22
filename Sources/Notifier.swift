@@ -113,6 +113,14 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         send(content, "backup", sound: settings.value.alerts.performanceSound)
     }
 
+    /// 每次添加都告知，以便发现并非本人所为的
+    func phoneAdded(_ name: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "已添加手机：\(name)"
+        content.body = "它可以查看会话、性能与用量。如非本人操作，请在“设置 › 手机访问”中移除。"
+        send(content, "phone", sound: settings.value.alerts.performanceSound)
+    }
+
     // MARK: 性能
 
     func post(_ notice: Watchdog.Notice) {

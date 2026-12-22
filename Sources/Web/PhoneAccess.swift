@@ -79,6 +79,9 @@ final class PhoneAccess: ObservableObject {
     private var leaf: LocalCertificate.Leaf?
     private var attempts: [String: [Date]] = [:]
     private var checked = Date.distantPast
+    private var unattended = false
+    /// 添加成功后调用
+    var onAdded: ((Device) -> Void)?
 
     /// path 为 nil 时不读写磁盘，loopback 为只在本机内监听，均供测试使用
     init(settings: SettingsStore, data: PhoneData, path: String?, pages: String, loopback: Bool = false) {
@@ -145,6 +148,7 @@ final class PhoneAccess: ObservableObject {
         guard active != nil, Date().timeIntervalSince(checked) > 60 else { return }
         checked = Date()
         if unsaved != nil { save() }
+        if unattended, let pairing, pairing.expires < Date() { endPairing() }
         apply()
     }
 
@@ -164,9 +168,18 @@ final class PhoneAccess: ObservableObject {
         justAdded = nil
     }
 
-    func beginPairing() {
+    func beginPairing(minutes: Int = 10) {
         justAdded = nil
-        pairing = Pairing(token: PKCS12.random(24).base64URL, expires: Date().addingTimeInterval(600))
+        unattended = false
+        pairing = Pairing(token: PKCS12.random(24).base64URL, expires: Date().addingTimeInterval(Double(minutes) * 60))
+    }
+
+    /// 由命令行发起：没有窗口可关，到期后自行结束。
+    func beginUnattended(minutes: Int) {
+        prepareToAdd()
+        beginPairing(minutes: minutes)
+        unattended = true
+        offerCertificate()
     }
 
     func endPairing() {
@@ -355,6 +368,7 @@ final class PhoneAccess: ObservableObject {
             record.devices.append(device)
             justAdded = device
             endPairing()
+            onAdded?(device)
             return signIn(device, request)
         } catch { return .problem(400, error.localizedDescription) }
     }

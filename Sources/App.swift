@@ -13,6 +13,8 @@ enum Main {
         } else if arguments.contains("--import-cc-switch") {
             guard InstanceLock.acquire() else { return print("SessionHelper 正在运行，请先退出，或在设置中导入") }
             CommandTools.importCCSwitch()
+        } else if let flag = arguments.firstIndex(of: "--add-phone"), arguments.count > flag + 1 {
+            CommandTools.addPhone(to: arguments[flag + 1], minutes: arguments.count > flag + 2 ? Int(arguments[flag + 2]) ?? 10 : 10)
         } else if let flag = arguments.firstIndex(of: "--render"), arguments.count > flag + 1 {
             CommandTools.render(to: arguments[flag + 1], Set(arguments))
         } else {
@@ -84,6 +86,8 @@ final class AppModel: ObservableObject {
         phone = PhoneAccess(settings: settings, data: phoneData, path: UsageStore.folder + "/phone.json", pages: PhoneAccess.pages)
         pausedWatch = performance.$paused.map(\.count).removeDuplicates().sink { [weak menu] in menu?.receive(paused: $0) }
         // 设置改变后才读取新值，延后一拍
+        phone.onAdded = { [weak notifier] in notifier?.phoneAdded($0.name) }
+        PhoneRequest.listen(settings: settings, phone: phone)
         phoneWatch = settings.$value.map(\.phone).removeDuplicates().receive(on: RunLoop.main).sink { [weak phone] _ in phone?.apply() }
         Task { [weak self] in
             let worker = ScanWorker()

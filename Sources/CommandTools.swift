@@ -44,6 +44,26 @@ enum CommandTools {
         }
     }
 
+    /// --add-phone <文件夹> [分钟]：请正在运行的应用开启手机访问并准备添加手机，把证书与二维码存入该文件夹。二维码默认十分钟内有效。
+    @MainActor
+    static func addPhone(to folder: String, minutes: Int) {
+        guard !InstanceLock.acquire() else { return print("SessionHelper 没有运行，请先打开") }
+        let request = PhoneRequest.send(minutes: min(max(minutes, 1), 1440))
+        guard let answer = request else { return print("没有收到应答，请重试") }
+        if let problem = answer.problem { return print("无法开启：\(problem)") }
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let renderer = ImageRenderer(content: PhoneCard(answer: answer))
+        renderer.scale = 2
+        do {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try answer.certificate.write(to: URL(fileURLWithPath: folder + "/SessionHelper.cer"))
+            guard let image = renderer.cgImage, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return print("二维码绘制失败") }
+            try data.write(to: URL(fileURLWithPath: folder + "/添加手机.png"))
+            print("已存入 \(folder)")
+            print("登记：\(answer.pairing)")
+        } catch { print("写入失败：\(error.localizedDescription)") }
+    }
+
     /// --render <文件>：把面板与菜单栏图标绘制为 PNG。窗口从不显示。
     ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--window 绘制主窗口。
     /// 页面以 -panelPage、-windowPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定。
