@@ -109,6 +109,11 @@ pub fn arrange_panel(handle: &AppHandle, options: &Panel, height: u32, near: Opt
     if let Some(origin) = origin {
         let _ = window.set_position(origin);
     }
+    // 已由 gtk-layer-shell 接管的面板不受以下各项影响
+    #[cfg(target_os = "linux")]
+    if crate::sys::linux::layer::resize(&window, size.0, size.1) {
+        return;
+    }
     if cfg!(target_os = "linux") {
         let _ = window.set_size_constraints(fixed(size.0, size.1));
     }
@@ -126,6 +131,10 @@ pub fn show(handle: &AppHandle, label: &str) {
     if let Some(window) = handle.get_webview_window(label) {
         let _ = window.unminimize();
         let _ = window.show();
+        // Wayland 下须交还点按托盘或通知时得到的凭据，才能取得焦点
+        #[cfg(target_os = "linux")]
+        crate::sys::linux::activation::present(&window);
+        #[cfg(not(target_os = "linux"))]
         let _ = window.set_focus();
     }
 }

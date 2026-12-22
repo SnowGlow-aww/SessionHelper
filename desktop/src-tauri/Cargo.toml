@@ -60,8 +60,8 @@ mdns-sd = "0.23.1"
 # 与 mdns-sd 所用的版本一致
 if-addrs = "0.15"
 qrcode = { version = "0.15.0", default-features = false }
-# 汇率、价格目录与推送
-ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+# 汇率、价格目录与推送。win-system-proxy：没有环境变量时采用 Windows 的系统代理，与原版随系统的做法一致
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "win-system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
 # Linux 的托盘由 ksni 直接实现，因此只在 Windows 上开启
@@ -87,7 +87,6 @@ ksni = { version = "0.3.9", features = ["ayatana"] }
 zbus = { version = "5.19", default-features = false, features = ["tokio"] }
 rustix = { version = "1.1.7", features = ["process", "fs", "time"] }
 libloading = "0.9.1"
-freedesktop-icons = "0.4.0"
 nvml-wrapper = "0.13.0"
 
 [features]

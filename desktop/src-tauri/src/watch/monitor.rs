@@ -212,6 +212,17 @@ impl Monitor {
         self.sample.watch()
     }
 
+    /// 暂停清单与干预记录，以当前的语言写出。`state` 中的用应用的语言，手机的语言可能不同
+    pub fn lists(&self) -> (Vec<PausedItem>, Vec<Intervention>) {
+        match &self.live {
+            Some(live) => lists(&live.core()),
+            None => {
+                let state = crate::demo::performance();
+                (state.paused, state.history)
+            }
+        }
+    }
+
     /// 每次扫描会话后调用，不阻塞
     pub fn receive(&self, snapshot: Arc<Snapshot>) {
         let Some(live) = &self.live else { return };
@@ -616,27 +627,7 @@ impl Monitor {
             self.sample.set(Sample { measured, load: core.load.clone(), cores: cores(), rows: core.rows.clone() });
         }
         i18n::with(language, || {
-            let paused = core.pauses.items().iter().map(|item| PausedItem {
-                id: item.id.clone(),
-                process: item.process.clone(),
-                count: item.keys.len() as u32,
-                session: i18n::recorded(&item.session),
-                memory: item.memory,
-                at: item.at,
-                reason: i18n::recorded(&item.reason),
-                ends_at: core.ends.get(&item.id).copied(),
-            });
-            let history = core.history.iter().map(|record| Intervention {
-                id: record.id.clone(),
-                at: record.at,
-                kind: record.kind,
-                title: notes::title(record),
-                session: i18n::recorded(&record.session),
-                memory: record.memory,
-                reason: i18n::recorded(&record.reason),
-                automatic: record.automatic,
-            });
-            let (paused, history) = (paused.collect(), history.collect());
+            let (paused, history) = lists(core);
             self.state.change(|state| {
                 (state.paused, state.history) = (paused, history);
                 state.pressure.text = pressure_text(&state.pressure);
@@ -670,6 +661,31 @@ impl<'a> Request<'a> {
     fn about(item: &'a Item, kind: InterventionKind) -> Self {
         Request { kind, keys: item.keys.clone(), session: &item.session, process: &item.process, memory: item.memory, reason: String::new(), automatic: true, deadline: None, action: None }
     }
+}
+
+/// 以当前的语言写出
+fn lists(core: &Core) -> (Vec<PausedItem>, Vec<Intervention>) {
+    let paused = core.pauses.items().iter().map(|item| PausedItem {
+        id: item.id.clone(),
+        process: item.process.clone(),
+        count: item.keys.len() as u32,
+        session: i18n::recorded(&item.session),
+        memory: item.memory,
+        at: item.at,
+        reason: i18n::recorded(&item.reason),
+        ends_at: core.ends.get(&item.id).copied(),
+    });
+    let history = core.history.iter().map(|record| Intervention {
+        id: record.id.clone(),
+        at: record.at,
+        kind: record.kind,
+        title: notes::title(record),
+        session: i18n::recorded(&record.session),
+        memory: record.memory,
+        reason: i18n::recorded(&record.reason),
+        automatic: record.automatic,
+    });
+    (paused.collect(), history.collect())
 }
 
 /// 采样线程。应用不再持有 [`Monitor`] 时结束

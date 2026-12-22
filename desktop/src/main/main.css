@@ -18,7 +18,7 @@
 .m-items button[aria-current] svg { color: var(--text); }
 .m-items button:focus-visible { outline-offset: -2px; }
 .m-chosen { position: absolute; left: 0; top: 0; border-radius: var(--inner); background: var(--selection); transition: transform .26s cubic-bezier(.2, .8, .2, 1), height .26s; }
-.m-version { padding: 6px 0 0 10px; font-size: var(--f11); color: var(--tertiary); }
+.m-version { padding: 10px 0 0 10px; font-size: var(--f11); color: var(--tertiary); }
 
 /* 设置页中的一行，与设置清单的各行相同 */
 .m-section h2 { margin: 0 0 10px; font-size: var(--f14); font-weight: 600; }
@@ -56,6 +56,8 @@
 .m-message { font-size: var(--f12); line-height: 1.5; color: var(--secondary); white-space: pre-line; }
 .m-message :is(ul, p) { margin: 0; }
 
+/* 窗口最矮时各项仍全部看得见 */
+@media (max-height: 600px) { .m-brand { padding-block: 14px 10px; } .m-items h2 { padding-top: 12px; } }
 @media (prefers-reduced-motion: reduce) { .m-chosen { transition: none; } .m-spin { animation-duration: 2.4s; } }
 @media (forced-colors: active) { .m-chosen { outline: 2px solid Highlight; outline-offset: -2px; } }
 

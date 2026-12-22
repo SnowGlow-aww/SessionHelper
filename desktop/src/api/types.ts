@@ -213,7 +213,7 @@ export type FormKind = { "kind": "toggle" } | { "kind": "number", min: number, m
 
 export type FormSection = { id: string, title: string, summary: string, groups: Array<FormGroup>, };
 
-export type FormSlot = "notifyStatus" | "themeEditor" | "usageActions" | "rateStatus" | "phoneStatus" | "phoneDevices" | "backupActions" | "backupItems" | "loginItem" | "settingsFile" | "dataFolder" | "about";
+export type FormSlot = "notifyStatus" | "themeActions" | "themeEditor" | "usageActions" | "rateStatus" | "phoneStatus" | "phoneDevices" | "backupActions" | "backupItems" | "loginItem" | "settingsFile" | "dataFolder" | "about";
 
 /**
  * 设置项的值。写回时 Rust 端按 kind 核对类型与范围，真假、数字与文字不互相代替

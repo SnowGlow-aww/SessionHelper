@@ -82,16 +82,16 @@ export function UsageTable({ report, listing, search, money, onSession, onPricin
   const strong = (row: Row, content: string, title: string) => <span className={row.child ? undefined : "u-strong"} title={title}>{content}</span>;
   const headings: Record<Listing, string> = english ? { models: "Model", tools: "Tool", sessions: "Session" } : { models: t("模型"), tools: t("工具"), sessions: t("会话") };
   const columns: (Column<Row> | false)[] = [
-    { id: "name", title: headings[listing], width: listing === "sessions" ? 236 : 210, sorts: true, cell: name },
+    { id: "name", title: headings[listing], width: listing === "sessions" ? (english ? 196 : 236) : english ? 190 : 210, sorts: true, cell: name },
     listing === "sessions" && { id: "last", title: t("最近使用"), width: 96, sorts: true, cell: (row) => <span className="u-muted">{row.last ? moment(row.last, now) : "—"}</span> },
     { id: "tokens", title: "Tokens", width: 66, sorts: true, cell: (row) => strong(row, tokens(row.figures.tokens), integer(row.figures.tokens)) },
     listing !== "sessions" && { id: "share", title: t("占比"), width: 96, help: t("占所选范围内 Tokens 的比例。"), cell: (row) => <span className="u-share"><i><b style={{ width: `max(3px, ${row.figures.share * 100}%)`, background: color(row.color ?? 0), opacity: row.child ? 0.55 : undefined }} /></i>{share(row.figures.share)}</span> },
-    { id: "cost", title: t("费用"), width: 84, sorts: true, cell: (row) => (row.unpriced
+    { id: "cost", title: t("费用"), width: english ? 76 : 84, sorts: true, cell: (row) => (row.unpriced
       ? <button type="button" className="u-link" title={t("此模型尚无价格，费用未计入")} onClick={(event) => { event.stopPropagation(); onPricing(); }}>{t("设定价格")}</button>
       : strong(row, write.full(row.figures.cost, 2, money), t("{0} 美元", write.full(row.figures.cost, 4, { currency: "USD", symbol: "$", rate: 1, fewerDigits: 0 })))) },
     { id: "requests", title: t("请求"), width: english ? 66 : 58, sorts: true, cell: (row) => integer(row.figures.requests) },
     { id: "hitRate", title: t("命中率"), width: english ? 80 : 58, sorts: true, help: t("命中缓存的输入占全部输入的比例。"), cell: (row) => (row.figures.hitRate === null ? "—" : rate(row.figures.hitRate)) },
-    { id: "speed", title: "TPS", width: 72, sorts: true, help: t("每秒输出的 Token：总输出 ÷ 总耗时。带约等号的由会话日志的时间戳推算；没有计时的写“—”。"), cell: ({ figures: { timing: value } }) => timing(value, value.speed, speed, " tok/s") },
+    { id: "speed", title: "TPS", width: english ? 64 : 72, sorts: true, help: t("每秒输出的 Token：总输出 ÷ 总耗时。带约等号的由会话日志的时间戳推算；没有计时的写“—”。"), cell: ({ figures: { timing: value } }) => timing(value, value.speed, speed, " tok/s") },
     { id: "firstToken", title: "TTFT", width: 56, sorts: true, help: t("从发出请求到收到首个 Token 的时间，取中位数。"), cell: ({ figures: { timing: value } }) => timing(value, value.firstToken, firstToken) },
   ];
   const open = (row: Row) => {

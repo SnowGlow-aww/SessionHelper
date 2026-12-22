@@ -49,7 +49,7 @@ pub fn get(url: &str, limits: Limits) -> Result<Vec<u8>, String> {
 }
 
 /// 常见情况写成界面的语言，其余为库给出的说明
-fn describe(error: Error) -> String {
+pub fn describe(error: Error) -> String {
     match error {
         Error::StatusCode(status) => format!("HTTP {status}"),
         Error::Timeout(_) | Error::BodyStalled => t!("连接超时"),

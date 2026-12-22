@@ -265,10 +265,7 @@ impl List<'_> {
         let options = themes::all(look).map(|theme| ThemeChoice { value: theme.id.clone(), title: themes::title(theme), light: swatch(&theme.light), dark: swatch(&theme.dark) }).collect();
         let selected = themes::selected(look);
         let accent = item("appearance.accent", t!("强调色"), look.accent.as_deref().map_or(FormValue::Empty(()), FormValue::from), FormKind::Color { fallback: themes::safe(&selected.light.accent) });
-        let theme = vec![
-            item("appearance.theme", t!("主题"), selected.id.as_str(), FormKind::Theme { options }),
-            self.desktop(accent, t!("图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。")),
-        ];
+        let theme = item("appearance.theme", t!("主题"), selected.id.as_str(), FormKind::Theme { options });
         let icons = icons::TOOLS.iter().map(|(key, tool)| {
             let value = match look.icons.get(*key).map(String::as_str) {
                 None => "app",
@@ -279,15 +276,21 @@ impl List<'_> {
             let options = vec![option("app", application), option(icons::CHOSEN_BUILT_IN, t!("内置图标")), option("custom", t!("自选图片"))];
             item(&format!("appearance.icons.{key}"), sources::tool_name(*tool).into(), value, FormKind::Icon { tool: (*key).into(), look: self.app.icons.look(key), options })
         });
-        let mut theme = group(t!("主题"), theme);
-        let mut icons = group(t!("工具图标"), icons.collect());
-        if self.desktop {
-            icons = icons.note(t!("桌面应用未安装时使用内置图标。自选的图片随设置一同备份与导出，手机页面也使用同样的图标。"));
-        } else {
-            theme = theme.note(t!("手机页面与 {0} 使用同一主题。新建与修改自定义主题须在 {1} 上进行。", self.info.device, self.info.device));
-        }
+        let icons = group(t!("工具图标"), icons.collect());
         let first = vec![self.choice("appearance.language", t!("语言"), languages), self.choice("appearance.mode", t!("明暗"), choices(&[AppearanceMode::System, AppearanceMode::Light, AppearanceMode::Dark], mode)), glass, tint];
-        self.section("appearance", t!("外观"), t!("{0}，{1}", themes::title(selected), mode(&look.mode)), vec![group(None, first), theme, icons, self.slots(FormSlot::ThemeEditor)])
+        let mut groups = vec![group(None, first)];
+        if self.desktop {
+            groups.push(group(t!("主题"), vec![theme, slot(FormSlot::ThemeActions)]));
+            groups.push(group(None, vec![accent]).note(t!("图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。")));
+            groups.push(icons.note(t!("桌面应用未安装时使用内置图标。自选的图片随设置一同备份与导出，手机页面也使用同样的图标。")));
+            // 选用的不是自定义主题时，此处没有内容，页面随即略去
+            let own = look.themes.iter().find(|theme| theme.id == look.theme);
+            groups.push(group(own.map(|own| t!("自定义“{0}”", own.name)), vec![slot(FormSlot::ThemeEditor)]));
+        } else {
+            groups.push(group(t!("主题"), vec![theme, accent]).note(t!("手机页面与 {0} 使用同一主题。新建与修改自定义主题须在 {1} 上进行。", self.info.device, self.info.device)));
+            groups.push(icons);
+        }
+        self.section("appearance", t!("外观"), t!("{0}，{1}", themes::title(selected), mode(&look.mode)), groups)
     }
 
     fn menu_bar(&self) -> FormSection {

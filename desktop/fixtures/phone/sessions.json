@@ -21,7 +21,7 @@
       "look" : "color",
       "model" : "Opus 5.6",
       "name" : "重构登录流程",
-      "since" : 1797973868.508826,
+      "since" : 1797979821.4870629,
       "state" : "busy",
       "tool" : "claude",
       "toolName" : "Claude Code",
@@ -39,7 +39,7 @@
               "id" : "审查：会话续期",
               "model" : "Opus 5.6",
               "phase" : "审查",
-              "since" : 1797976028.508826,
+              "since" : 1797981981.4870629,
               "title" : "审查：会话续期"
             },
             {
@@ -52,7 +52,7 @@
               "id" : "审查：权限边界",
               "model" : "Opus 5.6",
               "phase" : "审查",
-              "since" : 1797976028.508826,
+              "since" : 1797981981.4870629,
               "title" : "审查：权限边界"
             },
             {
@@ -65,7 +65,7 @@
               "id" : "核实：令牌过期",
               "model" : "Haiku 5.5",
               "phase" : "核实",
-              "since" : 1797976568.508826,
+              "since" : 1797982521.4870629,
               "title" : "核实：令牌过期"
             },
             {
@@ -78,7 +78,7 @@
               "id" : "核实：并发登录",
               "model" : "Haiku 5.5",
               "phase" : "核实",
-              "since" : 1797976628.508826,
+              "since" : 1797982581.4870629,
               "title" : "核实：并发登录"
             }
           ],
@@ -88,7 +88,7 @@
           "limited" : 0,
           "name" : "auth-review",
           "running" : 4,
-          "since" : 1797975488.508826,
+          "since" : 1797981441.4870629,
           "uses" : [
             {
               "color" : [
@@ -123,7 +123,7 @@
           "effort" : "high",
           "id" : "整理旧版链接",
           "model" : "Haiku 5.5",
-          "since" : 1797975908.508826,
+          "since" : 1797981861.4870629,
           "title" : "整理旧版链接"
         },
         {
@@ -135,7 +135,7 @@
           "effort" : "high",
           "id" : "核对重定向表",
           "model" : "Haiku 5.5",
-          "since" : 1797976388.508826,
+          "since" : 1797982341.4870629,
           "title" : "核对重定向表"
         },
         {
@@ -148,7 +148,7 @@
           "id" : "检查示例代码",
           "model" : "Opus 5.6",
           "quiet" : "13 分",
-          "since" : 1797975188.508826,
+          "since" : 1797981141.4870629,
           "title" : "检查示例代码"
         }
       ],
@@ -166,7 +166,7 @@
       "look" : "color",
       "model" : "Sonnet 5.6",
       "name" : "文档站改版",
-      "since" : 1797976208.508826,
+      "since" : 1797982161.4870629,
       "state" : "background",
       "tool" : "claude",
       "toolName" : "Claude Code",
@@ -194,7 +194,7 @@
       "model" : "GPT-5 Codex",
       "name" : "修复分页边界",
       "reason" : "请求授权",
-      "since" : 1797976628.508826,
+      "since" : 1797982581.4870629,
       "state" : "waiting",
       "tool" : "codex",
       "toolName" : "Codex",
@@ -214,7 +214,7 @@
           "effort" : "high",
           "id" : "收集对比度数据",
           "model" : "Gemini 4 Neon",
-          "since" : 1797976568.508826,
+          "since" : 1797982521.4870629,
           "title" : "收集对比度数据"
         }
       ],
@@ -232,7 +232,7 @@
       "look" : "color",
       "model" : "Gemini 4 Neon",
       "name" : "图表配色方案",
-      "since" : 1797976508.508826,
+      "since" : 1797982461.4870629,
       "state" : "busy",
       "tool" : "agy",
       "toolName" : "Antigravity",
@@ -270,7 +270,7 @@
       "look" : "color",
       "model" : "Opus 5.6",
       "name" : "依赖升级",
-      "since" : 1797972248.508826,
+      "since" : 1797978201.4870629,
       "state" : "idle",
       "tool" : "claude",
       "toolName" : "Claude Code",

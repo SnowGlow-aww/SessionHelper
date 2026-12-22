@@ -3,7 +3,7 @@
 use super::guard::Guard;
 use super::proc::Proc;
 use crate::contract::ProcessKey;
-use crate::sys::{Control, ControlAbilities, Paused};
+use crate::sys::{Control, ControlAbilities, Paused, VERIFIED};
 use rustix::fd::OwnedFd;
 use rustix::process::{pidfd_open, pidfd_send_signal, setpriority_process, Pid, PidfdFlags, Signal};
 use std::collections::{HashMap, HashSet};
@@ -34,7 +34,8 @@ impl Controls {
         let fixed = pid(own).is_some_and(|own| pidfd_open(own, PidfdFlags::empty()).is_ok());
         // 能读到自己的环境变量，即 /proc 完整可用；识别命令要靠它
         let known = std::fs::metadata("/proc/self/environ").is_ok() && std::fs::read("/proc/self/stat").is_ok();
-        let abilities = ControlAbilities { pause: fixed && known, intervene: fixed && known, graceful: true };
+        let pause = VERIFIED && fixed && known;
+        let abilities = ControlAbilities { pause, intervene: pause, graceful: true };
         Controls { proc, guard: (program, arguments), running: Mutex::default(), abilities }
     }
 

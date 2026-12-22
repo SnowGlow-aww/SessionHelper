@@ -2,7 +2,8 @@
 //
 // 地址中的参数：window=main|panel，page=usage|pricing|theme|…（主窗口的页）或 sessions|performance|usage（面板的页），
 // lang=zh-Hans|en，mode=light|dark，theme=cool|graphite|paper|mint|contrast，range、metric（用量），platform=windows|linux，
-// set=alerts.quietHours:true,panel.fonts.body:20（任意设置），state=empty|loading（没有会话，或尚未载入）。
+// set=alerts.quietHours:true,panel.fonts.body:20（任意设置），ui={"listing":"requests"}（界面记住的选择），
+// state=empty|loading（没有会话，或尚未载入）。
 // 例：?window=main&page=usage&lang=en&mode=dark
 import app from "../../fixtures/demo/app.json";
 import backup from "../../fixtures/demo/backup.json";
@@ -187,6 +188,7 @@ if (page) {
 }
 if (given("range")) ui.usageRange = ui.panelRange = { kind: given("range") } as UiState["usageRange"];
 if (given("metric")) ui.usageMetric = ui.panelMetric = given("metric") as UiState["usageMetric"];
+if (given("ui")) Object.assign(ui, JSON.parse(given("ui")!));
 if (given("state")) {
   Object.assign(state["state/sessions"], { loaded: given("state") !== "loading", sessions: [], summary: { agents: 0, workflows: 0, running: 0, open: 0, waiting: [], uses: [] } });
   Object.assign(state["state/performance"], { rows: [], paused: [], history: [], measured: false });

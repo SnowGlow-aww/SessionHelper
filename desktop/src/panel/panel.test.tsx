@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import user from "@testing-library/user-event";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import usage from "../../fixtures/demo/usage-status.json";
 import type { Commands, Events } from "@/api";
-import "@/ui/testing";
 
 history.replaceState(null, "", "?window=panel");
 // 以真的演示数据，另记下发出的命令，并可自行发出事件
@@ -21,7 +21,7 @@ afterEach(() => { sent.length = 0; });
 it("三页之间切换，标题旁为今日用量", async () => {
   const hand = user.setup();
   render(<Panel />);
-  expect(screen.getByText("$20.45").parentElement?.textContent).toBe("今日$20.45");
+  expect(screen.getByText(usage.today[0]!).parentElement?.textContent).toBe(`今日${usage.today[0]}`);
   expect(screen.getByTitle(/^文档站改版 工具：Claude Code 状态：后台运行中，自 /).textContent).toContain("Sonnet 5.6 · medium · 后台命令 1 个");
   expect(screen.getByText("请求授权")).toBeTruthy();
   await hand.click(screen.getByRole("radio", { name: "性能" }));

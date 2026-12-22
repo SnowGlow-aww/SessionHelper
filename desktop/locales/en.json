@@ -262,6 +262,7 @@
  "单价（美元 / 每百万 Token）": "Prices (USD per million tokens)",
  "单次耗时": "Duration",
  "单次请求从发出到结束的时间，取中位数": "Median time from the start to the end of a request.",
+ "单次费用": "Cost / Req",
  "占所选范围内 Tokens 的比例。": "Share of all tokens in the selected range.",
  "占比": "Share",
  "占用超过": "Usage exceeds",

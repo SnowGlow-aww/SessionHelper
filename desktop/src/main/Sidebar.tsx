@@ -19,7 +19,8 @@ export const title = (page: MainPage): string => ({
 export function Sidebar({ page, onOpen }: { page: MainPage; onOpen: (page: MainPage) => void }) {
   const { version } = useApp(), { fonts } = useSettings().app.panel, { box, mark } = useSlide<HTMLDivElement, HTMLElement>(page, fonts.body);
   // 窗口较矮时导航可滚动，由别处换页后选中项仍须看得见
-  useEffect(() => box.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [page]);
+  // 新的浏览器中 scrollIntoView 返回 Promise，不可作为 effect 的返回值
+  useEffect(() => { void box.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }); }, [page]);
   const item = (name: MainPage) => (
     <button key={name} type="button" data-slide={name} aria-current={name === page ? "page" : undefined} onClick={() => onOpen(name)}><Glyph name={name} /><span>{title(name)}</span></button>
   );

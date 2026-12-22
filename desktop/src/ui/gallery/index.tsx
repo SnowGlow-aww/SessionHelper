@@ -71,7 +71,7 @@ function Gallery() {
 /** ?section=alerts：一节设置，各专用部件的位置以虚框标出 */
 const section = new URLSearchParams(location.search).get("section");
 const Slot = ({ name }: { name: string }) => <Row title={<span style={{ color: "var(--tertiary)" }}>{name}</span>} />;
-const slots = Object.fromEntries((["notifyStatus", "themeEditor", "usageActions", "rateStatus", "phoneStatus", "phoneDevices", "backupActions", "backupItems", "loginItem", "settingsFile", "dataFolder", "about"] as const).map((name) => [name, <Slot name={name} />]));
+const slots = Object.fromEntries((["notifyStatus", "themeActions", "themeEditor", "usageActions", "rateStatus", "phoneStatus", "phoneDevices", "backupActions", "backupItems", "loginItem", "settingsFile", "dataFolder", "about"] as const).map((name) => [name, <Slot name={name} />]));
 const Section = () => <><Ambient /><Page title={section!}><FormView section={section!} slots={slots} /></Page></>;
 
 await start();

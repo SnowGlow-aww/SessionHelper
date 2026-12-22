@@ -7,18 +7,18 @@
   "damaged" : false,
   "devices" : [
     {
-      "added" : 1796939948509,
+      "added" : 1796945901487,
       "host" : "sessions-4f2a.local",
       "id" : "d1",
-      "lastUsed" : 1797933548509,
+      "lastUsed" : 1797939501487,
       "name" : "iPhone",
       "receives" : true
     },
     {
-      "added" : 1797717548509,
+      "added" : 1797723501487,
       "host" : "sessions-4f2a.local",
       "id" : "d2",
-      "lastUsed" : 1797965948509,
+      "lastUsed" : 1797971901487,
       "name" : "Android 手机",
       "receives" : false
     }

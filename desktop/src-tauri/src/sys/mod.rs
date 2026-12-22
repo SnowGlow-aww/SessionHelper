@@ -18,6 +18,10 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc::UnboundedSender;
 
+/// 本系统是否已通过 `tests/processes.rs` 的真实进程测试（DESIGN.md 第 1.1、5.2 节）。识别命令、暂停、核对启动时间三项没有通过之前，
+/// 不提供暂停与自动干预，只提醒，并可手动结束。工作流在该系统上通过之后，在此改为真。测试时视为已通过，否则测不到
+pub const VERIFIED: bool = cfg!(feature = "process-tests") || if cfg!(windows) { false } else { !cfg!(target_os = "linux") };
+
 /// 本系统的实现；演示时，以及在 Windows 与 Linux 以外的系统上，为 `demo`。只建立对象，托盘图标在首次更新内容时出现。
 pub fn connect(app: &tauri::AppHandle, events: UnboundedSender<ShellEvent>, demo: bool) -> System {
     #[cfg(windows)]

@@ -1,6 +1,6 @@
 .ui-table { min-width: 0; font-size: var(--f12); font-variant-numeric: tabular-nums; }
 .ui-table[data-tight] { overflow: auto hidden; }
-.ui-tr { position: relative; display: grid; grid-template-columns: var(--track); column-gap: 14px; align-items: center; padding: 0 18px; height: round(34px * var(--scale), 1px); }
+.ui-tr { position: relative; display: grid; grid-template-columns: var(--columns); column-gap: 14px; align-items: center; padding: 0 18px; height: round(34px * var(--scale), 1px); }
 .ui-tr > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 表头随页面滚动时停在顶栏之下 */

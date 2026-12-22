@@ -122,7 +122,7 @@ fn activity(state: Activity) -> String {
 
 pub fn performance(app: &App) -> Value {
     i18n::as_application(|| app.monitor.watch_remotely());
-    let (sample, state) = (app.monitor.sample().borrow().clone(), app.monitor.state().borrow().clone());
+    let (sample, (paused, history)) = (app.monitor.sample().borrow().clone(), app.monitor.lists());
     let mut rows: Vec<&PerformanceRow> = sample.rows.iter().collect();
     rows.sort_by(|a, b| b.figures.cpu.total_cmp(&a.figures.cpu).then_with(|| b.figures.memory.cmp(&a.figures.memory)));
     let measured = |value: Option<f64>| value.filter(|_| sample.measured).map_or_else(|| "—".to_string(), percent);
@@ -153,35 +153,9 @@ pub fn performance(app: &App) -> Value {
         "total": figures(&total), "share": share(&total), "cores": sample.cores, "installed": memory(sample.load.memory), "swap": memory(sample.load.swap),
         "pressure": { "level": level, "title": title, "percent": sample.load.percent, "text": text },
         "rows": rows.into_iter().map(row).collect::<Vec<_>>(),
-        "paused": state.paused.iter().map(|item| json!({ "name": item.process, "session": recorded(&item.session), "memory": memory(item.memory), "at": seconds(Some(item.at)), "reason": recorded(&item.reason) })).collect::<Vec<_>>(),
-        "history": state.history.iter().take(20).map(|item| json!({ "title": retold(item), "at": seconds(Some(item.at)), "reason": recorded(&item.reason) })).collect::<Vec<_>>(),
+        "paused": paused.iter().map(|item| json!({ "name": item.process, "session": item.session, "memory": memory(item.memory), "at": seconds(Some(item.at)), "reason": item.reason })).collect::<Vec<_>>(),
+        "history": history.iter().take(20).map(|item| json!({ "title": item.title, "at": seconds(Some(item.at)), "reason": item.reason })).collect::<Vec<_>>(),
     })
-}
-
-/// 干预记录的标题已按应用的语言写成，如“已暂停 node（3 个进程） · 文档站改版”；手机的语言不同时，据同样的写法拆开，重新写出
-fn retold(item: &Intervention) -> String {
-    let done = |name: &str| match item.kind {
-        InterventionKind::LowerPriority => t!("已降低优先级 {0}", name),
-        InterventionKind::Pause => t!("已暂停 {0}", name),
-        InterventionKind::Resume => t!("已恢复 {0}", name),
-        InterventionKind::Terminate => t!("已结束 {0}", name),
-    };
-    let several = |name: &str, count: &str| t!("{0}（{1} 个进程）", name, count);
-    let take = || -> Option<String> {
-        let (left, session) = item.title.rsplit_once(" · ")?;
-        let (before, after) = split(&i18n::as_application(|| done("\u{1}")), "\u{1}")?;
-        let name = left.strip_prefix(&before)?.strip_suffix(&after)?;
-        // 同名进程不止一个时注明了数量
-        let (open, close) = split(&i18n::as_application(|| several("", "\u{1}")), "\u{1}")?;
-        let counted = name.strip_suffix(&close).and_then(|name| name.rsplit_once(&open)).filter(|(_, count)| count.parse::<u32>().is_ok());
-        let name = counted.map_or_else(|| name.to_string(), |(name, count)| several(name, count));
-        Some(format!("{} · {}", done(&name), recorded(session)))
-    };
-    if i18n::current() == i18n::application() { item.title.clone() } else { take().unwrap_or_else(|| item.title.clone()) }
-}
-
-fn split(text: &str, mark: &str) -> Option<(String, String)> {
-    text.split_once(mark).map(|(before, after)| (before.into(), after.into()))
 }
 
 // ───────────── 用量 ─────────────
@@ -245,6 +219,16 @@ fn written(app: &App, report: &UsageReport, money: &Money) -> Value {
         tile("TPS".into(), timing(UsageMetric::Speed, totals.timing.speed), t!("输出速度")),
         tile("TTFT".into(), timing(UsageMetric::FirstToken, totals.timing.first_token), t!("首字延迟")),
     ];
+    // 走势图下的明细：Token 的构成与每次请求的平均
+    let part = |title: String, tokens: u64| json!([title, when(format::tokens(tokens))]);
+    let parts = [
+        part(t!("新增输入"), report.parts.fresh),
+        part(t!("输出"), report.parts.output),
+        part(t!("缓存写入"), report.parts.written),
+        part(t!("缓存命中"), report.parts.cached),
+        json!([t!("单次费用"), average]),
+        json!([t!("单次耗时"), timing(UsageMetric::Duration, totals.timing.duration)]),
+    ];
     let bar = |bar: &UsageBar| {
         let sum: f64 = bar.values.iter().sum();
         let total = match metric {
@@ -259,7 +243,7 @@ fn written(app: &App, report: &UsageReport, money: &Money) -> Value {
     let row = |figures: &UsageFigures, unpriced: bool| -> Map<String, Value> {
         let timing = &figures.timing;
         let fields = json!({
-            "tokens": format::tokens(figures.tokens), "cost": if unpriced { t!("未定价") } else { format::full(figures.cost, 2, money) }, "requests": format::integer(figures.requests),
+            "tokens": format::tokens(figures.tokens), "share": format::rate(figures.share), "hitRate": figures.hit_rate.map_or_else(none, format::rate), "cost": if unpriced { t!("未定价") } else { format::full(figures.cost, 2, money) }, "requests": format::integer(figures.requests),
             "speed": marked(timing, timing.speed.map(format::speed)), "first": marked(timing, timing.first_token.map(format::first_token)),
         });
         fields.as_object().cloned().unwrap_or_default()
@@ -279,7 +263,7 @@ fn written(app: &App, report: &UsageReport, money: &Money) -> Value {
         BarUnit::Month => t!("按月"),
     };
     json!({
-        "empty": totals.requests == 0, "unit": unit, "tiles": tiles, "ticks": report.ticks, "layered": report.additive,
+        "empty": totals.requests == 0, "unit": unit, "tiles": tiles, "parts": parts, "ticks": report.ticks, "layered": report.additive,
         "groups": report.groups.iter().map(|group| json!({ "name": group.name, "color": color(group.color) })).collect::<Vec<_>>(),
         "bars": report.bars.iter().map(bar).collect::<Vec<_>>(),
         "models": report.models.iter().map(model).collect::<Vec<_>>(),
@@ -363,17 +347,6 @@ mod tests {
                 }
             }).await;
         }
-    }
-
-    #[test]
-    fn titles_are_retold() {
-        let item = |kind, title: &str| Intervention { id: "1".into(), at: 0, kind, title: title.into(), session: String::new(), memory: 0, reason: String::new(), automatic: true };
-        i18n::with(Language::English, || {
-            assert_eq!(retold(&item(InterventionKind::Pause, "已暂停 node（3 个进程） · 文档站改版")), "Paused node (3 processes) · 文档站改版");
-            assert_eq!(retold(&item(InterventionKind::Terminate, "已结束 a · b · 未命名会话")), "Ended a · b · Untitled session");
-            assert_eq!(retold(&item(InterventionKind::Resume, "别的写法")), "别的写法");
-        });
-        assert_eq!(i18n::with(Language::Chinese, || retold(&item(InterventionKind::Pause, "已暂停 node · x"))), "已暂停 node · x");
     }
 
     #[test]

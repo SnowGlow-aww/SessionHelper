@@ -3,7 +3,7 @@
 use super::handle::{is_mine, open, Handle};
 use super::processes::{entries, Native};
 use crate::contract::ProcessKey;
-use crate::sys::{Control, ControlAbilities, Paused, Read};
+use crate::sys::{Control, ControlAbilities, Paused, Read, VERIFIED};
 use std::path::Path;
 use std::sync::LazyLock;
 use windows::core::{s, w};
@@ -13,10 +13,6 @@ use windows::Win32::System::Threading::{
     GetPriorityClass, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, TerminateProcess, BELOW_NORMAL_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
     PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE,
 };
-
-/// `tests/processes.rs` 在 Windows 11 上通过之后改为真：识别命令、暂停、核对启动时间三项没有通过真实进程的测试之前，
-/// 不提供暂停与自动干预（DESIGN.md 第 1.1、5.2 节）。测试时视为已通过，否则测不到
-const VERIFIED: bool = cfg!(feature = "process-tests");
 
 type CreateStateChange = unsafe extern "system" fn(state: *mut HANDLE, access: u32, attributes: *const core::ffi::c_void, process: HANDLE, reserved: u64) -> NTSTATUS;
 type ChangeState = unsafe extern "system" fn(state: HANDLE, process: HANDLE, action: i32, extended: *const core::ffi::c_void, length: usize, reserved: u64) -> NTSTATUS;

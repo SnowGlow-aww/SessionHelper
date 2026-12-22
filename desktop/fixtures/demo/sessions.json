@@ -18,7 +18,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "busy",
-      "stateSince" : 1797973868509,
+      "stateSince" : 1797979821487,
       "tool" : "claude",
       "ultracode" : true,
       "usage" : {
@@ -39,10 +39,10 @@
             {
               "depth" : 0,
               "id" : "审查：会话续期",
-              "lastActivity" : 1797976748509,
+              "lastActivity" : 1797982701487,
               "parent" : null,
               "phase" : "审查",
-              "startedAt" : 1797976028509,
+              "startedAt" : 1797981981487,
               "title" : "审查：会话续期",
               "usage" : {
                 "color" : 0,
@@ -55,10 +55,10 @@
             {
               "depth" : 0,
               "id" : "审查：权限边界",
-              "lastActivity" : 1797976748509,
+              "lastActivity" : 1797982701487,
               "parent" : null,
               "phase" : "审查",
-              "startedAt" : 1797976028509,
+              "startedAt" : 1797981981487,
               "title" : "审查：权限边界",
               "usage" : {
                 "color" : 0,
@@ -71,10 +71,10 @@
             {
               "depth" : 0,
               "id" : "核实：令牌过期",
-              "lastActivity" : 1797976748509,
+              "lastActivity" : 1797982701487,
               "parent" : null,
               "phase" : "核实",
-              "startedAt" : 1797976568509,
+              "startedAt" : 1797982521487,
               "title" : "核实：令牌过期",
               "usage" : {
                 "color" : 1,
@@ -87,10 +87,10 @@
             {
               "depth" : 0,
               "id" : "核实：并发登录",
-              "lastActivity" : 1797976748509,
+              "lastActivity" : 1797982701487,
               "parent" : null,
               "phase" : "核实",
-              "startedAt" : 1797976628509,
+              "startedAt" : 1797982581487,
               "title" : "核实：并发登录",
               "usage" : {
                 "color" : 1,
@@ -101,7 +101,7 @@
               }
             }
           ],
-          "startedAt" : 1797975488509,
+          "startedAt" : 1797981441487,
           "uses" : [
             {
               "count" : 2,
@@ -132,10 +132,10 @@
         {
           "depth" : 0,
           "id" : "整理旧版链接",
-          "lastActivity" : 1797976748509,
+          "lastActivity" : 1797982701487,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797975908509,
+          "startedAt" : 1797981861487,
           "title" : "整理旧版链接",
           "usage" : {
             "color" : 1,
@@ -148,10 +148,10 @@
         {
           "depth" : 1,
           "id" : "核对重定向表",
-          "lastActivity" : 1797976748509,
+          "lastActivity" : 1797982701487,
           "parent" : "整理旧版链接",
           "phase" : null,
-          "startedAt" : 1797976388509,
+          "startedAt" : 1797982341487,
           "title" : "核对重定向表",
           "usage" : {
             "color" : 1,
@@ -164,10 +164,10 @@
         {
           "depth" : 0,
           "id" : "检查示例代码",
-          "lastActivity" : 1797975968509,
+          "lastActivity" : 1797981921487,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797975188509,
+          "startedAt" : 1797981141487,
           "title" : "检查示例代码",
           "usage" : {
             "color" : 0,
@@ -190,7 +190,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "background",
-      "stateSince" : 1797976208509,
+      "stateSince" : 1797982161487,
       "tool" : "claude",
       "ultracode" : false,
       "usage" : {
@@ -220,7 +220,7 @@
       "reason" : "permission",
       "services" : 0,
       "state" : "waiting",
-      "stateSince" : 1797976628509,
+      "stateSince" : 1797982581487,
       "tool" : "codex",
       "ultracode" : false,
       "usage" : {
@@ -239,10 +239,10 @@
         {
           "depth" : 0,
           "id" : "收集对比度数据",
-          "lastActivity" : 1797976748509,
+          "lastActivity" : 1797982701487,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797976568509,
+          "startedAt" : 1797982521487,
           "title" : "收集对比度数据",
           "usage" : {
             "color" : 4,
@@ -265,7 +265,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "busy",
-      "stateSince" : 1797976508509,
+      "stateSince" : 1797982461487,
       "tool" : "antigravity",
       "ultracode" : false,
       "usage" : {
@@ -306,7 +306,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "idle",
-      "stateSince" : 1797972248509,
+      "stateSince" : 1797978201487,
       "tool" : "claude",
       "ultracode" : false,
       "usage" : {

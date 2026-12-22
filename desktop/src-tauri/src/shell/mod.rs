@@ -62,6 +62,8 @@ pub struct Shell {
     lock: OnceLock<instance::Lock>,
     /// 建立 Tauri 应用之后才有
     handle: OnceLock<AppHandle>,
+    /// 本机能否得知 GPU 的占用；得知之前视为可以
+    gpu: OnceLock<bool>,
     /// 演示：窗口照常建立，但不显示，也不取得焦点
     quiet: bool,
     /// 截图时页面地址中的参数。此时窗口须显示，网页引擎才会绘制
@@ -70,7 +72,7 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(system: &System, demo: bool) -> Arc<Self> {
-        let info = if demo { crate::demo::app_info() } else { info(system) };
+        let info = if demo { crate::demo::app_info() } else { info(system, true) };
         Arc::new(Shell {
             info: State::new(info),
             navigation: State::new(Navigation { page: MainPage::Usage, session: None, request: 0 }),
@@ -82,6 +84,7 @@ impl Shell {
             ended: Mutex::new(false),
             lock: OnceLock::new(),
             handle: OnceLock::new(),
+            gpu: OnceLock::new(),
             quiet: demo,
             shot: Mutex::default(),
         })
@@ -90,6 +93,12 @@ impl Shell {
     /// 版本、平台、设备名称与本机此刻的能力
     pub fn info(&self) -> watch::Receiver<Arc<AppInfo>> {
         self.info.watch()
+    }
+
+    /// 重新得出设备名称与本机的能力。会阻塞
+    fn refresh(&self, app: &App) {
+        let gpu = *self.gpu.get_or_init(|| app.system.processes.gpu().is_some());
+        self.info.set(info(&app.system, gpu));
     }
 
     pub fn navigation(&self) -> watch::Receiver<Arc<Navigation>> {
@@ -112,6 +121,9 @@ impl Shell {
         tray::start(app);
         if !self.quiet {
             request::listen(app);
+            // Windows 上首次查询 GPU 须建立计数器，约一秒，因此不在主线程进行
+            let target = app.clone();
+            tauri::async_runtime::spawn_blocking(move || target.shell.refresh(&target));
             let app = app.clone();
             // 通知中的链接。已在运行时由单实例插件转来
             handle.deep_link().on_open_url(move |event| {
@@ -430,7 +442,7 @@ impl Shell {
             ShellEvent::Changed => {
                 let app = app.clone();
                 tauri::async_runtime::spawn_blocking(move || {
-                    app.shell.info.set(info(&app.system));
+                    app.shell.refresh(&app);
                     app.settings.set_languages(app.system.host.languages());
                     app.themes.refresh();
                 });
@@ -510,7 +522,7 @@ fn token(link: &str) -> Option<String> {
     (!text.is_empty() && text.len() <= 64 && text.bytes().all(|byte| byte.is_ascii_alphanumeric())).then(|| text.to_string())
 }
 
-fn info(system: &System) -> AppInfo {
+fn info(system: &System, gpu: bool) -> AppInfo {
     let (control, host) = (system.control.abilities(), &system.host);
     let schemes = [(Tool::Claude, "claude"), (Tool::Codex, "codex"), (Tool::Antigravity, "antigravity")];
     AppInfo {
@@ -525,7 +537,7 @@ fn info(system: &System) -> AppInfo {
             pause: control.pause,
             intervene: control.intervene,
             graceful: control.graceful,
-            gpu: system.processes.gpu().is_some(),
+            gpu,
             frontmost: host.frontmost().is_some(),
             cloud: has_desktop_app(),
             links: schemes.into_iter().filter(|(_, scheme)| host.can_open(scheme)).map(|(tool, _)| tool).collect(),
@@ -535,11 +547,7 @@ fn info(system: &System) -> AppInfo {
 
 /// 云端会话的名称与状态取自 Claude 桌面应用的缓存。Linux 上多数电脑没有它，因此先看有无数据文件夹
 fn has_desktop_app() -> bool {
-    if !cfg!(target_os = "linux") {
-        return true;
-    }
-    let configured = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).filter(|path| path.is_absolute());
-    configured.or_else(|| Some(std::env::home_dir()?.join(".config"))).is_some_and(|folder| ["Claude", "Claude-3p"].iter().any(|name| folder.join(name).is_dir()))
+    !cfg!(target_os = "linux") || std::env::home_dir().is_some_and(|home| crate::sources::claude::desktop_folders(&home).iter().any(|folder| folder.is_dir()))
 }
 
 #[cfg(test)]

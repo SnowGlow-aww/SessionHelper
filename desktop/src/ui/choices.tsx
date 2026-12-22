@@ -1,5 +1,5 @@
 // 分段选择、开关与下拉。键盘、焦点与读屏由 UI SDK 负责，外观为玻璃；玻璃停用时各有普通的外观，切换同样滑动。
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { use, useState, type CSSProperties, type ReactNode } from "react";
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { Select as SelectRoot, SelectContent, SelectItem, SelectItemIndicator, SelectList, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import type { Choice } from "@/api";
@@ -10,7 +10,7 @@ import { Switch as GlassSwitch } from "@/glass/kit/controls/Switch";
 import { GlassLens } from "@/glass/kit/glass-lens";
 import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from "@/glass/kit/glass-popup";
 import { integer } from "@/lib/format";
-import { join, useFloating } from "./basics";
+import { join, OnGlass, useFloating } from "./basics";
 import { Icon } from "./icons";
 
 /** 分段选择。count 写在标题之后；iconOnly 时标题只供提示与读屏；fills 为占满整行；floating 为浮于内容之上的玻璃，在顶栏中为默认 */
@@ -37,7 +37,7 @@ export function Segments<T extends string>({ label, items, value, onChange, floa
 
 /** label 供读屏 */
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; disabled?: boolean }) {
-  const glass = useGlass() !== "off", theme = useTheme(), side = useSide();
+  const glass = useGlass() !== "off" && !use(OnGlass), theme = useTheme(), side = useSide();
   if (!glass) return <input type="checkbox" role="switch" className="ui-switch" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
   return <label className="ui-glass-switch"><span className="ui-hidden">{label}</span><GlassSwitch size="sm" label="" checked={checked} disabled={disabled} color={theme[side].accent} onChange={onChange} /></label>;
 }

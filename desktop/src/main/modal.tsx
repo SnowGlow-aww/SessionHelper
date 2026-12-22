@@ -2,7 +2,7 @@
 import { useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { Button, Dialog, PrimaryButton } from "@/ui";
-import { composing, more } from "./parts";
+import { composing } from "./parts";
 
 let shown = 0;
 export const dialogOpen = () => shown > 0;
@@ -16,7 +16,7 @@ export function Modal({ onEnter, width, tall, ...props }: { open: boolean; onClo
     if ((event.target as HTMLElement).closest("button, textarea, select, a[href], [role=menu], [role=listbox], [aria-expanded=true]")) return;
     event.preventDefault(); event.stopPropagation(); onEnter();
   };
-  return <div className="m-modal" onKeyDown={enter}><Dialog {...props} {...more({ width, tall })} />{props.open && <Counted />}</div>;
+  return <div className="m-modal" onKeyDown={enter}><Dialog {...props} width={width} tall={tall} />{props.open && <Counted />}</div>;
 }
 
 /** 确认一项不可撤销或影响较大的操作 */

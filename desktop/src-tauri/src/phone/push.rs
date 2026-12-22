@@ -5,6 +5,7 @@
 use super::passkeys::on_curve;
 use super::vault::{self, Secret};
 use crate::alerts::PushMessage;
+use crate::usage::web;
 use crate::{i18n, t};
 use hyper::Uri;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_128_GCM};
@@ -248,7 +249,7 @@ pub fn transport() -> Transport {
         Box::pin(async move {
             // 说明所用的语言随调用处而定，不随线程改变
             let result = tokio::task::spawn_blocking(move || send(request)).await;
-            result.map_err(|error| error.to_string())?.map_err(describe)
+            result.map_err(|error| error.to_string())?.map_err(web::describe)
         })
     })
 }
@@ -265,24 +266,6 @@ fn send(request: Request) -> Result<Reply, ureq::Error> {
     // 正文只用于取得拒绝的原因，读不到也不影响结果
     let _ = body.into_reader().take(16 << 10).read_to_end(&mut content);
     Ok(Reply { status: head.status.as_u16(), headers, body: content })
-}
-
-/// 常见的原因写成说明，其余原样给出
-fn describe(error: ureq::Error) -> String {
-    use std::io::ErrorKind;
-    match error {
-        ureq::Error::Timeout(_) => t!("连接超时"),
-        ureq::Error::HostNotFound => t!("无法解析服务器地址"),
-        ureq::Error::ConnectionFailed => t!("无法连接到服务器"),
-        ureq::Error::Io(error) => match error.kind() {
-            ErrorKind::TimedOut => t!("连接超时"),
-            ErrorKind::ConnectionRefused | ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable => t!("无法连接到服务器"),
-            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof => t!("网络连接已中断"),
-            _ => error.to_string(),
-        },
-        ureq::Error::Rustls(_) | ureq::Error::Tls(_) => t!("无法建立安全连接"),
-        other => other.to_string(),
-    }
 }
 
 /// Retry-After 为秒数或时刻；返回须等待的秒数

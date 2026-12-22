@@ -8,6 +8,9 @@ import { HelpTip } from "./popups";
 
 export const join = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
+/** 位于玻璃的浮层或对话框之中：其中的开关不再用玻璃，否则两层玻璃会不断相互重新取图 */
+export const OnGlass = createContext(false);
+
 /** 位于 Page 的顶栏之中：其中的分段、搜索与弹出按钮默认为玻璃 */
 export const InBar = createContext(false);
 
@@ -151,7 +154,15 @@ export function Page({ title, bar, children }: { title: string; bar?: ReactNode;
   useLayoutEffect(() => {
     const [page, header] = [root.current, head.current];
     if (!page || !header) return;
-    const write = () => page.style.setProperty("--bar", `${header.offsetHeight}px`);
+    let known = "";
+    const write = () => {
+      const next = `${header.offsetHeight}px`;
+      if (next === known) return;
+      page.style.setProperty("--bar", next);
+      // 其下的内容随之移动，而玻璃只在窗口大小改变时全部重新取图，否则会一直映出移动之前的内容
+      if (known) dispatchEvent(new Event("resize"));
+      known = next;
+    };
     write();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(write);

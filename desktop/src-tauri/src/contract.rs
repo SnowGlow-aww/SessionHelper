@@ -407,7 +407,7 @@ wire! {
 }
 
 names! {
-    pub enum FormSlot { NotifyStatus, ThemeEditor, UsageActions, RateStatus, PhoneStatus, PhoneDevices, BackupActions, BackupItems, LoginItem, SettingsFile, DataFolder, About }
+    pub enum FormSlot { NotifyStatus, ThemeActions, ThemeEditor, UsageActions, RateStatus, PhoneStatus, PhoneDevices, BackupActions, BackupItems, LoginItem, SettingsFile, DataFolder, About }
 }
 
 // ───────────── 主题与图标 ─────────────

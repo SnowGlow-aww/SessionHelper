@@ -8,7 +8,7 @@ import { useApp } from "@/app/store";
 import { Glass, useGlass } from "@/glass";
 import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from "@/glass/kit/glass-popup";
 import { t } from "@/i18n";
-import { join, useFloating } from "./basics";
+import { join, OnGlass, useFloating } from "./basics";
 import { Icon } from "./icons";
 
 /** 打开浮层的按钮的样子：glass 为浮在内容之上的玻璃（在顶栏中为默认），quiet 没有底色，plain 与普通按钮相同，bare 只有内容 */
@@ -45,7 +45,7 @@ export function Popover({ trigger, label, children, look, disabled, width }: Tri
       <PopoverTrigger aria-label={label} title={label} disabled={disabled} {...face(trigger)} />
       <PopoverContent className="ui-popover" aria-label={label} align="center" sideOffset={8} collisionPadding={8} style={width ? { width: `calc(${width}px * var(--scale))` } : undefined} {...content}>
         {surface}
-        <div className="ui-popover-body" data-glass-list="">{typeof children === "function" ? children(close) : children}</div>
+        <div className="ui-popover-body" data-glass-list=""><OnGlass value>{typeof children === "function" ? children(close) : children}</OnGlass></div>
       </PopoverContent>
     </PopoverRoot>
   );
@@ -111,7 +111,7 @@ export function Dialog({ open, onClose, title, children, actions, extra, alert, 
       <Content className={join("ui-dialog", tall && "ui-tall")} data-glass-skip="" data-glass-host="" initialFocus={focus} style={{ "--width": `calc(${width}px * var(--scale))` } as CSSProperties} onKeyDown={enter}>
         <Glass kind="pane" />
         <Title className="ui-dialog-title">{title}</Title>
-        {children !== undefined && <div className="ui-dialog-body">{children}</div>}
+        {children !== undefined && <div className="ui-dialog-body"><OnGlass value>{children}</OnGlass></div>}
         <div className="ui-dialog-actions">{extra && <div className="ui-dialog-extra">{extra}</div>}{windows ? answers.reverse() : answers}</div>
       </Content>
     </Root>

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { beforeAll, expect, it, vi } from "vitest";
 import { start } from "@/app/store";
 import { Button, DataTable, Dialog, HelpTip, Menu, NumberField, Pager, Popover, PrimaryButton, SearchField, Segments, Switch, ToolIcon, type Order } from ".";
-import "@/ui/testing";
 
 vi.hoisted(() => history.replaceState(null, "", "?window=main&platform=windows"));
 beforeAll(async () => { await start(); });

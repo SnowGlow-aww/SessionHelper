@@ -66,10 +66,8 @@ der-parser 10.0.0  MIT OR Apache-2.0  https://github.com/rusticata/der-parser.gi
 deranged 0.5.9  MIT OR Apache-2.0  https://github.com/jhpratt/deranged
 derive_more 2.1.1  MIT  https://github.com/JelteF/derive_more
 digest 0.10.7  MIT OR Apache-2.0  https://github.com/RustCrypto/traits
-dirs 5.0.1  MIT OR Apache-2.0  https://github.com/soc/dirs-rs
 dirs 6.0.0  MIT OR Apache-2.0  https://github.com/soc/dirs-rs
 dirs 7.0.0  MIT OR Apache-2.0  https://codeberg.org/dirs/dirs-rs
-dirs-sys 0.4.1  MIT OR Apache-2.0  https://github.com/dirs-dev/dirs-sys-rs
 dirs-sys 0.5.0  MIT OR Apache-2.0  https://github.com/dirs-dev/dirs-sys-rs
 dlopen2 0.8.2  MIT  https://github.com/OpenByteDev/dlopen2
 dlv-list 0.5.2  MIT OR Apache-2.0  https://github.com/sgodwincs/dlv-list-rs
@@ -103,7 +101,6 @@ flume 0.12.0  Apache-2.0 OR MIT  https://github.com/zesterer/flume
 fnv 1.0.7  Apache-2.0  OR  MIT  https://github.com/servo/rust-fnv
 foldhash 0.2.0  Zlib  https://github.com/orlp/foldhash
 form_urlencoded 1.2.3  MIT OR Apache-2.0  https://github.com/servo/rust-url
-freedesktop-icons 0.4.0  MIT  https://github.com/oknozor/freedestkop-icons
 futures-channel 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
 futures-core 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
 futures-executor 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
@@ -162,7 +159,6 @@ imagesize 0.15.0  MIT  https://github.com/Roughsketch/imagesize
 indexmap 1.9.3  Apache-2.0 OR MIT  https://github.com/bluss/indexmap
 indexmap 2.15.0  Apache-2.0 OR MIT  https://github.com/indexmap-rs/indexmap
 infer 0.22.0  MIT  https://github.com/bojand/infer
-ini_core 0.2.0  MIT  https://github.com/CasualX/ini_core
 ipnet 2.12.3  MIT OR Apache-2.0  https://github.com/krisprice/ipnet
 is-docker 0.2.0  MIT  https://github.com/TheLarkInn/is-docker
 is-wsl 0.4.0  MIT  https://github.com/TheLarkInn/is-wsl
@@ -377,12 +373,12 @@ windows-sys 0.61.2  MIT OR Apache-2.0  https://github.com/microsoft/windows-rs
 windows-threading 0.2.1  MIT OR Apache-2.0  https://github.com/microsoft/windows-rs
 windows-version 0.1.7  MIT OR Apache-2.0  https://github.com/microsoft/windows-rs
 winnow 1.0.5  MIT  https://github.com/winnow-rs/winnow
+winreg 0.56.0  MIT  https://github.com/gentoo90/winreg-rs
 writeable 0.6.4  Unicode-3.0  https://github.com/unicode-org/icu4x
 wry 0.58.2  Apache-2.0 OR MIT  https://github.com/tauri-apps/wry
 x11 2.21.0  MIT  https://github.com/AltF02/x11-rs.git
 x11-dl 2.21.0  MIT  https://github.com/AltF02/x11-rs.git
 x509-parser 0.18.1  MIT OR Apache-2.0  https://github.com/rusticata/x509-parser.git
-xdg 2.5.2  Apache-2.0 OR MIT  https://github.com/whitequark/rust-xdg
 yasna 0.6.0  MIT OR Apache-2.0  https://github.com/qnighy/yasna.rs
 yoke 0.8.4  Unicode-3.0  https://github.com/unicode-org/icu4x
 zbus 5.19.0  MIT  https://github.com/z-galaxy/zbus/
@@ -975,7 +971,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-bitflags 2.13.2、glob 0.3.4、log 0.4.35、num-bigint 0.4.8、num-integer 0.1.47、num-traits 0.2.19、regex 1.13.2、regex-automata 0.4.19、regex-syntax 0.8.12、xdg 2.5.2
+bitflags 2.13.2、glob 0.3.4、log 0.4.35、num-bigint 0.4.8、num-integer 0.1.47、num-traits 0.2.19、regex 1.13.2、regex-automata 0.4.19、regex-syntax 0.8.12
 ==============================================================================
 
 Copyright (c) 2014 The Rust Project Developers
@@ -2150,7 +2146,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-dirs 5.0.1、dirs 6.0.0、dirs 7.0.0、dirs-sys 0.4.1、dirs-sys 0.5.0
+dirs 6.0.0、dirs 7.0.0、dirs-sys 0.5.0
 ==============================================================================
 
 Copyright (c) 2018-2019 dirs-rs contributors
@@ -3434,32 +3430,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-freedesktop-icons 0.4.0
-==============================================================================
-
-MIT License
-
-Copyright (c) 2022 Paul Delafosse
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-==============================================================================
 futures-channel 0.3.34、futures-core 0.3.34、futures-executor 0.3.34、futures-io 0.3.34、futures-sink 0.3.34、futures-task 0.3.34、futures-util 0.3.34
 ==============================================================================
 
@@ -4086,18 +4056,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-==============================================================================
-ini_core 0.2.0
-==============================================================================
-
-Copyright (c) 2020-2021 Casper <CasualX@users.noreply.github.com>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 ipnet 2.12.3
@@ -8220,6 +8178,30 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+==============================================================================
+winreg 0.56.0
+==============================================================================
+
+Copyright (c) 2015 Igor Shaula
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ==============================================================================
 wry 0.58.2

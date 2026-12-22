@@ -16,7 +16,7 @@ const useSaid = () => useSyncExternalStore((notify) => { watchers.add(notify); r
 export function useGeneralSlots() {
   // 重建时先卸下、随即再装上，因此稍后仍未装上才算离开
   useEffect(() => { clearTimeout(leaving); return () => { leaving = setTimeout(() => say(null)); }; }, []);
-  return { loginItem: <Login />, settingsFile: <File />, dataFolder: <Folder />, about: <About /> };
+  return { loginItem: <><Login /><Quit /></>, settingsFile: <File />, dataFolder: <Folder />, about: <About /> };
 }
 
 function Login() {
@@ -27,6 +27,12 @@ function Login() {
       <Switch label={t("登录时打开")} checked={state?.enabled ?? false} disabled={!state || task.busy} onChange={(enabled) => void task.run(async () => setState(await call("login_item_set", { enabled })))} />
     </Row>
   );
+}
+
+/** 没有托盘时别处都不能退出：关闭窗口只是最小化，面板也无从打开 */
+function Quit() {
+  if (useApp().abilities.tray !== "none") return null;
+  return <Row title={t("退出 Sessions Helper")} help={t("桌面没有显示托盘图标，关闭窗口时只是最小化。")}><Button onClick={() => void call("app_quit")}>{t("退出")}</Button></Row>;
 }
 
 function File() {

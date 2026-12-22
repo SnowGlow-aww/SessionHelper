@@ -8,7 +8,7 @@ import { Badge, Button, Card, DataTable, GlassButton, HelpTip, Menu, Page, Quiet
 import { unitPrice } from "@/usage/facts";
 import { Glyph } from "../glyphs";
 import { Confirm } from "../modal";
-import { done, more, Notice, problem as failed, Reading, Shown, type Result } from "../parts";
+import { done, Notice, problem as failed, Reading, Shown, type Result } from "../parts";
 import { CatalogPanel } from "./CatalogPanel";
 import { ImportDialog } from "./Picker";
 import { Editor, type Draft } from "./Editor";
@@ -94,7 +94,7 @@ function Unpriced({ models, onAdd }: { models: PricingTable["unpriced"]; onAdd: 
   return (
     <div className="p-hint">
       <Notice tone="warning">{models.length > 3 ? t("{0} 个有用量的模型尚无价格，费用未计入：{1} 等", models.length, names) : t("{0} 个有用量的模型尚无价格，费用未计入：{1}", models.length, names)}</Notice>
-      <Menu {...more({ look: "plain" })} trigger={<span className="p-add">{t("添加价格")}<Glyph name="down" size={1} /></span>} label={t("添加价格")} items={models.map((model) => ({ title: t("{0}（{1} Token）", model.model, tokens(model.tokens)), onSelect: () => onAdd(model.model) }))} />
+      <Menu look="plain" trigger={<span className="p-add">{t("添加价格")}<Glyph name="down" size={1} /></span>} label={t("添加价格")} items={models.map((model) => ({ title: t("{0}（{1} Token）", model.model, tokens(model.tokens)), onSelect: () => onAdd(model.model) }))} />
     </div>
   );
 }

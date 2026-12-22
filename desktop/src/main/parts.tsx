@@ -7,9 +7,6 @@ import { ago } from "@/lib/format";
 import { Card, HelpTip } from "@/ui";
 import { Glyph } from "./glyphs";
 
-/** 部件在 6.4 之外另有的属性（如对话框的宽度），以此传入；部件不认识时即略去 */
-export const more = (props: Record<string, unknown>) => props as object;
-
 /** 左为名称，右为控件。help 收进问号；note 写在其下，用于必须让人看到的后果与状态 */
 export const Row = ({ title, help, note, icon, children }: { title?: ReactNode; help?: ReactNode; note?: ReactNode; icon?: ReactNode; children?: ReactNode }) => (
   <div className="m-row">

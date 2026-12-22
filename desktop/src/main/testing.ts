@@ -19,10 +19,3 @@ export function watched(api: Api): Api {
     listen: async (name, handler) => { handlers.set(name, (handlers.get(name) ?? new Set()).add(handler as never)); return api.listen(name, handler); },
   };
 }
-
-// jsdom 没有而部件会用到的
-if (typeof globalThis.matchMedia !== "function") globalThis.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never;
-globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
-Object.assign(Element.prototype, { getAnimations: () => [], scrollIntoView: () => undefined });
-// jsdom 认得 popover 属性而没有打开它的方法，会一直视为隐藏
-document.head.append(Object.assign(document.createElement("style"), { textContent: "[popover] { display: block }" }));

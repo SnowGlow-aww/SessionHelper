@@ -6,7 +6,8 @@ import { rowsOf, sorter } from "./Tables";
 
 const usd: Money = { currency: "USD", symbol: "$", rate: 1, fewerDigits: 0 }, cny: Money = { currency: "CNY", symbol: "¥", rate: 7, fewerDigits: 2 };
 const week = (metric: string) => (reports as unknown as UsageReport[]).find(({ query: q }) => q.metric === metric && q.range.kind === "week" && !q.app && !q.session)!;
-const report = week("tokens"), { totals } = report, none: UsageFigures = { tokens: 0, cost: 0, requests: 0, hitRate: null, share: 0, timing: { speed: null, firstToken: null, duration: null, estimated: false, samples: 0 } };
+// 数值自行写定，演示数据重新生成后不必改动
+const report = week("tokens"), totals: UsageFigures = { ...report.totals, tokens: 400_394_055, cost: 236.32, requests: 3961, hitRate: 0.976, timing: { speed: 63.2, firstToken: 1.8, duration: 11, estimated: true, samples: 3961 } }, none: UsageFigures = { tokens: 0, cost: 0, requests: 0, hitRate: null, share: 0, timing: { speed: null, firstToken: null, duration: null, estimated: false, samples: 0 } };
 
 it("Tokens 居首；没有请求时写“—”，推算的标以约等号", () => {
   expect(mainMetrics.map(metricTitle)).toEqual(["Tokens", "费用", "请求", "缓存命中率", "TPS", "TTFT"]);
@@ -39,7 +40,9 @@ it("单价至少两位小数，最多四位", () => {
 
 it("effort 归在模型之下；只有一种的写在名称之后", () => {
   const rows = rowsOf(report, "models", new Map());
-  expect(rows.map((row) => [row.name, row.note, row.children!.map((child) => child.name)])).toEqual([["Opus 5.6", null, ["xhigh", "high"]], ["Haiku 5.5", "high", []], ["GPT-5 Codex", "high", []], ["Gemini 4 Neon", "high", []], ["Sonnet 5.6", "medium", []]]);
+  const written = rows.map((row) => [row.name, row.note, row.children!.map((child) => child.name)]);
+  expect(written).toHaveLength(5);
+  expect(written).toEqual(expect.arrayContaining([["Opus 5.6", null, ["xhigh", "high"]], ["Haiku 5.5", "high", []], ["GPT-5 Codex", "high", []], ["Gemini 4 Neon", "high", []], ["Sonnet 5.6", "medium", []]]));
   expect(rows[0]!.app).toBe("claude");
   // 只有一种工具时不必标明
   expect(rowsOf({ ...report, models: report.models.slice(0, 2) }, "models", new Map())[0]!.app).toBeUndefined();

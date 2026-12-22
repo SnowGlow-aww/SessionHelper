@@ -178,11 +178,24 @@
               ]
             },
             {
+              "path": "",
+              "title": "",
+              "value": null,
+              "enabled": true,
+              "kind": "slot",
+              "slot": "themeActions"
+            }
+          ]
+        },
+        {
+          "title": null,
+          "note": "图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。",
+          "items": [
+            {
               "path": "appearance.accent",
               "title": "强调色",
               "value": null,
               "enabled": true,
-              "note": "图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。",
               "kind": "color",
               "fallback": "#ce8cb9"
             }

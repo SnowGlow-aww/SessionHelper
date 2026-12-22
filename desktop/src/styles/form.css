@@ -15,6 +15,11 @@
 .ui-row-title small { display: block; font-size: var(--f11); color: var(--secondary); margin-top: 2px; line-height: 1.45; }
 .ui-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .ui-wide > .ui-row-control { justify-content: stretch; }
+/* 字号大而窗口窄时：名称折行，控件至多占六成，仍放不下的折行；两者不相互重叠 */
+.ui-row:not(.ui-wide) > .ui-row-title { flex: 1 1 0; }
+.ui-row:not(.ui-wide) > .ui-row-title + .ui-row-control { flex-wrap: wrap; max-width: 60%; }
+.ui-row-title > div { min-width: 0; }
+.ui-row-control > .ui-select { flex-shrink: 1; min-width: 0; }
 .ui-row[data-disabled] > .ui-row-title { opacity: 0.45; }
 
 .ui-notice { display: flex; align-items: flex-start; gap: 6px; font-size: var(--f12); color: var(--secondary); line-height: 1.45; user-select: text; -webkit-user-select: text; }

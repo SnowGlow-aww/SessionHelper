@@ -3,7 +3,6 @@ import user from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Commands, Form, FormItem } from "@/api";
 import { start } from "./store";
-import "@/ui/testing";
 
 // 以自拟的清单代替演示数据，覆盖每一种 kind
 const sent: [string, unknown][] = [];

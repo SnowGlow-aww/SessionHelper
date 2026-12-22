@@ -17,8 +17,10 @@
  "手机访问未能开启": "Phone access couldn’t be turned on",
  "托盘": "Tray",
  "扫码下载，或把证书文件发送到手机，提示“已下载描述文件”。": "Scan to download, or send the certificate file to the phone. It says “Profile Downloaded”.",
+ "搜索模型 ID 或名称": "Search ID or name",
  "数据来自 {0}，以 {1} 许可发布。": "Data from {0}, published under {1}.",
  "未能提供下载": "Couldn’t offer the download",
+ "桌面没有显示托盘图标，关闭窗口时只是最小化。": "The desktop isn’t showing a tray icon, so closing the window only minimizes it.",
  "正在开启": "Turning on",
  "正在生成名称…": "Creating a name…",
  "源代码": "Source Code",
@@ -26,6 +28,7 @@
  "自动干预仍会进行，但不会通知；托盘图标会标明已暂停的进程。": "Automatic actions still run, but you won’t be notified. The tray icon shows paused processes.",
  "请先选择备份的位置。": "Choose a location for backups first.",
  "请至少选择一项备份的内容。": "Choose at least one thing to back up.",
+ "退出 Sessions Helper": "Quit Sessions Helper",
  "防火墙": "Firewall",
  "防火墙可能阻止了手机的连接。请在终端中自行执行以下命令；能否连通，以手机成功访问为准。": "The firewall may be blocking phones. Run this command in a terminal yourself. It works once a phone can open the page.",
  "颜色": "Colors"

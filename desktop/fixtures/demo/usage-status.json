@@ -13,7 +13,7 @@
     "imported" : 12,
     "skipped" : 0
   },
-  "lastSync" : 1797976618509,
+  "lastSync" : 1797982571487,
   "money" : {
     "currency" : "USD",
     "fewerDigits" : 0,
@@ -29,6 +29,6 @@
   "revision" : 1,
   "syncing" : false,
   "today" : [
-    "$20.45"
+    "$22.16"
   ]
 }

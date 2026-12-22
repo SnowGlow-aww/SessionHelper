@@ -61,7 +61,7 @@ export function DataTable<R>({ columns, rows, rowKey, order, onOrder, isChild, o
   );
   return (
     <div className="ui-table" ref={box} data-tight={tight || undefined}>
-      <div role="table" aria-label={label} style={{ "--track": track, minWidth: `calc(${ideal}px * var(--scale) + ${gaps}px)` } as CSSProperties}>
+      <div role="table" aria-label={label} style={{ "--columns": track, minWidth: `calc(${ideal}px * var(--scale) + ${gaps}px)` } as CSSProperties}>
         <div role="rowgroup" className="ui-thead"><div role="row" className="ui-tr">{columns.map((column) => {
           const active = !!column.sorts && order?.column === column.id;
           return (

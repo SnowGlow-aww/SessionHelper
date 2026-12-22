@@ -9,13 +9,14 @@ import { useSlide } from "@/main/slide";
 import { GlassButton } from "@/ui";
 import { average, count, explain, figure, mainMetrics, metricTitle, value } from "./facts";
 
-const long = (text: string) => ({ "--n": text.length }) as CSSProperties;
+/** 单位的字较小，按一半计 */
+const long = (text: string, unit = "") => ({ "--n": text.length + unit.length / 2 }) as CSSProperties;
 
 export function Metrics({ report, metric, onMetric, more, onMore, money }: { report: UsageReport; metric: UsageMetric; onMetric: (metric: UsageMetric) => void; more: boolean; onMore: (more: boolean) => void; money: Money }) {
   const { totals, parts } = report, { fonts } = useTheme(), { box, mark } = useSlide<HTMLDivElement, HTMLElement>(metric, more, fonts.body, fonts.note, fonts.figure);
   const cell = (name: UsageMetric) => {
     const [number, unit] = figure(totals, name, money);
-    return <button key={name} type="button" className="u-metric" data-slide={name} aria-pressed={name === metric} title={explain(totals, name, money)} onClick={() => onMetric(name)}><small>{metricTitle(name)}</small><strong style={long(number + unit)}>{number}{unit && <em>{unit}</em>}</strong></button>;
+    return <button key={name} type="button" className="u-metric" data-slide={name} aria-pressed={name === metric} title={explain(totals, name, money)} onClick={() => onMetric(name)}><small>{metricTitle(name)}</small><strong style={long(number, unit)}>{number}{unit && <em>{unit}</em>}</strong></button>;
   };
   const part = (title: string, amount: number) => <div className="u-part" title={integer(amount)}><small>{title}</small><strong style={long(count(totals, amount))}>{count(totals, amount)}</strong></div>;
   return (

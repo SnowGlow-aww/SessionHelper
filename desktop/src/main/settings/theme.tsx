@@ -7,9 +7,8 @@ import { Button, NumberField, Segments, TextField } from "@/ui";
 import { Confirm } from "../modal";
 import { Notice, Row, useSettled } from "../parts";
 
-export function useThemeSlot() { return { themeEditor: <Editor /> }; }
-
-function Editor() {
+/** 复制、删除，以及自定义主题的各项；两处共用一份状态，因此一并给出 */
+export function useThemeSlots() {
   const { app: { appearance } } = useSettings(), custom = appearance.themes.some((theme) => theme.id === appearance.theme);
   const [editor, setEditor] = useState<ThemeEditor | null>(null), [problem, setProblem] = useState(""), [removing, setRemoving] = useState(false), [side, setSide] = useState<Side>(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light")), turn = useRef(0);
   const settle = (work: Promise<ThemeEditor | null>) => { const own = ++turn.current; setProblem(""); work.then((next) => own === turn.current && setEditor(next), (error: unknown) => own === turn.current && setProblem(failure(error).message)); };
@@ -17,26 +16,26 @@ function Editor() {
   const stamp = JSON.stringify(appearance.themes.find((theme) => theme.id === appearance.theme));
   useEffect(() => { settle(custom ? call("theme_edit", { id: appearance.theme }) : Promise.resolve(null)); }, [appearance.theme, stamp]);
   const change = (change: ThemeChange) => editor && settle(call("theme_change", { id: editor.id, change }));
-  return (
-    <>
-      <Row>
+  const remove = () => { if (!editor) return; setProblem(""); call("theme_delete", { id: editor.id }).then(() => { turn.current++; setEditor(null); }, (error: unknown) => setProblem(failure(error).message)); };
+  return {
+    themeActions: (
+      <Row note={problem && <Notice tone="error">{problem}</Notice>}>
         <span className="m-start"><Button onClick={() => settle(call("theme_duplicate"))}>{t("复制并自定义")}</Button></span>
         {editor && <Button danger onClick={() => setRemoving(true)}>{t("删除此主题")}</Button>}
+        <Confirm open={removing} onClose={() => setRemoving(false)} title={t("删除此主题？")} action={tc("删除", "确认")} danger onConfirm={remove}>
+          {t("将删除“{0}”，并改用默认主题。此操作无法撤销。", editor?.name ?? "")}
+        </Confirm>
       </Row>
-      {problem && <Row note={<Notice tone="error">{problem}</Notice>} />}
-      {editor && (
-        <>
-          <Row title={t("名称")}><Name value={editor.name} onChange={(name) => change({ kind: "name", name })} /></Row>
-          <Row title={t("圆角")}><NumberField label={t("圆角")} value={editor.corner} min={0} max={28} step={1} unit={t("点")} zero={t("直角")} onChange={(corner) => change({ kind: "corner", corner })} /></Row>
-          <Row title={t("颜色")}><Segments label={t("明暗")} items={[{ value: "light", title: t("浅色") }, { value: "dark", title: t("深色") }]} value={side} onChange={setSide} /></Row>
-          {editor[side].map((slot) => <Color key={`${side}/${slot.slot}`} slot={slot} onChange={(value) => change({ kind: "color", side, slot: slot.slot, value })} />)}
-        </>
-      )}
-      <Confirm open={removing} onClose={() => setRemoving(false)} title={t("删除此主题？")} action={tc("删除", "确认")} danger onConfirm={() => { if (editor) { setProblem(""); call("theme_delete", { id: editor.id }).then(() => { turn.current++; setEditor(null); }, (error: unknown) => setProblem(failure(error).message)); } }}>
-        {t("将删除“{0}”，并改用默认主题。此操作无法撤销。", editor?.name ?? "")}
-      </Confirm>
-    </>
-  );
+    ),
+    themeEditor: editor && (
+      <>
+        <Row title={t("名称")}><Name value={editor.name} onChange={(name) => change({ kind: "name", name })} /></Row>
+        <Row title={t("圆角")}><NumberField label={t("圆角")} value={editor.corner} min={0} max={28} step={1} unit={t("像素")} zero={t("直角")} onChange={(corner) => change({ kind: "corner", corner })} /></Row>
+        <Row title={t("颜色")}><Segments label={t("明暗")} items={[{ value: "light", title: t("浅色") }, { value: "dark", title: t("深色") }]} value={side} onChange={setSide} /></Row>
+        {editor[side].map((slot) => <Color key={`${side}/${slot.slot}`} slot={slot} onChange={(value) => change({ kind: "color", side, slot: slot.slot, value })} />)}
+      </>
+    ),
+  };
 }
 
 function Name({ value, onChange }: { value: string; onChange: (name: string) => void }) {
