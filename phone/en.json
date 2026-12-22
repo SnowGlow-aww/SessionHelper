@@ -21,24 +21,9 @@
  "结束时间须晚于开始时间": "The end must be after the start",
  "结束时间须在一年以内": "The end must be within a year from now",
  "请填写完整的时间": "Enter complete dates and times",
- "{n} 个会话等你处理": {
-  "one": "{n} session needs you",
-  "other": "{n} sessions need you"
- },
- "{n} 个会话在运行": {
-  "one": "{n} session running",
-  "other": "{n} sessions running"
- },
- "会话都已空闲": "All sessions idle",
  "没有打开的会话": "No open sessions",
- "{n} 个空闲": "{n} idle",
- "{n} 个代理在运行": {
-  "one": "{n} agent running",
-  "other": "{n} agents running"
- },
  "运行中": "Running",
  "{time}无输出": "Quiet {time}",
- "已运行 {time}": "Running {time}",
  "已等待 {time}": "Waiting {time}",
  "后台命令 {n} 个": {
   "one": "{n} background command",
@@ -55,30 +40,17 @@
  "{n} 时 {m} 分": "{n}h {m}m",
  "{n} 时": "{n}h",
  "{n} 天": "{n}d",
- "运行正常": "Running normally",
  "内存压力偏高": "Memory pressure is high",
  "内存即将用尽": "Memory is running out",
- "{n} 个进程已暂停": {
-  "one": "{n} process paused",
-  "other": "{n} processes paused"
- },
  "CPU": "CPU",
  "GPU": "GPU",
- "内存压力": "Pressure",
- "CPU {value}": "CPU {value}",
- "GPU {value}": "GPU {value}",
- "处理器核心": "CPU cores",
- "本机内存": "Installed memory",
- "会话占用内存": "Used by sessions",
- "已用交换": "Swap used",
+ "内存压力": "Memory pressure",
  "已暂停": "Paused",
- "进程号 {pid}": "PID {pid}",
  "没有会话占用资源": "No sessions using resources",
  "干预记录": "Action history",
  "暂无用量": "No usage yet",
  "未能读取此范围的用量": "Couldn’t load usage for this range",
  "命中率": "Hit rate",
- "请求": "Requests",
  "走势图的指标": "Chart metric",
  "走势图的数值": "Chart values",
  "通知": "Notifications",
@@ -140,5 +112,26 @@
  "请先将此页面添加到主屏幕，再从主屏幕打开": "Add this page to the Home Screen first, then open it from there.",
  "此浏览器不支持通知": "This browser doesn’t support notifications.",
  "通知已被禁止。请在系统设置中允许后重试": "Notifications are blocked. Allow them in Settings and try again.",
- "未允许通知，请重试": "Notifications weren’t allowed. Try again."
+ "未允许通知，请重试": "Notifications weren’t allowed. Try again.",
+ "等你处理": "Needs you",
+ "空闲": "Idle",
+ "代理": "Agents",
+ "代理（{n} 个 workflow）": {
+  "one": "Agents ({n} workflow)",
+  "other": "Agents ({n} workflows)"
+ },
+ "云端 {n} 个": {
+  "one": "{n} cloud session",
+  "other": "{n} cloud sessions"
+ },
+ "{n} 核": "{n} cores",
+ "交换 {size}": "{size} swap",
+ "本机 {size}": "of {size}",
+ "会话内存": "Session memory",
+ "各会话": "By session",
+ "内存": "Memory",
+ "模型": "Models",
+ "费用": "Cost",
+ "占比": "Share",
+ "请求数": "Reqs"
 }

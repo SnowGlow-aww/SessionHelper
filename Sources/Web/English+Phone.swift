@@ -162,5 +162,6 @@ extension English {
         "命中 {0}": "{0} cached",
         "输出速度": "Output speed",
         "首字延迟": "Time to first token",
+        "单次费用": "Cost / Req",
     ]
 }
