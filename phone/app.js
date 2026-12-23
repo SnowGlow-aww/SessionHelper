@@ -737,7 +737,7 @@ async function load() {
   if (!state.signedIn || document.hidden) return;
   const turn = ++turns, usageTab = state.tab === "usage", key = usageTab ? `usage/${spanKey()}/${state.metric}` : state.tab;
   const path = usageTab ? `/api/usage?range=${spanQuery()}&metric=${state.metric}` : `/api/${state.tab}`, stop = (waitingFor = new AbortController());
-  const limit = setTimeout(() => stop.abort(), 15000), edits = form.waiting.size;
+  const limit = setTimeout(() => stop.abort(), 15000), edits = form.waiting.size, began = performance.now();
   let text, trouble = "";
   try {
     const response = await fetch(path, { signal: stop.signal });
@@ -755,9 +755,10 @@ async function load() {
     if (changed) { const data = (state.data[key] = JSON.parse(text)); state.data[`${key}#`] = text; for (const x of data.sessions || data.rows || data.models || []) looks[x.tool] = x.look; }
     if (changed || trouble !== state.trouble) { state.trouble = trouble; draw(); }
   } catch (error) { console.error(error); state.data[`${key}#`] = undefined; state.trouble = trouble = T("页面显示出错，正在重试"); notice(); }
-  // 出错后尽快再试
   if (!trouble && !warmed) setTimeout(warm, 300);
-  timer = setTimeout(load, trouble ? 3000 : usageTab ? 30000 : state.tab === "settings" ? 5000 : 2000);
+  // 出错后尽快再试。间隔从上次请求算起，网络较慢时至少隔一半
+  const every = trouble ? 3000 : usageTab ? 30000 : state.tab === "settings" ? 5000 : 1000;
+  timer = setTimeout(load, Math.max(every / 2, every - (performance.now() - began)));
 }
 /// 首页显示之后，先取好其余各页的数据，点过去即可显示，不必等待
 let warmed = false;

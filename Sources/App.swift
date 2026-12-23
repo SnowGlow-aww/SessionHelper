@@ -106,7 +106,8 @@ final class AppModel: ObservableObject {
                 self.phone.check()
                 self.notifier.receive(latest)
                 self.performance.receive(latest)
-                try? await Task.sleep(for: .seconds(self.settings.value.panel.refreshSeconds), tolerance: .milliseconds(500))
+                let seconds = self.settings.value.panel.refreshSeconds
+                try? await Task.sleep(for: .seconds(seconds), tolerance: .milliseconds(min(500, seconds * 100)))
             }
         }
     }
