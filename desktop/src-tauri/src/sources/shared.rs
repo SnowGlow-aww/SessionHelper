@@ -13,8 +13,11 @@ use usage_core::live::{self, Live, State, Waiting};
 /// 标识与 [`Tool`] 的对应
 pub const TOOLS: [(&str, Tool); 4] = [("opencode", Tool::Opencode), ("pi", Tool::Pi), ("dsh", Tool::Dsh), ("grokbuild", Tool::Grokbuild)];
 
-/// 本机有数据的工具
-pub fn found() -> Vec<(&'static str, Tool)> {
+/// 本机有数据的工具。演示与测试的内容不应随所在的电脑而不同，因此视为没有
+pub fn found(demo: bool) -> Vec<(&'static str, Tool)> {
+    if demo {
+        return vec![];
+    }
     let found = live::found(&std::env::home_dir().unwrap_or_default());
     TOOLS.into_iter().filter(|(id, _)| found.contains(id)).collect()
 }
@@ -158,5 +161,7 @@ fn agent(agent: live::Agent) -> Agent {
         last_activity: agent.active,
         parent: agent.parent,
         depth: agent.depth,
+        outcome: None,
+        ended_at: None,
     }
 }

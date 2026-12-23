@@ -38,6 +38,10 @@ extension English {
 
         // 会话
         "运行中": "Running",
+        "已完成": "Completed",
+        "失败#状态": "Failed",
+        "受限#状态": "Rate limited",
+        "因请求出错停下，多为达到用量上限，恢复后会重试": "Stopped after a request error, usually because a usage limit was reached. It will retry once requests go through again.",
         "等待处理": "Needs attention",
         "后台运行中": "Running in background",
         "空闲": "Idle",
@@ -142,6 +146,12 @@ extension English {
         "审查": "Review",
         "核实": "Verify",
         "审查：会话续期": "Review: session renewal",
+        "审查：令牌签发": "Review: token issuing",
+        "审查：登录表单": "Review: sign-in form",
+        "审查：错误处理": "Review: error handling",
+        "核实：跳转地址": "Verify: redirect URL",
+        "核实：密码长度": "Verify: password length",
+        "核实：重复提交": "Verify: double submit",
         "审查：权限边界": "Review: permissions",
         "核实：令牌过期": "Verify: token expiry",
         "核实：并发登录": "Verify: concurrent sign-ins",

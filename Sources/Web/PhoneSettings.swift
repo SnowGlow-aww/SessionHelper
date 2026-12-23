@@ -45,7 +45,7 @@ struct PhoneSettings: View {
             }
             if enabled {
                 Section(L("通知")) {
-                    LabeledContent { Select(title: L("发送到手机"), selection: options.notify, width: 150) { ForEach(AppSettings.PhoneNotify.allCases, id: \.self) { Text($0.title).tag($0) } } } label: {
+                    LabeledContent { Select(title: L("发送到手机"), selection: options.notify, width: 150, choices: AppSettings.PhoneNotify.allCases.map { Choice(value: $0, title: $0.title) }) } label: {
                         Text(L("发送到手机"))
                         Text(L("Mac 上的通知同时发到手机，不在同一局域网也能收到。离开指屏幕已锁定，或五分钟没有键盘与鼠标操作。"))
                     }

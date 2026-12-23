@@ -266,7 +266,7 @@ impl List<'_> {
         let selected = themes::selected(look);
         let accent = item("appearance.accent", t!("强调色"), look.accent.as_deref().map_or(FormValue::Empty(()), FormValue::from), FormKind::Color { fallback: themes::safe(&selected.light.accent) });
         let theme = item("appearance.theme", t!("主题"), selected.id.as_str(), FormKind::Theme { options });
-        let found = sources::shared::found();
+        let found = sources::shared::found(self.info.demo);
         let listed = |tool: &Tool| matches!(tool, Tool::Claude | Tool::Codex | Tool::Antigravity) || found.iter().any(|(_, each)| each == tool);
         let icons = icons::TOOLS.iter().filter(|(_, tool)| listed(tool)).map(|(key, tool)| {
             let value = match look.icons.get(*key).map(String::as_str) {
@@ -396,7 +396,7 @@ impl List<'_> {
         }
         let tool = |path: &str, tool| self.toggle(path, sources::tool_name(tool).into());
         let mut tools = group(t!("工具"), vec![tool("tools.claude", Tool::Claude), tool("tools.codex", Tool::Codex), tool("tools.antigravity", Tool::Antigravity)]);
-        let found = sources::shared::found();
+        let found = sources::shared::found(self.info.demo);
         tools.items.extend(found.iter().map(|(id, each)| tool(&format!("tools.{id}"), *each)));
         if self.desktop {
             let folder = item("tools.claudeFolder", t!("Claude Code 数据目录"), self.at("tools.claudeFolder"), FormKind::Folder { placeholder: "~/.claude".into() });

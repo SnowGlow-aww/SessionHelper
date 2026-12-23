@@ -56,7 +56,11 @@ final class PhoneData {
             item["depth"] = agent.depth
             item["since"] = agent.startedAt?.timeIntervalSince1970
             item["phase"] = agent.phase
-            if options.quietMinutes > 0, let last = agent.lastActivity, now.timeIntervalSince(last) > Double(options.quietMinutes) * 60 { item["quiet"] = Elapsed.text(from: last, to: now) }
+            if let outcome = agent.outcome {
+                item["outcome"] = outcome.rawValue
+                item["took"] = Elapsed.text(from: agent.startedAt, to: agent.endedAt ?? now)
+            }
+            if agent.outcome == nil, options.quietMinutes > 0, let last = agent.lastActivity, now.timeIntervalSince(last) > Double(options.quietMinutes) * 60 { item["quiet"] = Elapsed.text(from: last, to: now) }
             return item
         }
         let shown = snapshot.sessions.filter { options.showIdle || $0.state.isActive }
@@ -78,7 +82,7 @@ final class PhoneData {
                 if session.state == .waiting { item["reason"] = session.waitingBrief }
                 item["workflows"] = session.workflows.map { flow in
                     ["id": flow.id, "name": flow.name, "running": flow.running.count, "finished": flow.finished, "failed": flow.failed, "limited": flow.limited,
-                     "since": flow.startedAt?.timeIntervalSince1970 as Any? ?? NSNull(), "uses": tally(flow.running), "agents": flow.running.map(agent)] as [String: Any]
+                     "since": flow.startedAt?.timeIntervalSince1970 as Any? ?? NSNull(), "uses": tally(flow.running), "agents": flow.agents.map(agent)] as [String: Any]
                 }
                 item["agents"] = session.agents.map(agent)
                 item["cloud"] = options.showCloud ? session.cloud.map { ["title": $0.title, "link": $0.link?.absoluteString ?? "", "state": $0.state.map(state) as Any? ?? NSNull(), "label": $0.state?.label ?? ""] } : []

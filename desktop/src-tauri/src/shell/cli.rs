@@ -221,7 +221,7 @@ fn session(session: &Session) -> Value {
     json!({
         "id": session.id, "tool": session.tool, "name": session.name, "state": session.label, "model": session.usage.model.clone().unwrap_or_default(),
         "effort": session.usage.effort.clone().unwrap_or_default(), "ultracode": session.ultracode, "commands": session.commands, "agents": session.agents.iter().map(agent).collect::<Vec<_>>(),
-        "workflows": session.workflows.iter().map(|flow| json!({ "id": flow.id, "name": flow.name, "finished": flow.finished, "failed": flow.failed, "running": flow.running.iter().map(agent).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+        "workflows": session.workflows.iter().map(|flow| json!({ "id": flow.id, "name": flow.name, "finished": flow.finished, "failed": flow.failed, "running": crate::sources::running(&flow.agents).map(agent).collect::<Vec<_>>() })).collect::<Vec<_>>(),
     })
 }
 

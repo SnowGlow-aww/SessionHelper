@@ -32,7 +32,7 @@ enum Fixtures {
         for name in zh.keys { pair(zh[name]!, en[name]!, name, &map) }
         write("demo/en.json", map)
         let zone = TimeZone.current.secondsFromGMT(for: clock) * 1000
-        write("demo/clock.json", ["now": ms(clock), "offset": zone, "fields": ["at", "startedAt", "lastActivity", "stateSince", "endsAt", "start", "end", "firstAt", "lastAt", "lastSync", "fetchedAt", "expires", "added", "lastUsed", "last"]] as [String: Any])
+        write("demo/clock.json", ["now": ms(clock), "offset": zone, "fields": ["at", "startedAt", "endedAt", "lastActivity", "stateSince", "endsAt", "start", "end", "firstAt", "lastAt", "lastSync", "fetchedAt", "expires", "added", "lastUsed", "last"]] as [String: Any])
         exit(0)
     }
 
@@ -180,13 +180,14 @@ enum Fixtures {
         result["settings"] = ["revision": 1, "app": plain["app"]!, "usage": plain["usage"]!, "language": "zh-Hans"]
 
         func agent(_ a: AgentInfo) -> [String: Any] {
-            ["id": a.id, "title": a.title, "phase": some(a.phase), "usage": use(a.use), "startedAt": ms(a.startedAt), "lastActivity": ms(a.lastActivity), "parent": some(a.parentID), "depth": a.depth]
+            ["id": a.id, "title": a.title, "phase": some(a.phase), "usage": use(a.use), "startedAt": ms(a.startedAt), "lastActivity": ms(a.lastActivity), "parent": some(a.parentID), "depth": a.depth,
+             "outcome": some(a.outcome?.rawValue), "endedAt": ms(a.endedAt)]
         }
         let list = snapshot.sessions.map { s -> [String: Any] in
             let reason = (s.waitingFor ?? "").contains("question") || (s.waitingFor ?? "").contains("input") ? "question" : s.isPermissionRequest ? "permission" : "other"
             return ["id": s.id, "tool": s.tool.rawValue, "pid": s.pid, "name": s.name, "state": state(s.state), "label": s.state.label, "stateSince": ms(s.stateSince), "usage": use(s.use), "ultracode": s.ultracode,
                     "commands": s.commands, "services": s.services, "reason": s.state == .waiting ? reason : NSNull(), "openable": s.link != nil,
-                    "workflows": s.workflows.map { ["id": $0.id, "name": $0.name, "running": $0.running.map(agent), "finished": $0.finished, "failed": $0.failed, "limited": $0.limited, "startedAt": ms($0.startedAt), "uses": tally($0.running)] as [String: Any] },
+                    "workflows": s.workflows.map { ["id": $0.id, "name": $0.name, "agents": $0.agents.map(agent), "finished": $0.finished, "failed": $0.failed, "limited": $0.limited, "startedAt": ms($0.startedAt), "uses": tally($0.running)] as [String: Any] },
                     "agents": s.agents.map(agent), "cloud": s.cloud.map { ["id": $0.id, "title": $0.title, "state": some($0.state.map(state)), "label": $0.state?.label ?? ""] as [String: Any] }] as [String: Any]
         }
         result["sessions"] = ["revision": 1, "loaded": true, "sessions": list, "summary": ["agents": snapshot.agents.count, "workflows": snapshot.workflowCount, "running": snapshot.runningSessions, "open": snapshot.sessions.count,

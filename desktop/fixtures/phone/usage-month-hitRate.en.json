@@ -1,17 +1,6 @@
 {
   "bars" : [
     {
-      "label" : "11/23",
-      "texts" : [
-
-      ],
-      "title" : "Mon, Nov 23",
-      "total" : "97.7%",
-      "values" : [
-        0.97686399906767152
-      ]
-    },
-    {
       "label" : "11/24",
       "texts" : [
 
@@ -19,7 +8,7 @@
       "title" : "Tue, Nov 24",
       "total" : "97.7%",
       "values" : [
-        0.97736060204846675
+        0.97702089574720186
       ]
     },
     {
@@ -30,7 +19,7 @@
       "title" : "Wed, Nov 25",
       "total" : "97.7%",
       "values" : [
-        0.97686023990099247
+        0.97707500929423352
       ]
     },
     {
@@ -39,9 +28,9 @@
 
       ],
       "title" : "Thu, Nov 26",
-      "total" : "97.5%",
+      "total" : "97.6%",
       "values" : [
-        0.97486165821427417
+        0.97631905500836047
       ]
     },
     {
@@ -52,7 +41,7 @@
       "title" : "Fri, Nov 27",
       "total" : "97.3%",
       "values" : [
-        0.9734472203740534
+        0.97253391915435949
       ]
     },
     {
@@ -63,7 +52,7 @@
       "title" : "Sat, Nov 28",
       "total" : "97.6%",
       "values" : [
-        0.97559380063738088
+        0.97575833910384779
       ]
     },
     {
@@ -74,7 +63,7 @@
       "title" : "Sun, Nov 29",
       "total" : "97.5%",
       "values" : [
-        0.97529067161820326
+        0.97496767528351158
       ]
     },
     {
@@ -85,7 +74,7 @@
       "title" : "Mon, Nov 30",
       "total" : "97.7%",
       "values" : [
-        0.97664492310479945
+        0.97660614902052711
       ]
     },
     {
@@ -96,7 +85,7 @@
       "title" : "Tue, Dec 1",
       "total" : "97.6%",
       "values" : [
-        0.97584008681686374
+        0.97550046428554982
       ]
     },
     {
@@ -107,7 +96,7 @@
       "title" : "Wed, Dec 2",
       "total" : "97.7%",
       "values" : [
-        0.97683477458329471
+        0.97655075996022633
       ]
     },
     {
@@ -116,9 +105,9 @@
 
       ],
       "title" : "Thu, Dec 3",
-      "total" : "97.7%",
+      "total" : "97.8%",
       "values" : [
-        0.97732305439516065
+        0.97781881253233027
       ]
     },
     {
@@ -127,9 +116,9 @@
 
       ],
       "title" : "Fri, Dec 4",
-      "total" : "97.5%",
+      "total" : "97.6%",
       "values" : [
-        0.9751939552232366
+        0.97597647878797833
       ]
     },
     {
@@ -140,7 +129,7 @@
       "title" : "Sat, Dec 5",
       "total" : "97.5%",
       "values" : [
-        0.97511707932098324
+        0.97525032663634648
       ]
     },
     {
@@ -151,7 +140,7 @@
       "title" : "Sun, Dec 6",
       "total" : "97.5%",
       "values" : [
-        0.97469676025958496
+        0.97463567553367403
       ]
     },
     {
@@ -162,7 +151,7 @@
       "title" : "Mon, Dec 7",
       "total" : "97.5%",
       "values" : [
-        0.97525217239653472
+        0.97500038677960021
       ]
     },
     {
@@ -171,9 +160,9 @@
 
       ],
       "title" : "Tue, Dec 8",
-      "total" : "97.6%",
+      "total" : "97.5%",
       "values" : [
-        0.97615089289809442
+        0.9753129381925334
       ]
     },
     {
@@ -182,9 +171,9 @@
 
       ],
       "title" : "Wed, Dec 9",
-      "total" : "97.6%",
+      "total" : "97.7%",
       "values" : [
-        0.97626063788871564
+        0.97720919890731206
       ]
     },
     {
@@ -193,9 +182,9 @@
 
       ],
       "title" : "Thu, Dec 10",
-      "total" : "97.5%",
+      "total" : "97.3%",
       "values" : [
-        0.97484274504820712
+        0.97345917839837193
       ]
     },
     {
@@ -206,7 +195,7 @@
       "title" : "Fri, Dec 11",
       "total" : "97.7%",
       "values" : [
-        0.97684220367174746
+        0.97692422461777384
       ]
     },
     {
@@ -217,7 +206,7 @@
       "title" : "Sat, Dec 12",
       "total" : "97.6%",
       "values" : [
-        0.97554231204615149
+        0.97577636616444552
       ]
     },
     {
@@ -228,7 +217,7 @@
       "title" : "Sun, Dec 13",
       "total" : "97.6%",
       "values" : [
-        0.97633419158610835
+        0.975967561335501
       ]
     },
     {
@@ -239,7 +228,7 @@
       "title" : "Mon, Dec 14",
       "total" : "97.7%",
       "values" : [
-        0.97679952499400047
+        0.97677602517844619
       ]
     },
     {
@@ -248,9 +237,9 @@
 
       ],
       "title" : "Tue, Dec 15",
-      "total" : "97.6%",
+      "total" : "97.7%",
       "values" : [
-        0.97601879340703401
+        0.97696630808586549
       ]
     },
     {
@@ -259,9 +248,9 @@
 
       ],
       "title" : "Wed, Dec 16",
-      "total" : "97.4%",
+      "total" : "97.5%",
       "values" : [
-        0.97438796541422423
+        0.97492853351477127
       ]
     },
     {
@@ -270,9 +259,9 @@
 
       ],
       "title" : "Thu, Dec 17",
-      "total" : "97.6%",
+      "total" : "97.4%",
       "values" : [
-        0.97604124112523249
+        0.97432007984080171
       ]
     },
     {
@@ -283,7 +272,7 @@
       "title" : "Fri, Dec 18",
       "total" : "97.7%",
       "values" : [
-        0.97687269129018617
+        0.97749008416150363
       ]
     },
     {
@@ -294,7 +283,7 @@
       "title" : "Sat, Dec 19",
       "total" : "97.5%",
       "values" : [
-        0.97464243603915268
+        0.97473436963850668
       ]
     },
     {
@@ -305,7 +294,7 @@
       "title" : "Sun, Dec 20",
       "total" : "97.6%",
       "values" : [
-        0.97590269314105205
+        0.97626033686060787
       ]
     },
     {
@@ -314,9 +303,20 @@
 
       ],
       "title" : "Mon, Dec 21",
-      "total" : "97.4%",
+      "total" : "97.5%",
       "values" : [
-        0.97432396575579916
+        0.97450225808973123
+      ]
+    },
+    {
+      "label" : "12/22",
+      "texts" : [
+
+      ],
+      "title" : "Tue, Dec 22",
+      "total" : "97.5%",
+      "values" : [
+        0.97513988573929411
       ]
     },
     {
@@ -324,10 +324,10 @@
       "texts" : [
 
       ],
-      "title" : "Tue, Dec 22",
-      "total" : "97.6%",
+      "title" : "Wed, Dec 23",
+      "total" : "97.7%",
       "values" : [
-        0.97562590244113789
+        0.97666442178062207
       ]
     }
   ],
@@ -376,26 +376,26 @@
         "#ce8cb9",
         "#d69cc3"
       ],
-      "cost" : "$865.68",
+      "cost" : "$863.69",
       "efforts" : [
         {
-          "cost" : "$746.97",
+          "cost" : "$744.85",
           "first" : "≈2.1 s",
           "hitRate" : "97.6%",
           "known" : true,
           "name" : "xhigh",
-          "requests" : "9,152",
-          "share" : "52.5%",
+          "requests" : "9,122",
+          "share" : "52.7%",
           "speed" : "≈63",
-          "tokens" : "952M"
+          "tokens" : "951M"
         },
         {
-          "cost" : "$118.72",
+          "cost" : "$118.84",
           "first" : "≈1.4 s",
           "hitRate" : "97.4%",
           "known" : true,
           "name" : "high",
-          "requests" : "1,517",
+          "requests" : "1,521",
           "share" : "8.1%",
           "speed" : "≈67",
           "tokens" : "147M"
@@ -406,8 +406,8 @@
       "id" : "claude|claude-opus-5-6",
       "look" : "color",
       "name" : "Opus 5.6",
-      "requests" : "10,669",
-      "share" : "60.6%",
+      "requests" : "10,643",
+      "share" : "60.8%",
       "speed" : "≈63",
       "tokens" : "1.1B",
       "tool" : "claude"
@@ -417,18 +417,18 @@
         "#a497ea",
         "#b0a3f8"
       ],
-      "cost" : "$66.50",
+      "cost" : "$65.69",
       "efforts" : [
         {
-          "cost" : "$66.50",
+          "cost" : "$65.69",
           "first" : "≈1.4 s",
           "hitRate" : "97.5%",
           "known" : true,
           "name" : "high",
-          "requests" : "4,189",
-          "share" : "22.8%",
+          "requests" : "4,142",
+          "share" : "22.7%",
           "speed" : "≈59",
-          "tokens" : "414M"
+          "tokens" : "410M"
         }
       ],
       "first" : "≈1.4 s",
@@ -436,10 +436,10 @@
       "id" : "claude|claude-haiku-5-5",
       "look" : "color",
       "name" : "Haiku 5.5",
-      "requests" : "4,189",
-      "share" : "22.8%",
+      "requests" : "4,142",
+      "share" : "22.7%",
       "speed" : "≈59",
-      "tokens" : "414M",
+      "tokens" : "410M",
       "tool" : "claude"
     },
     {
@@ -447,29 +447,29 @@
         "#5fb7a4",
         "#6cc4b1"
       ],
-      "cost" : "$24.19",
+      "cost" : "$25.10",
       "efforts" : [
         {
-          "cost" : "$24.19",
+          "cost" : "$25.10",
           "first" : "≈1.6 s",
-          "hitRate" : "97.6%",
+          "hitRate" : "97.7%",
           "known" : true,
           "name" : "high",
-          "requests" : "1,050",
-          "share" : "6.1%",
+          "requests" : "1,085",
+          "share" : "6.3%",
           "speed" : "≈91",
-          "tokens" : "110M"
+          "tokens" : "114M"
         }
       ],
       "first" : "≈1.6 s",
-      "hitRate" : "97.6%",
+      "hitRate" : "97.7%",
       "id" : "codex|gpt-5-codex",
       "look" : "mono",
       "name" : "GPT-5 Codex",
-      "requests" : "1,050",
-      "share" : "6.1%",
+      "requests" : "1,085",
+      "share" : "6.3%",
       "speed" : "≈91",
-      "tokens" : "110M",
+      "tokens" : "114M",
       "tool" : "codex"
     },
     {
@@ -477,29 +477,29 @@
         "#cd9a50",
         "#daa75c"
       ],
-      "cost" : "$31.03",
+      "cost" : "$30.47",
       "efforts" : [
         {
-          "cost" : "$31.03",
+          "cost" : "$30.47",
           "first" : "≈2.3 s",
-          "hitRate" : "97.8%",
+          "hitRate" : "97.7%",
           "known" : true,
           "name" : "high",
-          "requests" : "875",
-          "share" : "5.3%",
+          "requests" : "862",
+          "share" : "5.2%",
           "speed" : "≈63",
-          "tokens" : "96.4M"
+          "tokens" : "94.6M"
         }
       ],
       "first" : "≈2.3 s",
-      "hitRate" : "97.8%",
+      "hitRate" : "97.7%",
       "id" : "agy|gemini-4-neon",
       "look" : "color",
       "name" : "Gemini 4 Neon",
-      "requests" : "875",
-      "share" : "5.3%",
+      "requests" : "862",
+      "share" : "5.2%",
       "speed" : "≈63",
-      "tokens" : "96.4M",
+      "tokens" : "94.6M",
       "tool" : "agy"
     },
     {
@@ -507,18 +507,18 @@
         "#95a7ba",
         "#a1b3c7"
       ],
-      "cost" : "$43.85",
+      "cost" : "$41.95",
       "efforts" : [
         {
-          "cost" : "$43.85",
+          "cost" : "$41.95",
           "first" : "≈1.6 s",
           "hitRate" : "97.7%",
           "known" : true,
           "name" : "medium",
-          "requests" : "879",
-          "share" : "5.1%",
+          "requests" : "841",
+          "share" : "4.9%",
           "speed" : "≈67",
-          "tokens" : "92.7M"
+          "tokens" : "88.6M"
         }
       ],
       "first" : "≈1.6 s",
@@ -526,29 +526,29 @@
       "id" : "claude|claude-sonnet-5-6",
       "look" : "color",
       "name" : "Sonnet 5.6",
-      "requests" : "879",
-      "share" : "5.1%",
+      "requests" : "841",
+      "share" : "4.9%",
       "speed" : "≈67",
-      "tokens" : "92.7M",
+      "tokens" : "88.6M",
       "tool" : "claude"
     }
   ],
   "parts" : [
     [
       "New Input",
-      "1.06M"
+      "1.05M"
     ],
     [
       "Output",
-      "11.3M"
+      "11.2M"
     ],
     [
       "Cache Writes",
-      "42.4M"
+      "42.2M"
     ],
     [
       "Cache Hits",
-      "1.76B"
+      "1.75B"
     ],
     [
       "Cost / Req",
@@ -575,22 +575,22 @@
   ],
   "tiles" : [
     {
-      "detail" : "Output 11.3M",
+      "detail" : "Output 11.2M",
       "title" : "Tokens",
       "value" : "1.81B"
     },
     {
       "detail" : "Avg $0.058",
       "title" : "Cost",
-      "value" : "$1,031.25"
+      "value" : "$1,026.90"
     },
     {
       "detail" : "Avg ≈11 s",
       "title" : "Requests",
-      "value" : "17,662"
+      "value" : "17,573"
     },
     {
-      "detail" : "1.76B cached",
+      "detail" : "1.75B cached",
       "title" : "Cache Hit Rate",
       "value" : "97.6%"
     },

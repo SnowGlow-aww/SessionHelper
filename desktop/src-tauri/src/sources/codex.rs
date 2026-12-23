@@ -261,7 +261,7 @@ impl<'a> Collector<'a> {
             }
             let title = meta.agent_title.clone().or_else(|| meta.agent_kind.as_deref().map(kind_title)).unwrap_or_else(|| unnamed(id));
             let parent = (depth > 0).then(|| parent.to_string());
-            let agent = Agent { id: id.into(), title, phase: None, usage: child.usage.clone(), started_at: meta.created, last_activity: rollout.modified, parent, depth };
+            let agent = Agent { id: id.into(), title, phase: None, usage: child.usage.clone(), started_at: meta.created, last_activity: rollout.modified, parent, depth, outcome: None, ended_at: None };
             self.agents.insert(at, agent);
         }
     }

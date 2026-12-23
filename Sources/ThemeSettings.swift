@@ -17,9 +17,7 @@ struct ThemeSettings: View {
     var body: some View {
         ThemedForm {
             Section(L("外观")) {
-                ChoiceRow(L("语言"), selection: $settings.value.appearance.language) {
-                    ForEach(Language.Choice.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                ChoiceRow(L("语言"), selection: $settings.value.appearance.language, Language.Choice.allCases, \.title)
                 LabeledContent(L("明暗")) {
                     Segments(label: L("明暗"), items: AppSettings.AppearanceMode.allCases.map { .init(value: $0, title: $0.title) }, selection: $settings.value.appearance.mode)
                 }
@@ -128,11 +126,11 @@ private struct IconRow: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Select(title: L("\(tool.name) 的图标"), selection: Binding(get: { source }, set: { choose($0) }), width: Layout.control) {
-                    Text(ToolIcons.hasDesktopApp(tool.rawValue) ? L("桌面应用的图标") : L("桌面应用（未安装）")).tag(Source.desktop)
-                    Text(L("内置图标")).tag(Source.builtIn)
-                    Text(source == .custom ? L("自选图片") : L("自选图片…")).tag(Source.custom)
-                }
+                Select(title: L("\(tool.name) 的图标"), selection: Binding(get: { source }, set: { choose($0) }), width: Layout.control, choices: [
+                    Choice(value: .desktop, title: ToolIcons.hasDesktopApp(tool.rawValue) ? L("桌面应用的图标") : L("桌面应用（未安装）")),
+                    Choice(value: .builtIn, title: L("内置图标")),
+                    Choice(value: .custom, title: source == .custom ? L("自选图片") : L("自选图片…")),
+                ])
                 if source == .custom { Button(L("更换…")) { pick() } }
             }
         } label: {

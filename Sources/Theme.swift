@@ -210,18 +210,23 @@ extension Layout {
 }
 
 /// 一行下拉选择。
-struct ChoiceRow<Value: Hashable, Options: View>: View {
+struct ChoiceRow<Value: Hashable>: View {
     var title: String
     @Binding var selection: Value
-    @ViewBuilder var options: () -> Options
+    var choices: [Choice<Value>]
 
-    init(_ title: String, selection: Binding<Value>, @ViewBuilder options: @escaping () -> Options) {
+    init(_ title: String, selection: Binding<Value>, _ choices: [Choice<Value>]) {
         self.title = title
         _selection = selection
-        self.options = options
+        self.choices = choices
     }
 
-    var body: some View { LabeledContent(title) { Select(title: title, selection: $selection, width: Layout.control, options: options) } }
+    /// 各项的文字取自同一个属性
+    init(_ title: String, selection: Binding<Value>, _ values: [Value], _ name: (Value) -> String) {
+        self.init(title, selection: selection, values.map { Choice(value: $0, title: name($0)) })
+    }
+
+    var body: some View { LabeledContent(title) { Select(title: title, selection: $selection, width: Layout.control, choices: choices) } }
 }
 
 /// 为面板或窗口的全部内容应用主题。

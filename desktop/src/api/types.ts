@@ -31,7 +31,11 @@ links: Array<Tool>, };
 
 export type Activity = "busy" | "waiting" | "background" | "idle" | "other";
 
-export type Agent = { id: string, title: string, phase: string | null, usage: ModelUse, startedAt: number | null, lastActivity: number | null, parent: string | null, depth: number, };
+export type Agent = { id: string, title: string, phase: string | null, usage: ModelUse, startedAt: number | null, lastActivity: number | null, parent: string | null, depth: number, 
+/**
+ * null 为正在运行。只有 workflow 会列出已结束的代理
+ */
+outcome: Ending | null, endedAt: number | null, };
 
 export type Alerts = { question: boolean, permission: boolean, waitingDelay: number, repeatMinutes: number, finished: boolean, minimumRunMinutes: number, finishedIgnoresCommands: boolean, workflowFinished: boolean, limited: boolean, quiet: boolean, skipWhenFrontmost: boolean, 
 /**
@@ -175,6 +179,11 @@ export type CloudTask = { id: string, title: string, state: Activity | null, lab
 export type ControlResult = { done: number, total: number, message: string | null, };
 
 export type Currency = "USD" | "CNY" | "EUR" | "JPY" | "TWD" | "TRY" | "KRW" | "THB";
+
+/**
+ * 代理怎样结束。Limited 为请求出错（多为达到用量上限）而停下，等待重试
+ */
+export type Ending = "done" | "failed" | "limited";
 
 /**
  * 出错的类别。文字见 ErrorInfo::message，已按界面语言写好
@@ -567,14 +576,17 @@ export type TodayItem = "cost" | "tokens" | "requests" | "hitRate";
  */
 export type TokenParts = { fresh: number, output: number, written: number, cached: number, };
 
-export type Tool = "claude" | "codex" | "antigravity";
+/**
+ * 除 Antigravity 在用量统计中为 agy 以外，取值与用量统计的应用标识一致
+ */
+export type Tool = "claude" | "codex" | "antigravity" | "opencode" | "pi" | "dsh" | "grokbuild";
 
 /**
  * key 为 ToolIcons 中的名称；src 为 data: 地址
  */
 export type ToolIcon = { key: string, look: IconLook, src: string, };
 
-export type ToolOptions = { claude: boolean, codex: boolean, antigravity: boolean, claudeFolder: string, };
+export type ToolOptions = { claude: boolean, codex: boolean, antigravity: boolean, grokbuild: boolean, opencode: boolean, pi: boolean, dsh: boolean, claudeFolder: string, };
 
 export type TrayKind = "click" | "menu" | "none";
 
@@ -742,7 +754,11 @@ export type WaitReason = "question" | "permission" | "other";
 
 export type Watch = { sampleSeconds: number, openSampleSeconds: number, leak: Response, leakGrowthMB: number, leakGrowthPercent: number, leakMinutes: number, leakOnlyWhenTight: boolean, leakExhaustMinutes: number, leftover: Response, leftoverMinutes: number, leftoverMB: number, leftoverOnlyWhenTight: boolean, totalLimitGB: number, sessionLimitGB: number, sessionLimit: Response, shortage: Response, criticalMinimumMB: number, cpu: Response, cpuPercent: number, cpuMinutes: number, gpu: Response, gpuPercent: number, gpuMinutes: number, graceSeconds: number, maximumPauses: number, maximumTerminations: number, protectedProcesses: Array<string>, protectedSessions: Array<string>, logCount: number, };
 
-export type Workflow = { id: string, name: string, running: Array<Agent>, finished: number, failed: number, 
+export type Workflow = { id: string, name: string, 
+/**
+ * 已启动的全部代理，按启动的次序；包括已结束的
+ */
+agents: Array<Agent>, finished: number, failed: number, 
 /**
  * 因请求出错停下、等待重试的
  */

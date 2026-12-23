@@ -62,12 +62,13 @@ func testAlerts() {
     check(finished(step(.background, 609, settings: eager, commands: 1, tracker: t)), "可设为不等待后台命令")
 
     // workflow 与代理
+    func ended(_ count: Int, _ outcome: AgentInfo.Outcome) -> [AgentInfo] { (0..<count).map { AgentInfo(id: "\(outcome)\($0)", title: "", use: ModelUse(), outcome: outcome) } }
     let flows = AlertTracker()
     var all = AppSettings(); all.alerts.workflowFinished = true; all.alerts.quiet = true
     func scene(_ at: TimeInterval, running: Int, limited: Int = 0, gone: Bool = false, quiet: TimeInterval = 0) -> [SessionAlert.Kind] {
         let now = start.addingTimeInterval(at)
         let agents = (0..<running).map { AgentInfo(id: "g\($0)", title: "代理\($0)", use: ModelUse(), lastActivity: now.addingTimeInterval(-quiet)) }
-        let flow = WorkflowInfo(id: "w", name: "审查", running: agents, finished: 3, failed: 0, limited: limited)
+        let flow = WorkflowInfo(id: "w", name: "审查", agents: agents + ended(3, .done) + ended(limited, .limited))
         let session = SessionInfo(id: "b", tool: .claude, pid: 1, name: "b", state: .busy, stateSince: start, use: ModelUse(), workflows: gone ? [] : [flow], agents: [])
         return flows.update(Snapshot(sessions: [session]), settings: all, now: now).alerts.map(\.kind)
     }
@@ -79,7 +80,7 @@ func testAlerts() {
     // 多个 workflow 先后受限
     let several = AlertTracker()
     func limited(_ at: TimeInterval, _ counts: [Int]) -> [SessionAlert.Kind] {
-        let list = counts.enumerated().map { WorkflowInfo(id: "w\($0.offset)", name: "w", running: [], finished: 0, failed: 0, limited: $0.element) }
+        let list = counts.enumerated().map { WorkflowInfo(id: "w\($0.offset)", name: "w", agents: ended($0.element, .limited)) }
         let session = SessionInfo(id: "c", tool: .claude, pid: 1, name: "c", state: .busy, stateSince: start, use: ModelUse(), workflows: list, agents: [])
         return several.update(Snapshot(sessions: [session]), settings: all, now: start.addingTimeInterval(at)).alerts.map(\.kind)
     }

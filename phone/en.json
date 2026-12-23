@@ -23,6 +23,9 @@
  "请填写完整的时间": "Enter complete dates and times",
  "没有打开的会话": "No open sessions",
  "运行中": "Running",
+ "已完成": "Completed",
+ "失败": "Failed",
+ "受限": "Limited",
  "{time}无输出": "Quiet {time}",
  "已等待 {time}": "Waiting {time}",
  "后台命令 {n} 个": {

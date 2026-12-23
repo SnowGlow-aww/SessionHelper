@@ -21,7 +21,7 @@
       "look" : "color",
       "model" : "Opus 5.6",
       "name" : "Refactor sign-in flow",
-      "since" : 1797979821.4870629,
+      "since" : 1798008480.7537398,
       "state" : "busy",
       "tool" : "claude",
       "toolName" : "Claude Code",
@@ -36,10 +36,55 @@
               ],
               "depth" : 0,
               "effort" : "xhigh",
+              "id" : "Review: token issuing",
+              "model" : "Opus 5.6",
+              "outcome" : "done",
+              "phase" : "Review",
+              "since" : 1798010100.7537398,
+              "title" : "Review: token issuing",
+              "took" : "9m"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "Review: sign-in form",
+              "model" : "Opus 5.6",
+              "outcome" : "done",
+              "phase" : "Review",
+              "since" : 1798010100.7537398,
+              "title" : "Review: sign-in form",
+              "took" : "7m"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "Review: error handling",
+              "model" : "Opus 5.6",
+              "outcome" : "done",
+              "phase" : "Review",
+              "since" : 1798010100.7537398,
+              "title" : "Review: error handling",
+              "took" : "9m"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
               "id" : "Review: session renewal",
               "model" : "Opus 5.6",
               "phase" : "Review",
-              "since" : 1797981981.4870629,
+              "since" : 1798010640.7537398,
               "title" : "Review: session renewal"
             },
             {
@@ -52,8 +97,53 @@
               "id" : "Review: permissions",
               "model" : "Opus 5.6",
               "phase" : "Review",
-              "since" : 1797981981.4870629,
+              "since" : 1798010640.7537398,
               "title" : "Review: permissions"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "Verify: redirect URL",
+              "model" : "Haiku 5.5",
+              "outcome" : "done",
+              "phase" : "Verify",
+              "since" : 1798010640.7537398,
+              "title" : "Verify: redirect URL",
+              "took" : "3m"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "Verify: password length",
+              "model" : "Haiku 5.5",
+              "outcome" : "done",
+              "phase" : "Verify",
+              "since" : 1798010760.7537398,
+              "title" : "Verify: password length",
+              "took" : "4m"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "Verify: double submit",
+              "model" : "Haiku 5.5",
+              "outcome" : "done",
+              "phase" : "Verify",
+              "since" : 1798010820.7537398,
+              "title" : "Verify: double submit",
+              "took" : "5m"
             },
             {
               "color" : [
@@ -65,7 +155,7 @@
               "id" : "Verify: token expiry",
               "model" : "Haiku 5.5",
               "phase" : "Verify",
-              "since" : 1797982521.4870629,
+              "since" : 1798011180.7537398,
               "title" : "Verify: token expiry"
             },
             {
@@ -78,7 +168,7 @@
               "id" : "Verify: concurrent sign-ins",
               "model" : "Haiku 5.5",
               "phase" : "Verify",
-              "since" : 1797982581.4870629,
+              "since" : 1798011240.7537398,
               "title" : "Verify: concurrent sign-ins"
             }
           ],
@@ -88,7 +178,7 @@
           "limited" : 0,
           "name" : "auth-review",
           "running" : 4,
-          "since" : 1797981441.4870629,
+          "since" : 1798010100.7537398,
           "uses" : [
             {
               "color" : [
@@ -123,7 +213,7 @@
           "effort" : "high",
           "id" : "Clean up legacy links",
           "model" : "Haiku 5.5",
-          "since" : 1797981861.4870629,
+          "since" : 1798010520.7537398,
           "title" : "Clean up legacy links"
         },
         {
@@ -135,7 +225,7 @@
           "effort" : "high",
           "id" : "Check redirect table",
           "model" : "Haiku 5.5",
-          "since" : 1797982341.4870629,
+          "since" : 1798011000.7537398,
           "title" : "Check redirect table"
         },
         {
@@ -148,7 +238,7 @@
           "id" : "Check code samples",
           "model" : "Opus 5.6",
           "quiet" : "13m",
-          "since" : 1797981141.4870629,
+          "since" : 1798009800.7537398,
           "title" : "Check code samples"
         }
       ],
@@ -166,7 +256,7 @@
       "look" : "color",
       "model" : "Sonnet 5.6",
       "name" : "Docs site redesign",
-      "since" : 1797982161.4870629,
+      "since" : 1798010820.7537398,
       "state" : "background",
       "tool" : "claude",
       "toolName" : "Claude Code",
@@ -194,7 +284,7 @@
       "model" : "GPT-5 Codex",
       "name" : "Fix pagination edge case",
       "reason" : "Permission",
-      "since" : 1797982581.4870629,
+      "since" : 1798011240.7537398,
       "state" : "waiting",
       "tool" : "codex",
       "toolName" : "Codex",
@@ -214,7 +304,7 @@
           "effort" : "high",
           "id" : "Collect contrast data",
           "model" : "Gemini 4 Neon",
-          "since" : 1797982521.4870629,
+          "since" : 1798011180.7537398,
           "title" : "Collect contrast data"
         }
       ],
@@ -232,7 +322,7 @@
       "look" : "color",
       "model" : "Gemini 4 Neon",
       "name" : "Chart color palette",
-      "since" : 1797982461.4870629,
+      "since" : 1798011120.7537398,
       "state" : "busy",
       "tool" : "agy",
       "toolName" : "Antigravity",
@@ -270,7 +360,7 @@
       "look" : "color",
       "model" : "Opus 5.6",
       "name" : "Dependency upgrades",
-      "since" : 1797978201.4870629,
+      "since" : 1798006860.7537398,
       "state" : "idle",
       "tool" : "claude",
       "toolName" : "Claude Code",

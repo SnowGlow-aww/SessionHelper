@@ -5,7 +5,7 @@ use super::claude::ClaudeSource;
 use super::codex::CodexSource;
 use super::process::Table;
 use super::shared::{self, SharedSource};
-use super::{Snapshot, Source};
+use super::{running, Snapshot, Source};
 use crate::contract::{Activity, AppSettings, Millis, Session, SessionOrder, ToolOptions};
 use crate::sys::System;
 use crate::{files, i18n, settings};
@@ -62,7 +62,7 @@ pub(super) fn arrange(all: Vec<Session>, settings: &AppSettings) -> Snapshot {
 
 /// 次序相同时按名称（[`crate::i18n::compare`]），再按 id
 pub fn sort(sessions: &mut [Session], order: SessionOrder) {
-    let agents = |session: &Session| session.agents.len() + session.workflows.iter().map(|flow| flow.running.len()).sum::<usize>();
+    let agents = |session: &Session| session.agents.len() + session.workflows.iter().map(|flow| running(&flow.agents).count()).sum::<usize>();
     sessions.sort_by(|a, b| {
         let first = match order {
             SessionOrder::State => (a.state == Activity::Idle).cmp(&(b.state == Activity::Idle)),

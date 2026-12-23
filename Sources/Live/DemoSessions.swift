@@ -8,12 +8,21 @@ enum DemoSessions {
         func agent(_ title: String, _ phase: String?, _ u: ModelUse, _ minutes: Double, quiet: Double = 0, parent: String? = nil, depth: Int = 0) -> AgentInfo {
             AgentInfo(id: title, title: title, type: "general-purpose", phase: phase, use: u, startedAt: ago(minutes), lastActivity: ago(quiet), parentID: parent, depth: depth)
         }
+        /// 已完成的代理；length 为用时
+        func done(_ title: String, _ phase: String, _ u: ModelUse, _ minutes: Double, _ length: Double) -> AgentInfo {
+            var info = agent(title, phase, u, minutes, quiet: minutes - length)
+            (info.outcome, info.endedAt) = (.done, ago(minutes - length))
+            return info
+        }
         let opus = use("claude-opus-5-6", "xhigh"), haiku = use("claude-haiku-5-5", "high"), neon = use("gemini-4-neon", "high"), codex = use("gpt-5-codex", "high")
         return Snapshot(sessions: [
             SessionInfo(id: "1", tool: .claude, pid: 4101, name: L("重构登录流程"), state: .busy, stateSince: ago(48), use: opus, ultracode: true, workflows: [
-                WorkflowInfo(id: "w1", name: "auth-review", running: [
-                    agent(L("审查：会话续期"), L("审查"), opus, 12), agent(L("审查：权限边界"), L("审查"), opus, 12), agent(L("核实：令牌过期"), L("核实"), haiku, 3), agent(L("核实：并发登录"), L("核实"), haiku, 2),
-                ], finished: 6, failed: 0, startedAt: ago(21)),
+                WorkflowInfo(id: "w1", name: "auth-review", agents: [
+                    done(L("审查：令牌签发"), L("审查"), opus, 21, 9), done(L("审查：登录表单"), L("审查"), opus, 21, 7), done(L("审查：错误处理"), L("审查"), opus, 21, 9),
+                    agent(L("审查：会话续期"), L("审查"), opus, 12), agent(L("审查：权限边界"), L("审查"), opus, 12),
+                    done(L("核实：跳转地址"), L("核实"), haiku, 12, 3), done(L("核实：密码长度"), L("核实"), haiku, 10, 4), done(L("核实：重复提交"), L("核实"), haiku, 9, 5),
+                    agent(L("核实：令牌过期"), L("核实"), haiku, 3), agent(L("核实：并发登录"), L("核实"), haiku, 2),
+                ], startedAt: ago(21)),
             ], agents: []),
             SessionInfo(id: "2", tool: .claude, pid: 4102, name: L("文档站改版"), state: .background, stateSince: ago(9), use: use("claude-sonnet-5-6", "medium"), ultracode: false, commands: 1, workflows: [], agents: [
                 agent(L("整理旧版链接"), nil, haiku, 14), agent(L("核对重定向表"), nil, haiku, 6, parent: L("整理旧版链接"), depth: 1), agent(L("检查示例代码"), nil, opus, 26, quiet: 13),

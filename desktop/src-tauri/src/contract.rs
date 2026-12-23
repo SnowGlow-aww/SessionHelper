@@ -481,6 +481,8 @@ wire! {
 names! {
     pub enum Activity { Busy, Waiting, Background, Idle, Other }
     pub enum WaitReason { Question, Permission, Other }
+    /// 代理怎样结束。Limited 为请求出错（多为达到用量上限）而停下，等待重试
+    pub enum Ending { Done, Failed, Limited }
 }
 
 wire! {
@@ -506,12 +508,16 @@ wire! {
         pub last_activity: Option<Millis>,
         pub parent: Option<String>,
         pub depth: u32,
+        /// null 为正在运行。只有 workflow 会列出已结束的代理
+        pub outcome: Option<Ending>,
+        pub ended_at: Option<Millis>,
     }
 
     pub struct Workflow {
         pub id: String,
         pub name: String,
-        pub running: Vec<Agent>,
+        /// 已启动的全部代理，按启动的次序；包括已结束的
+        pub agents: Vec<Agent>,
         pub finished: u32,
         pub failed: u32,
         /// 因请求出错停下、等待重试的

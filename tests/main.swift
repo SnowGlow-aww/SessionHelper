@@ -203,9 +203,13 @@ func flow(_ id: String) -> WorkflowInfo? { find("flows")?.workflows.first { $0.i
 check(flow("wf_live")?.running.map(\.id) == ["b", "c"], "运行中的 workflow 代理")
 check(flow("wf_live")?.name == "demo", "名称取自脚本文件")
 check(flow("wf_live")?.finished == 1 && flow("wf_live")?.failed == 1, "完成与失败计数")
+check(flow("wf_live")?.agents.map(\.outcome) == [.done, nil, nil, .failed] && flow("wf_live")?.agents.first?.title == "甲", "已结束的代理仍然列出，按启动的次序")
 check(flow("wf_live")?.running.first?.title == "乙" && flow("wf_live")?.running.first?.use.effort == "xhigh", "标签与 effort")
 append(live + "/journal.jsonl", text(["type": "result", "agentId": "b", "key": "k2"]))
 check(flow("wf_live")?.running.map(\.id) == ["c"], "journal 新增内容后更新")
+if let done = flow("wf_live")?.agents.first(where: { $0.id == "b" }) {
+    check(done.outcome == .done && done.use.effort == "xhigh" && done.endedAt == FileStamp(live + "/agent-b.jsonl")?.modified, "完成的代理保留模型与 effort，结束时间取自其记录")
+} else { check(false, "完成的代理仍在其中") }
 
 _ = run("flows", "wf_done", journal: [started("x", "k")])
 write("\(project)/flows/workflows/wf_done.json", text(["status": "killed"]))
@@ -259,6 +263,7 @@ testAntigravity()
 testDesktopCache()
 testIcons()
 testSettings()
+testSelectMenu()
 testHiddenSessions()
 await phoneTests()
 phoneFormTests()

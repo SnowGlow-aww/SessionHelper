@@ -1,5 +1,6 @@
 //! 比较相邻两次扫描，得出应当发出与应当撤回的提醒。移植自原版 `Live/Alerts.swift`。
 
+use crate::sources::running;
 use crate::contract::{Activity, Agent, AppSettings, Millis, Session, Tool, ToolOptions, WaitReason, Workflow};
 use crate::settings::matches;
 use crate::sources::Snapshot;
@@ -134,7 +135,7 @@ impl AlertTracker {
             }
             if options.workflow_finished && !muted {
                 for flow in track.workflows.iter().filter(|flow| !session.workflows.iter().any(|current| current.id == flow.id)) {
-                    alert(AlertKind::WorkflowFinished(flow.name.clone(), flow.finished + flow.running.len() as u32));
+                    alert(AlertKind::WorkflowFinished(flow.name.clone(), flow.finished + running(&flow.agents).count() as u32));
                 }
             }
             track.workflows = session.workflows.clone();
@@ -188,7 +189,7 @@ impl AlertTracker {
 
 /// 正在运行的全部代理，含各 workflow 中的
 fn agents(session: &Session) -> impl Iterator<Item = &Agent> {
-    session.agents.iter().chain(session.workflows.iter().flat_map(|flow| &flow.running))
+    session.agents.iter().chain(session.workflows.iter().flat_map(|flow| running(&flow.agents)))
 }
 
 /// 是否仍在运行。只剩监听端口的服务时视为已结束，否则启动过开发服务器的会话永远不会“结束”

@@ -269,12 +269,30 @@ final class ClaudeSource: SessionSource {
             for start in journal.starts {
                 if let log = FileStamp("\(folder)/agent-\(start.agentID).jsonl"), log.created >= earliest { logs[start.agentID] = log }
             }
-            var running: [AgentInfo] = []
-            var limited = 0
-            for start in journal.starts where !journal.finished.contains(start.agentID) && !journal.failed.contains(start.agentID) {
-                // 没有记录文件的：首次运行中为刚启动；续跑的运行中、或没有标签的，是上次停止时尚在排队、并未启动的代理。
-                if logs[start.agentID] == nil, result != nil || start.label == nil || FileStamp("\(folder)/agent-\(start.agentID).jsonl") != nil { continue }
+            var agents: [AgentInfo] = [], listed: Set<String> = []
+            for start in journal.starts where listed.insert(start.agentID).inserted {
                 let path = "\(folder)/agent-\(start.agentID)"
+                func info(_ log: FileStamp?, _ tail: TranscriptTail?, _ outcome: AgentInfo.Outcome?) -> AgentInfo {
+                    var info = agent(id: start.agentID, meta: cachedJSON(path + ".meta.json"), tail: tail, log: log)
+                    if let label = start.label, !label.isEmpty { info.title = label }
+                    info.phase = start.phase ?? info.phase
+                    info.outcome = outcome
+                    info.endedAt = outcome == nil ? nil : log?.modified
+                    return info
+                }
+                if let known = journal.settled[start.agentID] {
+                    agents.append(known)
+                    continue
+                }
+                if journal.finished.contains(start.agentID) {
+                    let log = FileStamp(path + ".jsonl"), done = info(log, log.map { tail(path + ".jsonl", $0) }, .done)
+                    journal.settled[start.agentID] = done
+                    agents.append(done)
+                    continue
+                }
+                let failed = journal.failed.contains(start.agentID)
+                // 没有记录文件的：首次运行中为刚启动；续跑的运行中、或没有标签的，是上次停止时尚在排队、并未启动的代理。
+                if !failed, logs[start.agentID] == nil, result != nil || start.label == nil || FileStamp(path + ".jsonl") != nil { continue }
                 let log = logs[start.agentID]
                 // 同一步骤已重新启动代理，且本代理在那之前就不再写入：已被取代。
                 if let log, journal.starts.contains(where: { other in
@@ -282,24 +300,11 @@ final class ClaudeSource: SessionSource {
                     return later.created > log.created && later.created >= log.modified
                 }) { continue }
                 let tail = log.map { self.tail(path + ".jsonl", $0) }
-                if tail?.interrupted == true { continue }
-                if tail?.failed == true {
-                    limited += 1
-                    continue
-                }
-                var info = agent(id: start.agentID, meta: cachedJSON(path + ".meta.json"), tail: tail, log: log)
-                if let label = start.label, !label.isEmpty { info.title = label }
-                info.phase = start.phase ?? info.phase
-                running.append(info)
+                if !failed, tail?.interrupted == true { continue }
+                agents.append(info(log, tail, failed ? .failed : tail?.failed == true ? .limited : nil))
             }
-            let current = Set(journal.starts.map(\.agentID))
             let begun = result == nil ? FileStamp(folder)?.created : logs.values.map(\.created).min()
-            return WorkflowInfo(id: run, name: workflowName(run, base: base, transcript: transcript),
-                                running: running,
-                                finished: journal.finished.intersection(current).count,
-                                failed: journal.failed.intersection(current).count,
-                                limited: limited,
-                                startedAt: begun)
+            return WorkflowInfo(id: run, name: workflowName(run, base: base, transcript: transcript), agents: agents, startedAt: begun)
         }
         .sorted { ($0.startedAt ?? .distantPast, $0.id) < ($1.startedAt ?? .distantPast, $1.id) }
     }

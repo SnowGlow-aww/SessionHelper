@@ -78,7 +78,7 @@ impl World {
     }
 
     fn running(&mut self, run: &str) -> Vec<String> {
-        ids(&self.workflow(run).unwrap().running)
+        ids(crate::sources::running(&self.workflow(run).unwrap().agents))
     }
 }
 
@@ -86,8 +86,8 @@ fn some(model: &str, effort: &str) -> (Option<String>, Option<String>) {
     (Some(model.into()), Some(effort.into()))
 }
 
-fn ids(agents: &[Agent]) -> Vec<String> {
-    agents.iter().map(|agent| agent.id.clone()).collect()
+fn ids<'a>(agents: impl IntoIterator<Item = &'a Agent>) -> Vec<String> {
+    agents.into_iter().map(|agent| agent.id.clone()).collect()
 }
 
 fn reply(model: &str, effort: Option<&str>, stop: &str) -> String {
@@ -456,9 +456,11 @@ fn workflows() {
     write(&world.project.join("flows/workflows/scripts/demo-wf_live.js"), "");
     write(&live.join("agent-b.jsonl"), reply("claude-haiku-5-5", Some("xhigh"), "tool_use"));
     let flow = world.workflow("wf_live").unwrap();
-    assert_eq!(ids(&flow.running), ["b", "c"], "运行中的 workflow 代理");
+    assert_eq!(ids(crate::sources::running(&flow.agents)), ["b", "c"], "运行中的 workflow 代理");
     assert_eq!((flow.name.as_str(), flow.finished, flow.failed), ("demo", 1, 1), "名称取自脚本文件；完成与失败计数");
-    assert_eq!((flow.running[0].title.as_str(), flow.running[0].phase.as_deref(), flow.running[0].usage.effort.as_deref()), ("乙", Some("P"), Some("xhigh")));
+    let listed: Vec<_> = flow.agents.iter().map(|agent| (agent.title.as_str(), agent.outcome)).collect();
+    assert_eq!((listed.len(), listed[0], listed[1], listed[3].1), (4, ("甲", Some(Ending::Done)), ("乙", None), Some(Ending::Failed)), "已结束的代理仍然列出，按启动的次序");
+    assert_eq!((flow.agents[1].title.as_str(), flow.agents[1].phase.as_deref(), flow.agents[1].usage.effort.as_deref()), ("乙", Some("P"), Some("xhigh")));
     assert!(flow.started_at.is_some() && flow.uses.len() == 2);
     append(&live.join("journal.jsonl"), &row(result("b", "k2", "result")));
     assert_eq!(world.running("wf_live"), ["c"], "journal 新增内容后更新");
@@ -527,7 +529,7 @@ fn repeated_steps() {
     place(&retried, "r2", &opus(), -3000, -2000);
     place(&retried, "r3", &(opus() + &failure()), -2000, -1000);
     let flow = world.workflow("wf_retry").unwrap();
-    assert_eq!((flow.running.len(), flow.limited), (0, 1), "重试完成后不再计入先前的代理，受限的代理单列");
+    assert_eq!((crate::sources::running(&flow.agents).count(), flow.limited), (0, 1), "重试完成后不再计入先前的代理，受限的代理单列");
 }
 
 // ───────────── 大文件 ─────────────

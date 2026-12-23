@@ -77,6 +77,10 @@ button.session-head:focus-visible, button.agent:focus-visible { outline-offset: 
 .flow-agents { display: grid; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); animation: panel-in 0.18s ease-out; }
 .flow-agents > div { display: grid; gap: 6px; }
 .flow-agents h3 { font-size: var(--f11); color: var(--secondary); padding-top: 2px; }
+.flow-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.flow-cells i { width: 9px; height: 9px; border-radius: 2.5px; background: var(--waiting); }
+.flow-cells i[data-outcome="running"] { background: var(--running); }
+.flow-cells i[data-outcome="done"] { background: color-mix(in srgb, var(--idle) 55%, transparent); }
 .flow-uses { display: flex; flex-wrap: wrap; gap: 6px; }
 .flow-uses > span { display: inline-flex; gap: 5px; padding: 2.5px 9px; border-radius: var(--pill); background: var(--fill); font-size: var(--f11); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .flow-uses > span > span { color: var(--secondary); }
@@ -84,6 +88,11 @@ button.session-head:focus-visible, button.agent:focus-visible { outline-offset: 
 
 .agent { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding-left: var(--indent, 0px); position: relative; border-radius: 6px; }
 .agent > .ui-icon { color: var(--secondary); width: 1.15em; height: 1.15em; }
+.agent > .ui-dot { margin: 0 2.5px; }
+.agent-end { width: 12px; flex: none; display: grid; place-items: center; color: var(--secondary); }
+.agent-end .ui-icon { width: 11px; height: 11px; }
+.agent[data-over] .agent-name { color: var(--secondary); }
+.agent[data-over="failed"] .agent-end, .agent[data-over="limited"] .agent-end { color: var(--waiting); }
 .agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .agent-quiet { flex: none; font-size: var(--f11); color: var(--waiting); white-space: nowrap; }
 .agent-use { margin-left: auto; padding-left: 8px; flex: none; display: flex; font-size: var(--f12); color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }

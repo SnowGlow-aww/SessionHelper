@@ -246,11 +246,8 @@ private struct CatalogFilterBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Select(title: L("供应商"), selection: $filter.providerID, width: 190) {
-                Text(L("全部供应商")).tag(String?.none)
-                Divider()
-                ForEach(CatalogFilter.providers(entries), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
-            }
+            Select(title: L("供应商"), selection: $filter.providerID, width: 190,
+                   choices: [Choice(value: nil, title: L("全部供应商"))] + CatalogFilter.providers(entries).enumerated().map { Choice(value: $1.id, title: $1.name, divides: $0 == 0) })
             SearchField(prompt: L("搜索模型或供应商"), text: $filter.query)
         }
     }

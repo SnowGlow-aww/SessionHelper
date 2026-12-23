@@ -5,7 +5,7 @@
 use crate::context::App;
 use crate::contract::*;
 use crate::i18n::{self, recorded};
-use crate::sources::tool_name;
+use crate::sources::{running, tool_name};
 use crate::usage::format::{self, elapsed, memory, percent};
 use crate::{t, tc, themes};
 use serde_json::{json, Map, Value};
@@ -53,8 +53,12 @@ pub fn sessions(app: &App) -> Value {
             item["phase"] = json!(phase);
         }
         let quiet = i64::from(options.quiet_minutes) * 60_000;
-        if let Some(last) = agent.last_activity.filter(|last| quiet > 0 && now - last > quiet) {
+        if let Some(last) = agent.last_activity.filter(|last| agent.outcome.is_none() && quiet > 0 && now - last > quiet) {
             item["quiet"] = json!(elapsed(Some(last), now));
+        }
+        if let Some(outcome) = agent.outcome {
+            item["outcome"] = json!(outcome);
+            item["took"] = json!(elapsed(agent.started_at, agent.ended_at.unwrap_or(now)));
         }
         item
     };
@@ -78,8 +82,8 @@ pub fn sessions(app: &App) -> Value {
             });
         }
         item["workflows"] = session.workflows.iter().map(|flow| json!({
-            "id": flow.id, "name": flow.name, "running": flow.running.len(), "finished": flow.finished, "failed": flow.failed, "limited": flow.limited, "since": seconds(flow.started_at),
-            "uses": tally(&flow.uses), "agents": flow.running.iter().map(agent).collect::<Vec<_>>(),
+            "id": flow.id, "name": flow.name, "running": running(&flow.agents).count(), "finished": flow.finished, "failed": flow.failed, "limited": flow.limited, "since": seconds(flow.started_at),
+            "uses": tally(&flow.uses), "agents": flow.agents.iter().map(agent).collect::<Vec<_>>(),
         })).collect();
         let cloud = if options.show_cloud { session.cloud.as_slice() } else { &[] };
         item["cloud"] = cloud.iter().map(|task| json!({

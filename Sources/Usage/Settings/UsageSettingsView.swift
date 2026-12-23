@@ -276,15 +276,11 @@ private struct DisplaySection: View {
         Section(L("显示")) {
             LabeledContent(L("币种")) {
                 // 英文的币种名称较长
-                Select(title: L("币种"), selection: $store.settings.currency, width: Language.current == .english ? 200 : 150) {
-                    ForEach(DisplayCurrency.allCases) { Text($0.settingLabel).tag($0) }
-                }
+                Select(title: L("币种"), selection: $store.settings.currency, width: Language.current == .english ? 200 : 150, choices: DisplayCurrency.allCases.map { Choice(value: $0, title: $0.settingLabel) })
             }
             .onChange(of: store.settings.currency) { model.refreshRatesIfDue(store) }
             if store.settings.currency != .USD {
-                ChoiceRow(L("汇率来源"), selection: $store.settings.rateSource) {
-                    ForEach(RateSource.allCases, id: \.self) { Text($0.settingLabel).tag($0) }
-                }
+                ChoiceRow(L("汇率来源"), selection: $store.settings.rateSource, RateSource.allCases, \.settingLabel)
                 .onChange(of: store.settings.rateSource) {
                     model.ratesFailed = false
                     model.refreshRatesIfDue(store)
@@ -301,9 +297,7 @@ private struct DisplaySection: View {
                 Text(L("面板今日用量"))
                 Text(L("显示在菜单栏面板的标题旁，最多选择 \(TodayItem.limit) 项；全部取消时不显示。"))
             }
-            ChoiceRow(L("趋势图样式"), selection: $store.settings.trendChart) {
-                ForEach(TrendChartType.allCases, id: \.self) { Text($0.settingLabel).tag($0) }
-            }
+            ChoiceRow(L("趋势图样式"), selection: $store.settings.trendChart, TrendChartType.allCases, \.settingLabel)
         }
     }
 

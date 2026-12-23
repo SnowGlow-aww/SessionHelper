@@ -22,7 +22,7 @@ use super::{last_component, model_use, wait_reason, Source, DRIFT};
 use crate::contract::*;
 use crate::sys::{Processes, System};
 use crate::{files, i18n, recorded, t};
-use records::{Journal, Tail, Transcript};
+use records::{Journal, Start, Tail, Transcript};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -387,7 +387,21 @@ impl ClaudeSource {
             last_activity: log.map(|(_, stamp)| stamp.modified.max(tail.and_then(|tail| tail.last).unwrap_or_default())),
             parent: None,
             depth: 0,
+            outcome: None,
+            ended_at: None,
         }
+    }
+
+    /// workflow 中的一个代理。名称与阶段以 journal 中的为准
+    fn step(&mut self, folder: &Path, start: &Start, tail: Option<&Tail>, log: Option<(&Path, &Stamp)>, outcome: Option<Ending>) -> Agent {
+        let meta = self.object(&folder.join(format!("agent-{}.meta.json", start.agent)));
+        let mut agent = self.agent(&start.agent, meta.as_deref(), tail, log);
+        if let Some(label) = start.label.as_ref().filter(|label| !label.is_empty()) {
+            agent.title = label.clone();
+        }
+        agent.phase = start.phase.clone().or(agent.phase);
+        agent.ended_at = outcome.and(log).map(|(_, stamp)| stamp.modified);
+        Agent { outcome, ..agent }
     }
 
     /// 记录的创建时间。文件系统没有这一项时，取其中最早标明的时刻
@@ -458,11 +472,27 @@ impl ClaudeSource {
                 left.insert(start.agent.as_str());
             }
         }
-        let (mut running, mut limited) = (vec![], 0);
-        for start in journal.starts.iter().filter(|start| !journal.finished.contains(&start.agent) && !journal.failed.contains(&start.agent)) {
-            let known = logs.get(start.agent.as_str());
+        let (mut agents, mut settled, mut listed) = (vec![], vec![], HashSet::new());
+        for start in &journal.starts {
+            if !listed.insert(start.agent.as_str()) {
+                continue;
+            }
+            if let Some(known) = journal.settled.get(&start.agent) {
+                agents.push(known.clone());
+                continue;
+            }
+            let path = log(&start.agent);
+            if journal.finished.contains(&start.agent) {
+                let stamp = Stamp::of(&path);
+                let tail = stamp.as_ref().map(|stamp| self.tail(&path, stamp));
+                let done = self.step(folder, start, tail.as_ref(), stamp.as_ref().map(|stamp| (path.as_path(), stamp)), Some(Ending::Done));
+                settled.push(done.clone());
+                agents.push(done);
+                continue;
+            }
+            let (known, failed) = (logs.get(start.agent.as_str()), journal.failed.contains(&start.agent));
             // 没有记录文件的：首次运行中为刚启动；续跑的运行中，或没有标签的，是上次停止时尚在排队、并未启动的代理
-            if known.is_none() && (result.is_some() || start.label.is_none() || left.contains(start.agent.as_str())) {
+            if !failed && known.is_none() && (result.is_some() || start.label.is_none() || left.contains(start.agent.as_str())) {
                 continue;
             }
             // 同一步骤已重新启动代理，且本代理在那之前就不再写入：已被取代
@@ -472,25 +502,14 @@ impl ClaudeSource {
             if replaced {
                 continue;
             }
-            let path = log(&start.agent);
             let tail = known.map(|(stamp, _)| self.tail(&path, stamp));
-            if tail.as_ref().is_some_and(|tail| tail.interrupted) {
+            if !failed && tail.as_ref().is_some_and(|tail| tail.interrupted) {
                 continue;
             }
-            if tail.as_ref().is_some_and(|tail| tail.failed) {
-                limited += 1;
-                continue;
-            }
-            let meta = self.object(&folder.join(format!("agent-{}.meta.json", start.agent)));
-            let mut agent = self.agent(&start.agent, meta.as_deref(), tail.as_ref(), known.map(|(stamp, _)| (path.as_path(), stamp)));
-            if let Some(label) = start.label.as_ref().filter(|label| !label.is_empty()) {
-                agent.title = label.clone();
-            }
-            agent.phase = start.phase.clone().or(agent.phase);
-            running.push(agent);
+            let outcome = if failed { Some(Ending::Failed) } else { tail.as_ref().filter(|tail| tail.failed).map(|_| Ending::Limited) };
+            agents.push(self.step(folder, start, tail.as_ref(), known.map(|(stamp, _)| (path.as_path(), stamp)), outcome));
         }
-        let current: HashSet<&String> = journal.starts.iter().map(|start| &start.agent).collect();
-        let count = |all: &HashSet<String>| all.iter().filter(|agent| current.contains(agent)).count() as u32;
+        let count = |outcome| agents.iter().filter(|agent: &&Agent| agent.outcome == Some(outcome)).count() as u32;
         let first = logs.values().map(|(_, begun)| *begun).min();
         let started_at = match result {
             None => Stamp::of(folder).and_then(|stamp| stamp.created).or(first),
@@ -499,13 +518,14 @@ impl ClaudeSource {
         let workflow = Workflow {
             id: run.into(),
             name: self.workflow_name(run, base, transcript),
-            uses: super::tally(&running),
-            finished: count(&journal.finished),
-            failed: count(&journal.failed),
-            running,
-            limited,
+            uses: super::tally(super::running(&agents)),
+            finished: count(Ending::Done),
+            failed: count(Ending::Failed),
+            limited: count(Ending::Limited),
+            agents,
             started_at,
         };
+        journal.settled.extend(settled.into_iter().map(|agent| (agent.id.clone(), agent)));
         self.journals.insert(folder.into(), journal);
         Some(workflow)
     }

@@ -49,7 +49,7 @@ fn moments_follow_the_clock() {
     let sessions = sessions();
     let since = sessions.sessions[0].state_since.unwrap();
     assert!((now() - since - 48 * 60_000).abs() < 5000, "{since}");
-    let agents = sessions.sessions.iter().flat_map(|session| session.agents.iter().chain(session.workflows.iter().flat_map(|flow| &flow.running)));
+    let agents = sessions.sessions.iter().flat_map(|session| session.agents.iter().chain(session.workflows.iter().flat_map(|flow| crate::sources::running(&flow.agents))));
     assert_eq!(tally(agents), sessions.summary.uses);
     // 以天分段的，起点仍是本地的零点（夏令时前后可能相差一小时）
     let query = UsageQuery { range: UsageRange::Week, app: None, session: None, metric: UsageMetric::Cost, compact: false };

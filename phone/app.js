@@ -65,6 +65,7 @@ const glyphs = {
   plus: ["M12 6v12", "M6 12h12"],
   minus: ["M6 12h12"],
   check: ["M5.500 12.500l4.300 4.300L18.500 8"],
+  close: ["M7 7l10 10M17 7L7 17"],
   cloud: ["M7.500 18a4 4 0 0 1-.6-7.950A5.300 5.300 0 0 1 17.200 9.400 4.300 4.300 0 0 1 17 18z"],
   info: ["M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z", "M12 11.300v4.200", "M12 8.300v.01"],
 };
@@ -178,8 +179,10 @@ function tally(agents) {
 
 // 会话
 
-const agent = (key, a) => h("div", { class: "leaf", "data-id": `${key}/${a.id}`, vars: { "--depth": Math.min(a.depth || 0, 4) || null } },
-  h("div", { class: "main" }, dot(a.color), h("span", { class: "name" }, a.title), h("span", { class: "right" }, clock(a.since) || T("运行中"))), facts(a.model, a.effort, !a.title.startsWith(a.phase) && a.phase, a.quiet && h("span", { class: "warn" }, T("{time}无输出", { time: a.quiet }))));
+/// 已结束的代理：完成为对勾，失败与受限为警示色的叉
+const ending = (outcome) => h("span", { class: `end ${outcome}`, role: "img", "aria-label": T(outcome === "done" ? "已完成" : outcome === "failed" ? "失败" : "受限") }, glyph(outcome === "done" ? "check" : "close"));
+const agent = (key, a) => h("div", { class: `leaf ${a.outcome ? "over" : ""}`, "data-id": `${key}/${a.id}`, vars: { "--depth": Math.min(a.depth || 0, 4) || null } },
+  h("div", { class: "main" }, a.outcome ? ending(a.outcome) : dot(a.color), h("span", { class: "name" }, a.title), h("span", { class: "right num" }, a.outcome ? [a.outcome !== "done" && T(a.outcome === "failed" ? "失败" : "受限"), a.took] : clock(a.since) || T("运行中"))), facts(a.model, a.effort, !a.title.startsWith(a.phase) && a.phase, a.quiet && h("span", { class: "warn" }, T("{time}无输出", { time: a.quiet }))));
 /// 代理很多时先列出几个
 function crowd(key, agents) {
   const id = `${key}/rest`, open = state.open.has(id), many = agents.length > 7;
@@ -187,8 +190,9 @@ function crowd(key, agents) {
 }
 const ended = (w) => w.finished + w.failed + w.limited;
 /// 一个 workflow 的进度，常驻于会话之下
-const progress = (w) => h("span", { class: "flow" }, h("span", { class: "main" }, h("span", { class: "name" }, w.name), h("span", { class: "right num", "aria-label": T("已结束 {done} 个，共 {total} 个", { done: ended(w), total: ended(w) + w.running }) }, w.failed > 0 && h("span", { class: "warn" }, T("失败 {n}", { n: w.failed })), w.limited > 0 && h("span", { class: "warn" }, T("受限 {n}", { n: w.limited })), clock(w.since), `${ended(w)} / ${ended(w) + w.running}`)), track(ended(w) / Math.max(1, ended(w) + w.running)), crew(w.uses?.length ? w.uses : tally(w.agents)));
-const workflow = (w, titled) => [titled && h("p", { class: "caption" }, w.name), crowd(w.id, w.agents)];
+const progress = (w) => h("span", { class: "flow" }, h("span", { class: "main" }, h("span", { class: "name" }, w.name), h("span", { class: "right num", "aria-label": T("已结束 {done} 个，共 {total} 个", { done: ended(w), total: ended(w) + w.running }) }, w.failed > 0 && h("span", { class: "warn" }, T("失败 {n}", { n: w.failed })), w.limited > 0 && h("span", { class: "warn" }, T("受限 {n}", { n: w.limited })), clock(w.since), `${ended(w)} / ${ended(w) + w.running}`)), track(ended(w) / Math.max(1, ended(w) + w.running)), crew(w.uses?.length ? w.uses : tally(w.agents.filter((a) => !a.outcome))));
+/// 正在运行的在前，已结束的在后，最近结束的在先
+const workflow = (w, titled) => [titled && h("p", { class: "caption" }, w.name), crowd(w.id, [...w.agents.filter((a) => !a.outcome), ...w.agents.filter((a) => a.outcome).reverse()])];
 const cloud = (c) => h("div", { class: "leaf" }, h("a", { href: c.link || null, rel: "noreferrer", target: "_blank" }, glyph("cloud"), h("span", { class: "name" }, c.title), h("span", { class: "right" }, T(c.label || "云端"))));
 
 /// 只用一种工具时，图标没有区分的作用，不显示

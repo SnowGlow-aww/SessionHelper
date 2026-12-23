@@ -135,7 +135,11 @@
       "antigravity": false,
       "claude": true,
       "claudeFolder": "D:\\工作\\.claude",
-      "codex": true
+      "codex": true,
+      "dsh": true,
+      "grokbuild": true,
+      "opencode": true,
+      "pi": true
     },
     "watch": {
       "cpu": "lowerPriority",

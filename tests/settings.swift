@@ -60,6 +60,16 @@ func testSettings() {
     check(Theme.builtIn[0].title == "冷灰" && AppSettings.BackupSchedule.off.title == "关闭" && unitLabel(L("份"), 1) == "份", "中文界面的文字不变")
 }
 
+/// 下拉菜单的各项：文字、对勾与分隔线，点选后得到其序号
+@MainActor func testSelectMenu() {
+    let select = SelectMenu(), menu = select.make([("柱形图", false), ("曲线面积图", false), ("其他", true)], chosen: 1)
+    check(menu.items.map(\.title) == ["柱形图", "曲线面积图", "", "其他"] && menu.items.map(\.isSeparatorItem) == [false, false, true, false], "每个选项恰有一行")
+    check(menu.items.map(\.state) == [.off, .on, .off, .off] && menu.items.allSatisfy { $0.isSeparatorItem || $0.isEnabled }, "只有当前的一项带对勾")
+    let last = menu.items[3]
+    _ = (last.target as? NSObject)?.perform(last.action, with: last)
+    check(select.picked == 2 && menu.items.map(\.state) == [.off, .on, .off, .off], "点选后得到该项，菜单本身不变")
+}
+
 func testBackup() {
     let base = NSTemporaryDirectory() + "sessionhelper-tests-\(getpid())/backup"
     let data = base + "/data", cloud = base + "/cloud/SessionHelper"

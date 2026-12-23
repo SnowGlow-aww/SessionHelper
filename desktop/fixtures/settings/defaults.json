@@ -100,7 +100,11 @@
       "antigravity" : true,
       "claude" : true,
       "claudeFolder" : "",
-      "codex" : true
+      "codex" : true,
+      "dsh" : true,
+      "grokbuild" : true,
+      "opencode" : true,
+      "pi" : true
     },
     "watch" : {
       "cpu" : "notify",

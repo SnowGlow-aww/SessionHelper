@@ -3,39 +3,39 @@
     {
       "label" : "00:00",
       "texts" : [
-        "1.79M",
-        "967K",
+        "3.55M",
+        "1.82M",
+        "260K",
         "0",
-        "0",
-        "173K"
+        "0"
       ],
-      "title" : "Dec 22, 00:00",
-      "total" : "2,934,421",
+      "title" : "Dec 23, 00:00",
+      "total" : "5,629,194",
       "values" : [
-        1793721,
-        967332,
+        3548416,
+        1820474,
+        260304,
         0,
-        0,
-        173368
+        0
       ]
     },
     {
       "label" : "01:00",
       "texts" : [
-        "2.35M",
-        "1.5M",
-        "240K",
-        "302K",
-        "86.6K"
+        "2.18M",
+        "1.2M",
+        "86.5K",
+        "361K",
+        "201K"
       ],
-      "title" : "Dec 22, 01:00",
-      "total" : "4,487,064",
+      "title" : "Dec 23, 01:00",
+      "total" : "4,035,549",
       "values" : [
-        2353508,
-        1504421,
-        240418,
-        302142,
-        86575
+        2183944,
+        1202826,
+        86542,
+        360897,
+        201340
       ]
     },
     {
@@ -47,7 +47,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 02:00",
+      "title" : "Dec 23, 02:00",
       "total" : "0",
       "values" : [
         0,
@@ -66,7 +66,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 03:00",
+      "title" : "Dec 23, 03:00",
       "total" : "0",
       "values" : [
         0,
@@ -85,7 +85,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 04:00",
+      "title" : "Dec 23, 04:00",
       "total" : "0",
       "values" : [
         0,
@@ -104,7 +104,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 05:00",
+      "title" : "Dec 23, 05:00",
       "total" : "0",
       "values" : [
         0,
@@ -123,7 +123,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 06:00",
+      "title" : "Dec 23, 06:00",
       "total" : "0",
       "values" : [
         0,
@@ -142,7 +142,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 07:00",
+      "title" : "Dec 23, 07:00",
       "total" : "0",
       "values" : [
         0,
@@ -161,7 +161,7 @@
         "0",
         "0"
       ],
-      "title" : "Dec 22, 08:00",
+      "title" : "Dec 23, 08:00",
       "total" : "0",
       "values" : [
         0,
@@ -174,172 +174,172 @@
     {
       "label" : "09:00",
       "texts" : [
-        "2.18M",
-        "1.2M",
-        "361K",
-        "201K",
-        "86.5K"
+        "1.13M",
+        "1.51M",
+        "86.6K",
+        "602K",
+        "302K"
       ],
-      "title" : "Dec 22, 09:00",
-      "total" : "4,035,549",
+      "title" : "Dec 23, 09:00",
+      "total" : "3,623,173",
       "values" : [
-        2183944,
-        1202826,
-        360897,
-        201340,
-        86542
+        1125658,
+        1506132,
+        86576,
+        602395,
+        302412
       ]
     },
     {
       "label" : "10:00",
       "texts" : [
-        "2.28M",
-        "207K",
-        "361K",
-        "0",
-        "260K"
+        "3.31M",
+        "1.25M",
+        "298K",
+        "197K",
+        "192K"
       ],
-      "title" : "Dec 22, 10:00",
-      "total" : "3,105,789",
+      "title" : "Dec 23, 10:00",
+      "total" : "5,246,255",
       "values" : [
-        2278183,
-        206516,
-        360906,
-        0,
-        260184
+        3308233,
+        1251320,
+        297678,
+        196730,
+        192294
       ]
     },
     {
       "label" : "11:00",
       "texts" : [
-        "2.02M",
-        "613K",
-        "361K",
-        "0",
-        "86.6K"
+        "4.63M",
+        "2.08M",
+        "397K",
+        "295K",
+        "192K"
       ],
-      "title" : "Dec 22, 11:00",
-      "total" : "3,076,609",
+      "title" : "Dec 23, 11:00",
+      "total" : "7,585,833",
       "values" : [
-        2016544,
-        612605,
-        360888,
-        0,
-        86572
+        4625596,
+        2075360,
+        397260,
+        295425,
+        192192
       ]
     },
     {
       "label" : "12:00",
       "texts" : [
-        "2.47M",
-        "1.66M",
-        "240K",
+        "3.61M",
+        "1.2M",
+        "397K",
         "0",
-        "0"
+        "192K"
       ],
-      "title" : "Dec 22, 12:00",
-      "total" : "4,368,560",
+      "title" : "Dec 23, 12:00",
+      "total" : "5,392,140",
       "values" : [
-        2467622,
-        1660538,
-        240400,
+        3606391,
+        1196087,
+        397288,
         0,
-        0
+        192374
       ]
     },
     {
       "label" : "13:00",
       "texts" : [
-        "710K",
-        "1.7M",
-        "0",
-        "101K",
-        "86.5K"
+        "3.69M",
+        "993K",
+        "397K",
+        "98.3K",
+        "0"
       ],
-      "title" : "Dec 22, 13:00",
-      "total" : "2,600,726",
+      "title" : "Dec 23, 13:00",
+      "total" : "5,178,545",
       "values" : [
-        709543,
-        1704103,
-        0,
-        100557,
-        86523
+        3690392,
+        992503,
+        397356,
+        98294,
+        0
       ]
     },
     {
       "label" : "14:00",
       "texts" : [
-        "2.76M",
-        "2.25M",
-        "482K",
-        "101K",
-        "86.6K"
+        "1.24M",
+        "85.8K",
+        "298K",
+        "0",
+        "77.6K"
       ],
-      "title" : "Dec 22, 14:00",
-      "total" : "5,685,772",
+      "title" : "Dec 23, 14:00",
+      "total" : "1,699,122",
       "values" : [
-        2762812,
-        2254150,
-        481736,
-        100501,
-        86573
+        1238034,
+        85794,
+        297678,
+        0,
+        77616
       ]
     },
     {
       "label" : "15:00",
       "texts" : [
-        "1.53M",
-        "527K",
-        "482K",
-        "302K",
-        "173K"
+        "2.79M",
+        "930K",
+        "0",
+        "0",
+        "0"
       ],
-      "title" : "Dec 22, 15:00",
-      "total" : "3,018,722",
+      "title" : "Dec 23, 15:00",
+      "total" : "3,723,885",
       "values" : [
-        1534212,
-        527303,
-        481544,
-        302283,
-        173380
+        2793730,
+        930155,
+        0,
+        0,
+        0
       ]
     },
     {
       "label" : "16:00",
       "texts" : [
-        "3.12M",
-        "1.3M",
-        "120K",
-        "302K",
-        "173K"
+        "2.53M",
+        "1.64M",
+        "298K",
+        "295K",
+        "115K"
       ],
-      "title" : "Dec 22, 16:00",
-      "total" : "5,008,005",
+      "title" : "Dec 23, 16:00",
+      "total" : "4,868,827",
       "values" : [
-        3115933,
-        1296486,
-        120141,
-        302247,
-        173198
+        2525652,
+        1635076,
+        297801,
+        295410,
+        114888
       ]
     },
     {
       "label" : "17:00",
       "texts" : [
-        "1.13M",
-        "1.51M",
-        "602K",
-        "302K",
-        "86.6K"
+        "1.33M",
+        "938K",
+        "0",
+        "98.2K",
+        "77.6K"
       ],
-      "title" : "Dec 22, 17:00",
-      "total" : "3,623,173",
+      "title" : "Dec 23, 17:00",
+      "total" : "2,441,817",
       "values" : [
-        1125658,
-        1506132,
-        602395,
-        302412,
-        86576
+        1327852,
+        938160,
+        0,
+        98222,
+        77583
       ]
     }
   ],
@@ -364,21 +364,21 @@
         "#5fb7a4",
         "#6cc4b1"
       ],
-      "name" : "Gemini 4 Neon"
+      "name" : "GPT-5 Codex"
     },
     {
       "color" : [
         "#cd9a50",
         "#daa75c"
       ],
-      "name" : "Sonnet 5.6"
+      "name" : "Gemini 4 Neon"
     },
     {
       "color" : [
         "#95a7ba",
         "#a1b3c7"
       ],
-      "name" : "GPT-5 Codex"
+      "name" : "Sonnet 5.6"
     }
   ],
   "layered" : true,
@@ -388,40 +388,40 @@
         "#ce8cb9",
         "#d69cc3"
       ],
-      "cost" : "$18.00",
+      "cost" : "$23.47",
       "efforts" : [
         {
-          "cost" : "$12.80",
+          "cost" : "$19.74",
           "first" : "≈2.1 s",
-          "hitRate" : "97.4%",
+          "hitRate" : "97.7%",
           "known" : true,
           "name" : "xhigh",
-          "requests" : "167",
-          "share" : "37.6%",
+          "requests" : "236",
+          "share" : "51.3%",
           "speed" : "≈63",
-          "tokens" : "15.8M"
+          "tokens" : "25.4M"
         },
         {
-          "cost" : "$5.20",
+          "cost" : "$3.74",
           "first" : "≈1.4 s",
-          "hitRate" : "97.6%",
+          "hitRate" : "97.5%",
           "known" : true,
           "name" : "high",
-          "requests" : "63",
-          "share" : "15.6%",
+          "requests" : "47",
+          "share" : "9.3%",
           "speed" : "≈67",
-          "tokens" : "6.56M"
+          "tokens" : "4.6M"
         }
       ],
-      "first" : "≈1.9 s",
-      "hitRate" : "97.5%",
+      "first" : "≈2.0 s",
+      "hitRate" : "97.7%",
       "id" : "claude|claude-opus-5-6",
       "look" : "color",
       "name" : "Opus 5.6",
-      "requests" : "230",
-      "share" : "53.3%",
-      "speed" : "≈64",
-      "tokens" : "22.3M",
+      "requests" : "283",
+      "share" : "60.6%",
+      "speed" : "≈63",
+      "tokens" : "30M",
       "tool" : "claude"
     },
     {
@@ -429,18 +429,18 @@
         "#a497ea",
         "#b0a3f8"
       ],
-      "cost" : "$2.08",
+      "cost" : "$2.10",
       "efforts" : [
         {
-          "cost" : "$2.08",
+          "cost" : "$2.10",
           "first" : "≈1.4 s",
           "hitRate" : "97.7%",
           "known" : true,
           "name" : "high",
           "requests" : "125",
-          "share" : "32.0%",
+          "share" : "27.6%",
           "speed" : "≈59",
-          "tokens" : "13.4M"
+          "tokens" : "13.6M"
         }
       ],
       "first" : "≈1.4 s",
@@ -449,9 +449,9 @@
       "look" : "color",
       "name" : "Haiku 5.5",
       "requests" : "125",
-      "share" : "32.0%",
+      "share" : "27.6%",
       "speed" : "≈59",
-      "tokens" : "13.4M",
+      "tokens" : "13.6M",
       "tool" : "claude"
     },
     {
@@ -459,112 +459,112 @@
         "#5fb7a4",
         "#6cc4b1"
       ],
-      "cost" : "$1.00",
+      "cost" : "$0.57",
       "efforts" : [
         {
-          "cost" : "$1.00",
-          "first" : "≈2.3 s",
-          "hitRate" : "97.9%",
+          "cost" : "$0.57",
+          "first" : "≈1.6 s",
+          "hitRate" : "97.4%",
           "known" : true,
           "name" : "high",
-          "requests" : "27",
-          "share" : "7.7%",
-          "speed" : "≈63",
-          "tokens" : "3.25M"
+          "requests" : "26",
+          "share" : "5.1%",
+          "speed" : "≈91",
+          "tokens" : "2.52M"
         }
       ],
-      "first" : "≈2.3 s",
-      "hitRate" : "97.9%",
-      "id" : "agy|gemini-4-neon",
-      "look" : "color",
-      "name" : "Gemini 4 Neon",
-      "requests" : "27",
-      "share" : "7.7%",
-      "speed" : "≈63",
-      "tokens" : "3.25M",
-      "tool" : "agy"
+      "first" : "≈1.6 s",
+      "hitRate" : "97.4%",
+      "id" : "codex|gpt-5-codex",
+      "look" : "mono",
+      "name" : "GPT-5 Codex",
+      "requests" : "26",
+      "share" : "5.1%",
+      "speed" : "≈91",
+      "tokens" : "2.52M",
+      "tool" : "codex"
     },
     {
       "color" : [
         "#cd9a50",
         "#daa75c"
       ],
-      "cost" : "$0.78",
+      "cost" : "$0.63",
       "efforts" : [
         {
-          "cost" : "$0.78",
-          "first" : "≈1.6 s",
-          "hitRate" : "97.5%",
+          "cost" : "$0.63",
+          "first" : "≈2.3 s",
+          "hitRate" : "97.7%",
           "known" : true,
-          "name" : "medium",
-          "requests" : "16",
-          "share" : "3.8%",
-          "speed" : "≈67",
-          "tokens" : "1.61M"
+          "name" : "high",
+          "requests" : "18",
+          "share" : "3.9%",
+          "speed" : "≈63",
+          "tokens" : "1.95M"
         }
       ],
-      "first" : "≈1.6 s",
-      "hitRate" : "97.5%",
-      "id" : "claude|claude-sonnet-5-6",
+      "first" : "≈2.3 s",
+      "hitRate" : "97.7%",
+      "id" : "agy|gemini-4-neon",
       "look" : "color",
-      "name" : "Sonnet 5.6",
-      "requests" : "16",
-      "share" : "3.8%",
-      "speed" : "≈67",
-      "tokens" : "1.61M",
-      "tool" : "claude"
+      "name" : "Gemini 4 Neon",
+      "requests" : "18",
+      "share" : "3.9%",
+      "speed" : "≈63",
+      "tokens" : "1.95M",
+      "tool" : "agy"
     },
     {
       "color" : [
         "#95a7ba",
         "#a1b3c7"
       ],
-      "cost" : "$0.30",
+      "cost" : "$0.66",
       "efforts" : [
         {
-          "cost" : "$0.30",
+          "cost" : "$0.66",
           "first" : "≈1.6 s",
-          "hitRate" : "97.1%",
+          "hitRate" : "97.4%",
           "known" : true,
-          "name" : "high",
-          "requests" : "15",
-          "share" : "3.1%",
-          "speed" : "≈91",
-          "tokens" : "1.3M"
+          "name" : "medium",
+          "requests" : "14",
+          "share" : "2.7%",
+          "speed" : "≈67",
+          "tokens" : "1.35M"
         }
       ],
       "first" : "≈1.6 s",
-      "hitRate" : "97.1%",
-      "id" : "codex|gpt-5-codex",
-      "look" : "mono",
-      "name" : "GPT-5 Codex",
-      "requests" : "15",
-      "share" : "3.1%",
-      "speed" : "≈91",
-      "tokens" : "1.3M",
-      "tool" : "codex"
+      "hitRate" : "97.4%",
+      "id" : "claude|claude-sonnet-5-6",
+      "look" : "color",
+      "name" : "Sonnet 5.6",
+      "requests" : "14",
+      "share" : "2.7%",
+      "speed" : "≈67",
+      "tokens" : "1.35M",
+      "tool" : "claude"
     }
   ],
   "parts" : [
     [
       "New Input",
-      "24.8K"
+      "28K"
     ],
     [
       "Output",
-      "262K"
+      "299K"
     ],
     [
       "Cache Writes",
-      "991K"
+      "1.12M"
     ],
     [
       "Cache Hits",
-      "40.7M"
+      "48M"
     ],
     [
       "Cost / Req",
-      "$0.054"
+      "$0.059"
     ],
     [
       "Duration",
@@ -577,34 +577,34 @@
       "value" : 0
     },
     {
-      "label" : "3M",
-      "value" : 3000000
+      "label" : "4M",
+      "value" : 4000000
     },
     {
-      "label" : "6M",
-      "value" : 6000000
+      "label" : "8M",
+      "value" : 8000000
     }
   ],
   "tiles" : [
     {
-      "detail" : "Output 262K",
+      "detail" : "Output 299K",
       "title" : "Tokens",
-      "value" : "41.9M"
+      "value" : "49.4M"
     },
     {
-      "detail" : "Avg $0.054",
+      "detail" : "Avg $0.059",
       "title" : "Cost",
-      "value" : "$22.16"
+      "value" : "$27.43"
     },
     {
       "detail" : "Avg ≈11 s",
       "title" : "Requests",
-      "value" : "413"
+      "value" : "466"
     },
     {
-      "detail" : "40.7M cached",
+      "detail" : "48M cached",
       "title" : "Cache Hit Rate",
-      "value" : "97.6%"
+      "value" : "97.7%"
     },
     {
       "detail" : "Output speed",

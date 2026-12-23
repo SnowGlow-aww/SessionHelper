@@ -700,7 +700,7 @@
         },
         {
           "title": "工具",
-          "note": "目录留空时使用默认位置；Codex 与 Antigravity 的目录自动识别。只读取，不修改其中任何内容。",
+          "note": "目录留空时使用默认位置，其他工具的目录自动识别。只读取，不修改其中任何内容。用过后自动列出：OpenCode、Pi、DeepSeek Harness、Grok Build。",
           "items": [
             {
               "path": "tools.claude",

@@ -123,6 +123,8 @@ final class Journal {
     private(set) var starts: [Start] = []
     private(set) var finished: Set<String> = []
     private(set) var failed: Set<String> = []
+    /// 已结束的代理。其记录不再改变，不必再读
+    var settled: [String: AgentInfo] = [:]
 
     private var offset: UInt64 = 0
     private var inode: UInt64?
@@ -134,6 +136,7 @@ final class Journal {
             starts = []
             finished = []
             failed = []
+            settled = [:]
         }
         guard stamp.size > offset, let data = Files.read(path, from: offset, to: stamp.size) else { return }
         let (lines, consumed) = data.completeLines()

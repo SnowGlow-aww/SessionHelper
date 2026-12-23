@@ -2,6 +2,7 @@
   "fields" : [
     "at",
     "startedAt",
+    "endedAt",
     "lastActivity",
     "stateSince",
     "endsAt",
@@ -16,6 +17,6 @@
     "lastUsed",
     "last"
   ],
-  "now" : 1797982701487,
-  "offset" : -21600000
+  "now" : 1798011360754,
+  "offset" : 36000000
 }

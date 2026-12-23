@@ -275,24 +275,20 @@ struct Badge: View {
 }
 
 /// 下拉选择：浅色底，字号随设置变化。
-struct Select<Value: Hashable, Options: View>: View {
+struct Select<Value: Hashable>: View {
     var title: String
     @Binding var selection: Value
     /// 固定宽度；nil 为随内容
     var width: CGFloat?
-    @ViewBuilder var options: () -> Options
+    var choices: [Choice<Value>]
+    @StateObject private var menu = SelectMenu()
     @Environment(\.tones) private var tones
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        Menu {
-            Picker(title, selection: $selection, content: options).pickerStyle(.inline).labelsHidden()
-        } label: {
+        Button(action: open) {
             HStack(spacing: 8) {
-                Group(subviews: options()) { parts in
-                    if let current = parts.first(where: { $0.containerValues.tag(for: Value.self) == selection }) { current }
-                }
-                .lineLimit(1)
+                Text(choices.first { $0.value == selection }?.title ?? "").lineLimit(1)
                 if width != nil { Spacer(minLength: 0) }
                 Image(systemName: "chevron.down").font(Layout.font(8, .semibold)).foregroundStyle(.muted).accessibilityHidden(true)
             }
@@ -302,12 +298,78 @@ struct Select<Value: Hashable, Options: View>: View {
             .frame(width: width.map { Layout.size($0) }, height: Layout.size(26))
             .contentShape(Rectangle())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .background(tones.inner.fill(tones.fill))
+        .overlay { SelectAnchor(menu: menu, press: enabled ? open : nil) }
         .opacity(enabled ? 1 : 0.45)
         .fixedSize()
-        // 名称之后接着读出当前的选择
-        .accessibilityLabel { current in Text(title); current }
+        .accessibilityRepresentation {
+            Picker(title, selection: $selection) { ForEach(choices, id: \.value) { Text($0.title).tag($0.value) } }.disabled(!enabled)
+        }
+    }
+
+    private func open() {
+        guard let picked = menu.pick(choices.map { ($0.title, $0.divides) }, chosen: choices.firstIndex { $0.value == selection }), choices.indices.contains(picked) else { return }
+        selection = choices[picked].value
+    }
+}
+
+/// 下拉菜单的一项；divides 为在其上方加一条分隔线。
+struct Choice<Value: Hashable> {
+    var value: Value
+    var title: String
+    var divides = false
+}
+
+/// 菜单由应用自己建立，收起之后才更改选择：SwiftUI 的菜单会在收起的动画中随选择重建各项，一时出现空行与两个对勾。
+@MainActor
+final class SelectMenu: NSObject, ObservableObject {
+    fileprivate weak var anchor: NSView?
+    /// 上次点选的序号
+    private(set) var picked: Int?
+
+    func make(_ items: [(title: String, divides: Bool)], chosen: Int?) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (at, entry) in items.enumerated() {
+            if entry.divides { menu.addItem(.separator()) }
+            let item = NSMenuItem(title: entry.title, action: #selector(choose), keyEquivalent: "")
+            (item.target, item.tag, item.state) = (self, at, at == chosen ? .on : .off)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    /// 显示菜单并等待选择；没有选择时返回 nil。
+    fileprivate func pick(_ items: [(title: String, divides: Bool)], chosen: Int?) -> Int? {
+        guard let anchor, anchor.window != nil else { return nil }
+        let menu = make(items, chosen: chosen)
+        menu.minimumWidth = anchor.bounds.width
+        picked = nil
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.isFlipped ? anchor.bounds.maxY + 5 : -5), in: anchor)
+        return picked
+    }
+
+    @objc private func choose(_ item: NSMenuItem) { picked = item.tag }
+}
+
+/// 菜单的位置，并在按下鼠标时即打开，因此也可以按住拖到选项上松开。
+private struct SelectAnchor: NSViewRepresentable {
+    var menu: SelectMenu
+    var press: (() -> Void)?
+
+    final class Place: NSView {
+        var press: (() -> Void)?
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { press == nil ? nil : super.hitTest(point) }
+        override func mouseDown(with event: NSEvent) { press?() }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    func makeNSView(context: Context) -> Place { Place() }
+    func updateNSView(_ view: Place, context: Context) {
+        view.press = press
+        menu.anchor = view
     }
 }
 
@@ -556,7 +618,7 @@ struct Pager: View {
             HStack(spacing: 8) {
                 Text(L("共 \(UsageFormat.integer(total)) \(unitLabel(unit, total))")).foregroundStyle(.muted)
                 Spacer()
-                Select(title: L("每页条数"), selection: $size) { ForEach(sizes, id: \.self) { Text(L("每页 \($0) \(unit)")).tag($0) } }
+                Select(title: L("每页条数"), selection: $size, choices: sizes.map { Choice(value: $0, title: L("每页 \($0) \(unit)")) })
                 Button { page -= 1 } label: { Image(systemName: "chevron.left") }.disabled(page <= 0).help(L("上一页")).accessibilityLabel(L("上一页"))
                 Text("\(min(page + 1, pages)) / \(UsageFormat.integer(pages))").foregroundStyle(.muted)
                 Button { page += 1 } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= pages).help(L("下一页")).accessibilityLabel(L("下一页"))

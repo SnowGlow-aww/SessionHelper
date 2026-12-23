@@ -2,7 +2,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { call, type Activity, type Agent, type CloudTask, type Session, type SessionOptions, type SessionsSummary, type Tool, type ToolIcon as Picture, type Workflow } from "@/api";
 import { useClock, useSessions, useSettings } from "@/app";
-import { language, t } from "@/i18n";
+import { language, t, tc } from "@/i18n";
 import { elapsed } from "@/lib/format";
 import { Badge, Card, Empty, Icon, StateDot, StatTile, ToolIcon, useIconLook } from "@/ui";
 import { List } from "./list";
@@ -115,9 +115,9 @@ function Tile({ session }: { session: Session }) {
 const toggled = new Set<string>();
 
 function Flow({ workflow, options }: { workflow: Workflow; options: SessionOptions }) {
-  const [changed, setChanged] = useState(() => toggled.has(workflow.id)), expanded = changed !== options.expandWorkflows, { running, finished, failed, limited } = workflow;
+  const [changed, setChanged] = useState(() => toggled.has(workflow.id)), expanded = changed !== options.expandWorkflows, { agents, finished, failed, limited } = workflow, running = agents.filter((agent) => agent.outcome === null);
   const counts = [t("运行 {0}", running.length), t("完成 {0}", finished), ...(failed > 0 ? [t("失败 {0}", failed)] : [])];
-  const phases = [...new Set(running.map((agent) => agent.phase ?? ""))].map((phase) => [phase, running.filter((agent) => (agent.phase ?? "") === phase)] as const);
+  const phases = [...new Set(agents.map((agent) => agent.phase ?? ""))].map((phase) => [phase, agents.filter((agent) => (agent.phase ?? "") === phase)] as const);
   const toggle = () => { if (changed) toggled.delete(workflow.id); else toggled.add(workflow.id); setChanged(!changed); };
   return (
     <div className="flow">
@@ -126,8 +126,9 @@ function Flow({ workflow, options }: { workflow: Workflow; options: SessionOptio
         {options.showTime && <span className="session-time"><Elapsed since={workflow.startedAt} /></span>}
       </button>
       {expanded
-        ? running.length > 0 && <div className="flow-agents">{phases.map(([phase, agents]) => <div key={phase}>{phase && <h3>{phase}</h3>}{agents.map((agent) => <AgentRow key={agent.id} agent={agent} options={options} />)}</div>)}</div>
-        : (options.showModel || options.showEffort) && workflow.uses.length > 0 && <div className="flow-uses">{workflow.uses.map(({ usage, count }) => <span key={`${usage.model}/${usage.effort}`}>{options.showModel && usage.modelName}{options.showEffort && <span>{usage.effortName}</span>}<span>× {count}</span></span>)}</div>}
+        ? agents.length > 0 && <div className="flow-agents">{phases.map(([phase, agents]) => <div key={phase}>{phase && <h3>{phase}</h3>}{agents.map((agent) => <AgentRow key={agent.id} agent={agent} options={options} marked />)}</div>)}</div>
+        // 每个代理一格，按启动的次序
+        : <><div className="flow-cells" aria-hidden>{agents.map((agent) => <i key={agent.id} data-outcome={agent.outcome ?? "running"} />)}</div>{(options.showModel || options.showEffort) && workflow.uses.length > 0 && <div className="flow-uses">{workflow.uses.map(({ usage, count }) => <span key={`${usage.model}/${usage.effort}`}>{options.showModel && usage.modelName}{options.showEffort && <span>{usage.effortName}</span>}<span>× {count}</span></span>)}</div>}</>}
     </div>
   );
 }
@@ -141,18 +142,21 @@ function Cloud({ task }: { task: CloudTask }) {
   );
 }
 
-function AgentRow({ agent, options, indent = 0 }: { agent: Agent; options: SessionOptions; indent?: number }) {
+/** marked 为标明正在运行还是已结束 */
+function AgentRow({ agent, options, indent = 0, marked = false }: { agent: Agent; options: SessionOptions; indent?: number; marked?: boolean }) {
   // 超过设定的时长没有新输出时标明
-  const quiet = useClock((now) => (options.quietMinutes > 0 && agent.lastActivity !== null && now - agent.lastActivity > options.quietMinutes * 60_000 ? elapsed(agent.lastActivity, now) : null));
-  const details = [agent.title, ...(agent.usage.model ? [t("模型：{0}", agent.usage.model)] : []), ...(quiet ? [t("最近输出：{0}前", quiet)] : [])].join("\n");
+  const quiet = useClock((now) => (agent.outcome === null && options.quietMinutes > 0 && agent.lastActivity !== null && now - agent.lastActivity > options.quietMinutes * 60_000 ? elapsed(agent.lastActivity, now) : null));
+  const ending = agent.outcome && { done: t("已完成"), failed: tc("失败", "状态"), limited: tc("受限", "状态") }[agent.outcome];
+  const details = [agent.title, ...(agent.outcome === "limited" ? [t("因请求出错停下，多为达到用量上限，恢复后会重试")] : ending ? [ending] : []), ...(agent.usage.model ? [t("模型：{0}", agent.usage.model)] : []), ...(quiet ? [t("最近输出：{0}前", quiet)] : [])].join("\n");
   return (
-    <div className="agent" title={details} style={indent ? ({ "--indent": `${indent}px` } as CSSProperties) : undefined}>
+    <div className="agent" data-over={agent.outcome ?? undefined} title={details} style={indent ? ({ "--indent": `${indent}px` } as CSSProperties) : undefined}>
+      {marked && (ending ? <span className="agent-end" role="img" aria-label={ending}><Icon name={agent.outcome === "done" ? "check" : "close"} /></span> : <StateDot state="running" label={t("运行中")} size={7} />)}
       <span className="agent-name">{agent.title}</span>
       {quiet && <span className="agent-quiet">{t("{0}无输出", quiet)}</span>}
       <span className="agent-use">
         {options.showModel && <span className="agent-model">{agent.usage.modelName}</span>}
         {options.showEffort && <span className="agent-effort">{agent.usage.effortName}</span>}
-        {options.showTime && <span className="agent-time"><Elapsed since={agent.startedAt} /></span>}
+        {options.showTime && <span className="agent-time">{agent.outcome ? elapsed(agent.startedAt, agent.endedAt ?? Date.now()) : <Elapsed since={agent.startedAt} />}</span>}
       </span>
     </div>
   );

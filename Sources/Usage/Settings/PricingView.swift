@@ -225,9 +225,7 @@ private struct CatalogPanel: View {
                     .help(config.lastSyncAt.map { Date(timeIntervalSince1970: $0 / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: Language.current.locale)) } ?? "")
             }
             Spacer(minLength: 0)
-            Select(title: L("定价数据源"), selection: Binding(get: { source }, set: { next in Task { await model.use(next) } })) {
-                ForEach(CatalogSource.allCases) { Text($0.rawValue).tag($0) }
-            }
+            Select(title: L("定价数据源"), selection: Binding(get: { source }, set: { next in Task { await model.use(next) } }), choices: CatalogSource.allCases.map { Choice(value: $0, title: $0.rawValue) })
             .disabled(busy)
             Toggle(L("自动同步 \(source.rawValue) 定价"), isOn: Binding(get: { config.autoSyncEnabled }, set: { on in
                 if on { confirmingEnable = true } else { Task { await model.setAutoSync(false) } }

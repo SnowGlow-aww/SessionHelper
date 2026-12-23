@@ -178,7 +178,7 @@ fn edge_cases() {
 }
 
 fn flow(id: &str, name: &str, running: Vec<Agent>, finished: u32, limited: u32) -> Workflow {
-    Workflow { id: id.into(), name: name.into(), running, finished, failed: 0, limited, started_at: None, uses: vec![] }
+    Workflow { id: id.into(), name: name.into(), agents: running, finished, failed: 0, limited, started_at: None, uses: vec![] }
 }
 
 fn everything() -> AppSettings {
@@ -202,6 +202,8 @@ fn workflows_and_agents() {
             last_activity: Some(now - quiet * 1000),
             parent: None,
             depth: 0,
+            outcome: None,
+            ended_at: None,
         });
         let flow = flow("w", "审查", agents.collect(), 3, limited);
         let session = Session { workflows: if gone { vec![] } else { vec![flow] }, ..session("b", Busy, START) };

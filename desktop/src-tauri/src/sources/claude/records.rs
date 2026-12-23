@@ -1,9 +1,9 @@
 //! 对话记录与 workflow 的 journal。
 
-use crate::contract::Millis;
+use crate::contract::{Agent, Millis};
 use crate::sources::transcript::{is_true, json, stated, text, Follower, Object, Record, Stamp};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// 一份对话记录（jsonl）末尾的内容：最近一次请求使用的模型与 effort，以及是否已经停下
@@ -131,6 +131,8 @@ pub struct Journal {
     pub starts: Vec<Start>,
     pub finished: HashSet<String>,
     pub failed: HashSet<String>,
+    /// 已结束的代理。其记录不再改变，不必再读
+    pub settled: HashMap<String, Agent>,
 }
 
 impl Journal {

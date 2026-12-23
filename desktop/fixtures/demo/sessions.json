@@ -18,7 +18,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "busy",
-      "stateSince" : 1797979821487,
+      "stateSince" : 1798008480754,
       "tool" : "claude",
       "ultracode" : true,
       "usage" : {
@@ -30,19 +30,70 @@
       },
       "workflows" : [
         {
-          "failed" : 0,
-          "finished" : 6,
-          "id" : "w1",
-          "limited" : 0,
-          "name" : "auth-review",
-          "running" : [
+          "agents" : [
             {
               "depth" : 0,
-              "id" : "审查：会话续期",
-              "lastActivity" : 1797982701487,
+              "endedAt" : 1798010640754,
+              "id" : "审查：令牌签发",
+              "lastActivity" : 1798010640754,
+              "outcome" : "done",
               "parent" : null,
               "phase" : "审查",
-              "startedAt" : 1797981981487,
+              "startedAt" : 1798010100754,
+              "title" : "审查：令牌签发",
+              "usage" : {
+                "color" : 0,
+                "effort" : "xhigh",
+                "effortName" : "xhigh",
+                "model" : "claude-opus-5-6",
+                "modelName" : "Opus 5.6"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : 1798010520754,
+              "id" : "审查：登录表单",
+              "lastActivity" : 1798010520754,
+              "outcome" : "done",
+              "parent" : null,
+              "phase" : "审查",
+              "startedAt" : 1798010100754,
+              "title" : "审查：登录表单",
+              "usage" : {
+                "color" : 0,
+                "effort" : "xhigh",
+                "effortName" : "xhigh",
+                "model" : "claude-opus-5-6",
+                "modelName" : "Opus 5.6"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : 1798010640754,
+              "id" : "审查：错误处理",
+              "lastActivity" : 1798010640754,
+              "outcome" : "done",
+              "parent" : null,
+              "phase" : "审查",
+              "startedAt" : 1798010100754,
+              "title" : "审查：错误处理",
+              "usage" : {
+                "color" : 0,
+                "effort" : "xhigh",
+                "effortName" : "xhigh",
+                "model" : "claude-opus-5-6",
+                "modelName" : "Opus 5.6"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : null,
+              "id" : "审查：会话续期",
+              "lastActivity" : 1798011360754,
+              "outcome" : null,
+              "parent" : null,
+              "phase" : "审查",
+              "startedAt" : 1798010640754,
               "title" : "审查：会话续期",
               "usage" : {
                 "color" : 0,
@@ -54,11 +105,13 @@
             },
             {
               "depth" : 0,
+              "endedAt" : null,
               "id" : "审查：权限边界",
-              "lastActivity" : 1797982701487,
+              "lastActivity" : 1798011360754,
+              "outcome" : null,
               "parent" : null,
               "phase" : "审查",
-              "startedAt" : 1797981981487,
+              "startedAt" : 1798010640754,
               "title" : "审查：权限边界",
               "usage" : {
                 "color" : 0,
@@ -70,11 +123,67 @@
             },
             {
               "depth" : 0,
-              "id" : "核实：令牌过期",
-              "lastActivity" : 1797982701487,
+              "endedAt" : 1798010820754,
+              "id" : "核实：跳转地址",
+              "lastActivity" : 1798010820754,
+              "outcome" : "done",
               "parent" : null,
               "phase" : "核实",
-              "startedAt" : 1797982521487,
+              "startedAt" : 1798010640754,
+              "title" : "核实：跳转地址",
+              "usage" : {
+                "color" : 1,
+                "effort" : "high",
+                "effortName" : "high",
+                "model" : "claude-haiku-5-5",
+                "modelName" : "Haiku 5.5"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : 1798011000754,
+              "id" : "核实：密码长度",
+              "lastActivity" : 1798011000754,
+              "outcome" : "done",
+              "parent" : null,
+              "phase" : "核实",
+              "startedAt" : 1798010760754,
+              "title" : "核实：密码长度",
+              "usage" : {
+                "color" : 1,
+                "effort" : "high",
+                "effortName" : "high",
+                "model" : "claude-haiku-5-5",
+                "modelName" : "Haiku 5.5"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : 1798011120754,
+              "id" : "核实：重复提交",
+              "lastActivity" : 1798011120754,
+              "outcome" : "done",
+              "parent" : null,
+              "phase" : "核实",
+              "startedAt" : 1798010820754,
+              "title" : "核实：重复提交",
+              "usage" : {
+                "color" : 1,
+                "effort" : "high",
+                "effortName" : "high",
+                "model" : "claude-haiku-5-5",
+                "modelName" : "Haiku 5.5"
+              }
+            },
+            {
+              "depth" : 0,
+              "endedAt" : null,
+              "id" : "核实：令牌过期",
+              "lastActivity" : 1798011360754,
+              "outcome" : null,
+              "parent" : null,
+              "phase" : "核实",
+              "startedAt" : 1798011180754,
               "title" : "核实：令牌过期",
               "usage" : {
                 "color" : 1,
@@ -86,11 +195,13 @@
             },
             {
               "depth" : 0,
+              "endedAt" : null,
               "id" : "核实：并发登录",
-              "lastActivity" : 1797982701487,
+              "lastActivity" : 1798011360754,
+              "outcome" : null,
               "parent" : null,
               "phase" : "核实",
-              "startedAt" : 1797982581487,
+              "startedAt" : 1798011240754,
               "title" : "核实：并发登录",
               "usage" : {
                 "color" : 1,
@@ -101,7 +212,12 @@
               }
             }
           ],
-          "startedAt" : 1797981441487,
+          "failed" : 0,
+          "finished" : 6,
+          "id" : "w1",
+          "limited" : 0,
+          "name" : "auth-review",
+          "startedAt" : 1798010100754,
           "uses" : [
             {
               "count" : 2,
@@ -131,11 +247,13 @@
       "agents" : [
         {
           "depth" : 0,
+          "endedAt" : null,
           "id" : "整理旧版链接",
-          "lastActivity" : 1797982701487,
+          "lastActivity" : 1798011360754,
+          "outcome" : null,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797981861487,
+          "startedAt" : 1798010520754,
           "title" : "整理旧版链接",
           "usage" : {
             "color" : 1,
@@ -147,11 +265,13 @@
         },
         {
           "depth" : 1,
+          "endedAt" : null,
           "id" : "核对重定向表",
-          "lastActivity" : 1797982701487,
+          "lastActivity" : 1798011360754,
+          "outcome" : null,
           "parent" : "整理旧版链接",
           "phase" : null,
-          "startedAt" : 1797982341487,
+          "startedAt" : 1798011000754,
           "title" : "核对重定向表",
           "usage" : {
             "color" : 1,
@@ -163,11 +283,13 @@
         },
         {
           "depth" : 0,
+          "endedAt" : null,
           "id" : "检查示例代码",
-          "lastActivity" : 1797981921487,
+          "lastActivity" : 1798010580754,
+          "outcome" : null,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797981141487,
+          "startedAt" : 1798009800754,
           "title" : "检查示例代码",
           "usage" : {
             "color" : 0,
@@ -190,7 +312,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "background",
-      "stateSince" : 1797982161487,
+      "stateSince" : 1798010820754,
       "tool" : "claude",
       "ultracode" : false,
       "usage" : {
@@ -220,7 +342,7 @@
       "reason" : "permission",
       "services" : 0,
       "state" : "waiting",
-      "stateSince" : 1797982581487,
+      "stateSince" : 1798011240754,
       "tool" : "codex",
       "ultracode" : false,
       "usage" : {
@@ -238,11 +360,13 @@
       "agents" : [
         {
           "depth" : 0,
+          "endedAt" : null,
           "id" : "收集对比度数据",
-          "lastActivity" : 1797982701487,
+          "lastActivity" : 1798011360754,
+          "outcome" : null,
           "parent" : null,
           "phase" : null,
-          "startedAt" : 1797982521487,
+          "startedAt" : 1798011180754,
           "title" : "收集对比度数据",
           "usage" : {
             "color" : 4,
@@ -265,7 +389,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "busy",
-      "stateSince" : 1797982461487,
+      "stateSince" : 1798011120754,
       "tool" : "antigravity",
       "ultracode" : false,
       "usage" : {
@@ -306,7 +430,7 @@
       "reason" : null,
       "services" : 0,
       "state" : "idle",
-      "stateSince" : 1797978201487,
+      "stateSince" : 1798006860754,
       "tool" : "claude",
       "ultracode" : false,
       "usage" : {

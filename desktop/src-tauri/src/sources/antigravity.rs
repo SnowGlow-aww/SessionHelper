@@ -254,7 +254,7 @@ impl AntigravitySource {
             let (started_at, last_activity) = (record.created, record.modified);
             let parent = (depth > 0).then(|| parent.to_string());
             let usage = self.usage(family.root, id, family.process, now);
-            family.agents.insert(at, Agent { id: id.into(), title, phase: None, usage, started_at, last_activity, parent, depth });
+            family.agents.insert(at, Agent { id: id.into(), title, phase: None, usage, started_at, last_activity, parent, depth, outcome: None, ended_at: None });
         }
     }
 

@@ -175,7 +175,7 @@ fn hidden_sessions_are_kept_apart() {
 
 #[test]
 fn orders() {
-    let agent = Agent { id: "x".into(), title: "x".into(), phase: None, usage: model_use(None, None), started_at: None, last_activity: None, parent: None, depth: 0 };
+    let agent = Agent { id: "x".into(), title: "x".into(), phase: None, usage: model_use(None, None), started_at: None, last_activity: None, parent: None, depth: 0, outcome: None, ended_at: None };
     let mut all = vec![session("b10", Activity::Idle), session("b9", Activity::Idle), session("c", Activity::Waiting), session("a", Activity::Busy)];
     (all[0].state_since, all[1].state_since) = (Some(5), Some(9));
     all[0].agents = vec![agent];

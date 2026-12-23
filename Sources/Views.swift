@@ -392,13 +392,16 @@ private struct WorkflowBlock: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(phases, id: \.name) { phase in
                         if !phase.name.isEmpty { Text(phase.name).font(Layout.font(11)).foregroundStyle(.muted).padding(.top, 2) }
-                        ForEach(phase.agents) { AgentRow(agent: $0, now: panel.now, indent: 0, options: options) }
+                        ForEach(phase.agents) { AgentRow(agent: $0, now: panel.now, indent: 0, options: options, marked: true) }
                     }
                 }
                 .padding(.leading, 10)
                 .overlay(alignment: .leading) { Rule(vertical: true) }
-            } else if options.showModel || options.showEffort {
-                Flow { ForEach(UseCount.tally(workflow.running)) { chip($0) } }
+            } else {
+                // 每个代理一格，按启动的次序
+                Flow(spacing: 4) { ForEach(workflow.agents) { AgentMark.cell($0.outcome, tones) } }
+                    .accessibilityHidden(true)
+                if options.showModel || options.showEffort { Flow { ForEach(UseCount.tally(workflow.running)) { chip($0) } } }
             }
         }
     }
@@ -425,12 +428,36 @@ private struct WorkflowBlock: View {
     private var phases: [(name: String, agents: [AgentInfo])] {
         var order: [String] = []
         var groups: [String: [AgentInfo]] = [:]
-        for agent in workflow.running {
+        for agent in workflow.agents {
             let phase = agent.phase ?? ""
             if groups[phase] == nil { order.append(phase) }
             groups[phase, default: []].append(agent)
         }
         return order.map { ($0, groups[$0] ?? []) }
+    }
+}
+
+/// 代理的状态：正在运行、已完成、失败或受限
+private struct AgentMark: View {
+    var outcome: AgentInfo.Outcome?
+    @Environment(\.tones) private var tones
+
+    var body: some View {
+        Group {
+            switch outcome {
+            case nil: Circle().fill(tones.running).frame(width: 7, height: 7)
+            case .done: Image(systemName: "checkmark").foregroundStyle(.muted)
+            case .failed: Image(systemName: "xmark").foregroundStyle(tones.waiting)
+            case .limited: Image(systemName: "hourglass").foregroundStyle(tones.waiting)
+            }
+        }
+        .font(Layout.font(9, .bold))
+        .frame(width: 12)
+        .accessibilityLabel(outcome?.label ?? L("运行中"))
+    }
+
+    static func cell(_ outcome: AgentInfo.Outcome?, _ tones: Tones) -> some View {
+        RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(outcome == nil ? tones.running : outcome == .done ? tones.idle.opacity(0.55) : tones.waiting).frame(width: 9, height: 9)
     }
 }
 
@@ -459,25 +486,28 @@ private struct AgentRow: View {
     var now: Date
     var indent: CGFloat
     var options: AppSettings.Sessions
+    /// 标明正在运行还是已结束
+    var marked = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(agent.title).lineLimit(1).truncationMode(.tail)
+            if marked { AgentMark(outcome: agent.outcome) }
+            Text(agent.title).lineLimit(1).truncationMode(.tail).foregroundStyle(agent.outcome == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.muted))
             if let quiet {
                 Text(L("\(quiet)无输出")).font(Layout.font(11)).foregroundStyle(tones.waiting).fixedSize()
             }
             Spacer(minLength: 8)
-            UseColumns(model: agent.use.modelName, effort: agent.use.effortName, time: Elapsed.text(from: agent.startedAt, to: now), options: options)
+            UseColumns(model: agent.use.modelName, effort: agent.use.effortName, time: Elapsed.text(from: agent.startedAt, to: agent.outcome == nil ? now : agent.endedAt ?? now), options: options)
         }
         .padding(.leading, indent)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .help([agent.title, agent.type.map { L("类型：\($0)") }, agent.use.model.map { L("模型：\($0)") },
-               agent.lastActivity.map { L("最近输出：\(Elapsed.text(from: $0, to: now))前") }].compactMap { $0 }.joined(separator: "\n"))
+        .help([agent.title, agent.outcome.map { $0 == .limited ? L("因请求出错停下，多为达到用量上限，恢复后会重试") : $0.label }, agent.type.map { L("类型：\($0)") }, agent.use.model.map { L("模型：\($0)") },
+               agent.outcome == nil ? agent.lastActivity.map { L("最近输出：\(Elapsed.text(from: $0, to: now))前") } : nil].compactMap { $0 }.joined(separator: "\n"))
     }
 
     private var quiet: String? {
-        guard options.quietMinutes > 0, let last = agent.lastActivity, now.timeIntervalSince(last) > Double(options.quietMinutes) * 60 else { return nil }
+        guard agent.outcome == nil, options.quietMinutes > 0, let last = agent.lastActivity, now.timeIntervalSince(last) > Double(options.quietMinutes) * 60 else { return nil }
         return Elapsed.text(from: last, to: now)
     }
 }

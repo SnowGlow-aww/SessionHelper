@@ -119,7 +119,7 @@ impl Sessions {
 
 /// 面板顶部的合计
 pub fn summary(sessions: &[Session]) -> SessionsSummary {
-    let agents: Vec<&Agent> = sessions.iter().flat_map(|session| session.agents.iter().chain(session.workflows.iter().flat_map(|flow| &flow.running))).collect();
+    let agents: Vec<&Agent> = sessions.iter().flat_map(|session| session.agents.iter().chain(session.workflows.iter().flat_map(|flow| running(&flow.agents)))).collect();
     SessionsSummary {
         agents: agents.len() as u32,
         workflows: sessions.iter().map(|session| session.workflows.len() as u32).sum(),
@@ -128,6 +128,11 @@ pub fn summary(sessions: &[Session]) -> SessionsSummary {
         waiting: sessions.iter().filter(|session| session.state == Activity::Waiting).map(|session| session.name.clone()).collect(),
         uses: tally(agents),
     }
+}
+
+/// 其中正在运行的
+pub fn running(agents: &[Agent]) -> impl Iterator<Item = &Agent> {
+    agents.iter().filter(|agent| agent.outcome.is_none())
 }
 
 /// 各模型与 effort 的数量，多的在前

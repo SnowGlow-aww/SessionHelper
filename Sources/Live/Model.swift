@@ -19,17 +19,37 @@ struct AgentInfo: Identifiable, Hashable {
     var lastActivity: Date?
     var parentID: String?
     var depth: Int = 0
+    /// nil 为正在运行。只有 workflow 会列出已结束的代理
+    var outcome: Outcome?
+    var endedAt: Date?
+
+    enum Outcome: String, Hashable {
+        case done, failed
+        /// 请求出错（多为达到用量上限）而停下，等待重试
+        case limited
+
+        var label: String {
+            switch self {
+            case .done: return L("已完成")
+            case .failed: return L("失败", "状态")
+            case .limited: return L("受限", "状态")
+            }
+        }
+    }
 }
 
 struct WorkflowInfo: Identifiable, Hashable {
     var id: String
     var name: String
-    var running: [AgentInfo]
-    var finished: Int
-    var failed: Int
-    /// 请求出错（多为达到用量上限）而停下、等待重试的代理数
-    var limited = 0
+    /// 已启动的全部代理，按启动的次序；包括已结束的
+    var agents: [AgentInfo]
     var startedAt: Date?
+
+    var running: [AgentInfo] { agents.filter { $0.outcome == nil } }
+    var finished: Int { count(.done) }
+    var failed: Int { count(.failed) }
+    var limited: Int { count(.limited) }
+    private func count(_ outcome: AgentInfo.Outcome) -> Int { agents.lazy.filter { $0.outcome == outcome }.count }
 }
 
 enum SessionState: Hashable {

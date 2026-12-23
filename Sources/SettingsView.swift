@@ -145,10 +145,7 @@ struct MenuBarSettings: View {
                 OrderedItems(all: AppSettings.MenuItem.allCases, chosen: $settings.value.menuBar.items) { $0.title }
             } header: { Text(L("显示的项目与顺序")) } footer: { Note(L("“等待处理的会话”仅在有会话等待时出现。显示 CPU、内存或 GPU 时，会按性能页设定的间隔持续采样。")) }
             Section {
-                ChoiceRow(L("样式"), selection: $settings.value.menuBar.style) {
-                    Text(L("图标与数值")).tag(AppSettings.MenuStyle.iconAndValue)
-                    Text(L("仅数值")).tag(AppSettings.MenuStyle.valueOnly)
-                }
+                ChoiceRow(L("样式"), selection: $settings.value.menuBar.style, [Choice(value: .iconAndValue, title: L("图标与数值")), Choice(value: .valueOnly, title: L("仅数值"))])
                 Toggle(L("数量为零时隐藏该项目"), isOn: $settings.value.menuBar.hideZero)
             }
             if settings.value.menuBar.style == .iconAndValue {
@@ -221,10 +218,8 @@ struct PanelSettings: View {
         ThemedForm {
             Section(L("显示的页面与顺序")) {
                 OrderedItems(all: AppSettings.Page.allCases, chosen: $settings.value.panel.pages, minimum: 1) { $0.title }
-                ChoiceRow(L("打开面板时显示"), selection: Binding(get: { settings.value.panel.openingPage.flatMap { settings.value.panel.pages.contains($0) ? $0 : nil } }, set: { settings.value.panel.openingPage = $0 })) {
-                    Text(L("上次所在的页面")).tag(AppSettings.Page?.none)
-                    ForEach(settings.value.panel.pages) { Text($0.title).tag(AppSettings.Page?.some($0)) }
-                }
+                ChoiceRow(L("打开面板时显示"), selection: Binding(get: { settings.value.panel.openingPage.flatMap { settings.value.panel.pages.contains($0) ? $0 : nil } }, set: { settings.value.panel.openingPage = $0 }),
+                          [Choice(value: nil, title: L("上次所在的页面"))] + settings.value.panel.pages.map { Choice(value: $0, title: $0.title) })
             }
             Section {
                 Toggle(isOn: $settings.value.sessions.showToday) {
@@ -234,10 +229,8 @@ struct PanelSettings: View {
             }
             Section {
                 let fonts = $settings.value.panel.fonts, value = settings.value.panel.fonts, preset = AppSettings.TextSize.allCases.first { $0.fonts == value }
-                ChoiceRow(L("文字大小"), selection: Binding<AppSettings.TextSize?>(get: { preset }, set: { if let next = $0 { settings.value.panel.fonts = next.fonts } })) {
-                    ForEach(AppSettings.TextSize.allCases, id: \.self) { Text($0.title).tag(AppSettings.TextSize?.some($0)) }
-                    if preset == nil { Text(L("自定义")).tag(AppSettings.TextSize?.none) }
-                }
+                ChoiceRow(L("文字大小"), selection: Binding<AppSettings.TextSize?>(get: { preset }, set: { if let next = $0 { settings.value.panel.fonts = next.fonts } }),
+                          AppSettings.TextSize.allCases.map { Choice(value: $0, title: $0.title) } + (preset == nil ? [Choice(value: nil, title: L("自定义"))] : []))
                 NumberRow(title: L("正文"), note: L("会话与模型的名称、列表中的数值等。"), value: fonts.body, range: 11...26, unit: L("点"))
                 NumberRow(title: L("标签与说明"), value: fonts.note, range: 10...24, unit: L("点"))
                 NumberRow(title: L("合计数值"), note: L("Tokens、费用、CPU、内存等合计。"), value: fonts.figure, range: 13...40, unit: L("点"))
@@ -265,9 +258,7 @@ struct SessionSettings: View {
         let sessions = $settings.value.sessions, tools = $settings.value.tools
         ThemedForm {
             Section(L("列表")) {
-                ChoiceRow(L("排序依据"), selection: sessions.order) {
-                    ForEach(AppSettings.SessionOrder.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                ChoiceRow(L("排序依据"), selection: sessions.order, AppSettings.SessionOrder.allCases, \.title)
                 Toggle(L("显示空闲的会话"), isOn: sessions.showIdle)
                 Toggle(L("默认展开 workflow"), isOn: sessions.expandWorkflows)
                 Toggle(L("点按会话时在对应应用中打开"), isOn: sessions.openOnClick)
@@ -393,12 +384,8 @@ private struct SoundRow: View {
             HStack {
                 Button { Notifier.play(sound) } label: { Image(systemName: "play.fill").font(Layout.font(10)) }
                     .buttonStyle(QuietButtonStyle(padding: 2)).disabled(sound.isEmpty || sound == "default").help(L("试听")).accessibilityLabel(L("试听"))
-                Select(title: title, selection: $sound, width: Layout.control) {
-                    Text(L("系统默认")).tag("default")
-                    Text(L("无")).tag("")
-                    Divider()
-                    ForEach(Notifier.systemSounds, id: \.self) { Text($0).tag($0) }
-                }
+                Select(title: title, selection: $sound, width: Layout.control,
+                       choices: [Choice(value: "default", title: L("系统默认")), Choice(value: "", title: L("无"))] + Notifier.systemSounds.enumerated().map { Choice(value: $1, title: $1, divides: $0 == 0) })
             }
         }
     }
@@ -431,10 +418,8 @@ struct WatchSettings: View {
         let watch = $settings.value.watch, value = settings.value.watch
         ThemedForm {
             Section {
-                ChoiceRow(L("自动干预"), selection: Binding<AppSettings.Preset?>(get: { .current(value) }, set: { $0?.apply(to: &settings.value.watch) })) {
-                    ForEach(AppSettings.Preset.allCases, id: \.self) { Text($0.title).tag(AppSettings.Preset?.some($0)) }
-                    if AppSettings.Preset.current(value) == nil { Text(L("自定义")).tag(AppSettings.Preset?.none) }
-                }
+                ChoiceRow(L("自动干预"), selection: Binding<AppSettings.Preset?>(get: { .current(value) }, set: { $0?.apply(to: &settings.value.watch) }),
+                          AppSettings.Preset.allCases.map { Choice(value: $0, title: $0.title) } + (AppSettings.Preset.current(value) == nil ? [Choice(value: nil, title: L("自定义"))] : []))
                 if notifier.denied, AppSettings.Preset.current(value) != .notify {
                     LabeledContent {
                         Button(L("打开系统设置"), action: Notifier.openSystemSettings)
@@ -511,7 +496,7 @@ struct WatchSettings: View {
     }
 
     private func response(_ value: Binding<AppSettings.Response>, _ choices: [AppSettings.Response], title: String = L("处理方式")) -> some View {
-        ChoiceRow(title, selection: value) { ForEach(choices, id: \.self) { Text($0.title).tag($0) } }
+        ChoiceRow(title, selection: value, choices, \.title)
     }
 }
 
@@ -529,9 +514,7 @@ struct BackupSettings: View {
         let options = $settings.value.backups, value = settings.value.backups
         ThemedForm {
             Section {
-                ChoiceRow(L("自动备份"), selection: options.schedule) {
-                    ForEach(AppSettings.BackupSchedule.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                ChoiceRow(L("自动备份"), selection: options.schedule, AppSettings.BackupSchedule.allCases, \.title)
                 LabeledContent(L("位置")) {
                     HStack {
                         Text(value.folder.isEmpty ? L("iCloud 云盘 › SessionHelper") : value.folder).lineLimit(1).truncationMode(.middle).foregroundStyle(.muted)
