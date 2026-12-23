@@ -154,20 +154,21 @@ export function Page({ title, bar, children }: { title: string; bar?: ReactNode;
   useLayoutEffect(() => {
     const [page, header] = [root.current, head.current];
     if (!page || !header) return;
-    let known = "";
+    let known = "", timer: ReturnType<typeof setTimeout> | undefined;
     const write = () => {
       const next = `${header.offsetHeight}px`;
       if (next === known) return;
-      page.style.setProperty("--bar", next);
-      // 其下的内容随之移动，而玻璃只在窗口大小改变时全部重新取图，否则会一直映出移动之前的内容
-      if (known) dispatchEvent(new Event("resize"));
       known = next;
+      page.style.setProperty("--bar", next);
+      // 其下的内容随之移动，而顶栏的玻璃可能已照下移动之前的样子，此后不会自行更新；玻璃在 120 毫秒之内也不重复取图，因此稍后以窗口大小改变告知
+      clearTimeout(timer);
+      timer = setTimeout(() => dispatchEvent(new Event("resize")), 160);
     };
     write();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return () => clearTimeout(timer);
     const observer = new ResizeObserver(write);
     observer.observe(header);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); clearTimeout(timer); };
   }, []);
   return (
     <main className="ui-page" ref={root}>
