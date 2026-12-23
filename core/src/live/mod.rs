@@ -4,6 +4,7 @@
 //! 进程信息由应用提供（[`Host`]）：macOS 版经由 C 接口，桌面版直接实现。
 
 mod grokbuild;
+mod dsh;
 mod opencode;
 mod pi;
 pub mod sqlite;
@@ -237,8 +238,9 @@ pub struct Tool {
 
 pub const TOOLS: &[Tool] = &[
     Tool { id: "opencode", folders: &[".local/share/opencode"], reader: || Box::new(opencode::OpenCode::default()) },
-    Tool { id: "grokbuild", folders: &[".grok"], reader: || Box::new(grokbuild::GrokBuild::default()) },
     Tool { id: "pi", folders: &[".pi/agent"], reader: || Box::new(pi::Pi::default()) },
+    Tool { id: "dsh", folders: &[".dsh"], reader: || Box::new(dsh::Dsh::default()) },
+    Tool { id: "grokbuild", folders: &[".grok"], reader: || Box::new(grokbuild::GrokBuild::default()) },
 ];
 
 /// 在本机有数据文件夹的工具
