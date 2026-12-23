@@ -4,6 +4,7 @@
 //! 进程信息由应用提供（[`Host`]）：macOS 版经由 C 接口，桌面版直接实现。
 
 mod opencode;
+mod pi;
 pub mod sqlite;
 pub mod transcript;
 
@@ -233,7 +234,10 @@ pub struct Tool {
     reader: fn() -> Box<dyn Reader>,
 }
 
-pub const TOOLS: &[Tool] = &[Tool { id: "opencode", folders: &[".local/share/opencode"], reader: || Box::new(opencode::OpenCode::default()) }];
+pub const TOOLS: &[Tool] = &[
+    Tool { id: "opencode", folders: &[".local/share/opencode"], reader: || Box::new(opencode::OpenCode::default()) },
+    Tool { id: "pi", folders: &[".pi/agent"], reader: || Box::new(pi::Pi::default()) },
+];
 
 /// 在本机有数据文件夹的工具
 pub fn found(home: &Path) -> Vec<&'static str> {
