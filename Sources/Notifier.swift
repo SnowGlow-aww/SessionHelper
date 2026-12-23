@@ -18,6 +18,8 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
     private var asked = false
     /// 用户在通知中选择了对进程的操作：操作、进程、会话名、进程名
     var onProcessAction: ((Intervention.Kind, [ProcessKey], String, String) -> Void)?
+    /// 点按通知后打开主窗口的某一页
+    var onOpenPage: ((MainPage) -> Void)?
     /// 同时发给手机。即使 Mac 上未允许通知，也照常调用
     var onSend: ((WebPush.Message) -> Void)?
     /// 此刻能否送达手机
@@ -150,6 +152,25 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         send(content, "backup", sound: settings.value.alerts.performanceSound)
     }
 
+    /// 新版本可用或已更新。免打扰时段内不发，返回假，留待以后。
+    func post(_ notice: UpdateModel.Notice) -> Bool {
+        guard !AppSettings.inQuietHours(settings.value.alerts, at: Date()) else { return false }
+        let content = UNMutableNotificationContent()
+        content.userInfo = ["page": MainPage.general.rawValue]
+        switch notice {
+        case .updated(let version):
+            content.title = L("已更新到 \(version)")
+            content.body = L("更新内容见“设置 › 通用”。")
+        case .available(let version, let manual):
+            let name = "Sessions Helper \(version)"
+            content.title = L("\(name) 可用")
+            content.body = manual ? L("点按前往下载页。") : L("可在“设置 › 通用”中更新。")
+            if manual { content.userInfo = ["link": UpdateFeed.page.absoluteString] }
+        }
+        send(content, "update", sound: settings.value.alerts.finishedSound)
+        return true
+    }
+
     /// 每次添加都告知，以便发现并非本人所为的；免打扰时段内也不例外，只是 Mac 上不出声
     func phoneAdded(_ name: String) {
         let content = UNMutableNotificationContent()
@@ -272,8 +293,9 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
             await MainActor.run { onProcessAction?(kind, keys, session, process) }
             return
         }
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let text = response.notification.request.content.userInfo["link"] as? String, let url = URL(string: text) else { return }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        if let page = (info["page"] as? String).flatMap(MainPage.init) { return await MainActor.run { onOpenPage?(page) } }
+        guard let text = info["link"] as? String, let url = URL(string: text) else { return }
         await MainActor.run { _ = NSWorkspace.shared.open(url) }
     }
 }

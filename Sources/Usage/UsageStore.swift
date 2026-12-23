@@ -19,6 +19,8 @@ final class UsageStore: ObservableObject {
         didSet { if (viewers > 0) != (oldValue > 0) { schedule(immediately: windowOpen && lastSync.map { Date().timeIntervalSince($0) > Double(settings.refreshInterval) } ?? true) } }
     }
     var windowOpen: Bool { viewers > 0 }
+    /// 正在进行、不可中断的操作数，例如重建与导入
+    var working = 0
 
     private let defaults: UserDefaults?
     private var timer: Task<Void, Never>?

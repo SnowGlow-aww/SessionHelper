@@ -69,6 +69,7 @@ final class AppModel: ObservableObject {
     let navigation: Navigation
     let live = LiveSessions()
     let phone: PhoneAccess
+    let updates: UpdateModel
     private let phoneData: PhoneData
     private var pausedWatch: AnyCancellable?
     private var phoneWatch: AnyCancellable?
@@ -86,11 +87,17 @@ final class AppModel: ObservableObject {
         performance.onSample = { [weak menu] in menu?.receive(cpu: $0, memory: $1, gpu: $2) }
         phoneData = PhoneData(settings: settings, store: usage, monitor: performance)
         phone = PhoneAccess(settings: settings, data: phoneData, path: UsageStore.folder + "/phone.json", pages: PhoneAccess.pages)
+        updates = UpdateModel(settings: settings, current: Self.version ?? "", installer: UpdateInstaller(app: Bundle.main.bundleURL.resolvingSymlinksInPath().path), path: UsageStore.folder + "/update.json")
         pausedWatch = performance.$paused.map(\.count).removeDuplicates().sink { [weak menu] in menu?.receive(paused: $0) }
         phone.onAdded = { [weak notifier] in notifier?.phoneAdded($0.name) }
         notifier.onSend = { [weak phone] in phone?.send($0) }
         notifier.reachesPhone = { [weak phone] in phone?.reaches ?? false }
         PhoneRequest.listen(settings: settings, phone: phone)
+        updates.notify = { [weak notifier] in notifier?.post($0) ?? false }
+        updates.surroundings = { [weak self] in self?.surroundings ?? .init(occupied: true) }
+        notifier.onOpenPage = { [weak self] in self?.openSettings($0) }
+        // 直接运行编译出的可执行文件时，没有可以更换的应用
+        if Bundle.main.bundleIdentifier != nil { updates.start() }
         // 设置改变后才读取新值，延后一拍
         phoneWatch = settings.$value.map(\.phone).removeDuplicates().receive(on: RunLoop.main).sink { [weak phone] _ in phone?.apply() }
         Task { [weak self] in
@@ -111,8 +118,18 @@ final class AppModel: ObservableObject {
         }
     }
 
+    static var version: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
+
+    /// 更新须重新启动应用，据此判断此刻是否合适。
+    private var surroundings: UpdateModel.Surroundings {
+        // 结束进程后，最多等待十五秒再强制结束，其间不可退出
+        let ending = performance.interventions.prefix(20).contains { $0.kind == .terminate && abs($0.date.timeIntervalSinceNow) < 20 }
+        return .init(occupied: panel.visible || windows.isOpen || Windows.hasSheet() || NSApplication.shared.modalWindow != nil || phone.pairing != nil,
+                     paused: performance.paused.reduce(0) { $0 + $1.keys.count }, working: backup.working || usage.working > 0 || ending)
+    }
+
     /// 截图与测试：固定内容，不读取本机数据，也不启动任何定时任务。
-    init(demo sessions: () -> Snapshot, expandAll: Bool, language: Language.Choice = .system) {
+    init(demo sessions: () -> Snapshot, expandAll: Bool, language: Language.Choice = .system, update: Release? = nil) {
         navigation = Navigation(remembers: false)
         settings = SettingsStore(defaults: nil)
         // 虚构的内容随语言而定，须先定下语言
@@ -129,6 +146,7 @@ final class AppModel: ObservableObject {
         backup = BackupModel(settings: settings, usage: usage, automatic: false)
         phoneData = PhoneData(settings: settings, store: usage, monitor: performance)
         phone = PhoneAccess(settings: settings, data: phoneData, path: nil, pages: PhoneAccess.pages, loopback: true)
+        updates = UpdateModel(settings: settings, current: Self.version ?? "1.1.0", available: update)
         phoneData.receive(snapshot)
         menu.receive(snapshot)
         live.receive(snapshot)

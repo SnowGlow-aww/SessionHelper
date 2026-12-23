@@ -369,6 +369,18 @@ struct AppSettings: Codable, Equatable {
         var history = true
     }
 
+    // MARK: 更新
+
+    enum UpdateMode: String, Codable, CaseIterable {
+        case install, notify, off
+        var title: String { self == .install ? L("自动安装") : self == .notify ? L("仅提醒") : L("关闭", "状态") }
+    }
+
+    struct Updates: Codable, Equatable {
+        /// 有新版本时自动安装、仅提醒，或不检查
+        var mode = UpdateMode.install
+    }
+
     /// 干预程度的快捷设置；各项另行修改后为“自定义”。
     enum Preset: String, CaseIterable {
         case notify, pause, full
@@ -407,6 +419,7 @@ struct AppSettings: Codable, Equatable {
     var watch = Watch()
     var backups = Backups()
     var phone = Phone()
+    var updates = Updates()
 
     init() {}
 }

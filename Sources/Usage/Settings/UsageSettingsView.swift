@@ -107,8 +107,9 @@ final class UsageSettingsModel: ObservableObject {
     func rebuildCodexNow(_ store: UsageStore) async {
         guard let client = store.client, !rebuilding else { return }
         rebuilding = true
+        store.working += 1
         rebuildNotice = nil
-        defer { rebuilding = false }
+        defer { rebuilding = false; store.working -= 1 }
         do {
             let r = try await client.rebuildCodex()
             let text = L("重建完成：导入 \(UsageFormat.integer(r.imported)) 条，错误 \(r.errors.count) 个，疑似重复 \(r.suspectedDuplicates) 条，暂缓文件 \(r.deferredFiles) 个。")
@@ -123,9 +124,10 @@ final class UsageSettingsModel: ObservableObject {
     func importCCSwitchNow(_ store: UsageStore) async {
         guard let client = store.client, !importing else { return }
         importing = true
+        store.working += 1
         importNotice = nil
         offer = nil
-        defer { importing = false }
+        defer { importing = false; store.working -= 1 }
         do {
             let r = try await client.importCCSwitch(path: database)
             importNotice = .success(L("导入完成：请求记录 \(UsageFormat.integer(r.requests)) 条，每日汇总 \(UsageFormat.integer(r.dailyRollups)) 条，模型价格 \(UsageFormat.integer(r.pricing)) 条，已扫描文件的记录 \(UsageFormat.integer(r.syncedFiles)) 条。"))
