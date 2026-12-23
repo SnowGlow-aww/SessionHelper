@@ -394,7 +394,9 @@ fn leaks_are_stopped() {
     let state = state();
     let kinds: Vec<InterventionKind> = state.history.iter().map(|item| item.kind).collect();
     assert_eq!(kinds, [InterventionKind::Terminate, InterventionKind::Pause, InterventionKind::Resume, InterventionKind::Pause], "先暂停，等待之后再结束");
-    assert!(within(SOON, || s.system.processes.list().iter().filter(|info| info.committed > 350 * MB).all(|info| [tool, server].contains(&info.key))), "该进程已退出");
+    // 只看由本测试启动的：机器上另有占用较多的程序
+    let large = || s.system.processes.list().into_iter().filter(|info| info.parent == Some(s.session.pid) && info.committed > 350 * MB && ![tool, server].contains(&info.key)).collect::<Vec<_>>();
+    assert!(within(SOON, || large().is_empty()), "该进程已退出：{:?}", large());
     assert!(s.exists(tool) && s.exists(server) && s.exists(s.session) && !s.is_paused(server));
     monitor.shutdown();
 }
