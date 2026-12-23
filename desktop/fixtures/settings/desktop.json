@@ -141,6 +141,9 @@
       "opencode": true,
       "pi": true
     },
+    "updates": {
+      "mode": "off"
+    },
     "watch": {
       "cpu": "lowerPriority",
       "cpuMinutes": 5,

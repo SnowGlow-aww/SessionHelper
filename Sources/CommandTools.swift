@@ -65,14 +65,15 @@ enum CommandTools {
     }
 
     /// --render <文件>：把面板与菜单栏图标绘制为 PNG。窗口从不显示。
-    ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--window 绘制主窗口。
+    ///   --demo 使用虚构的会话（用量一律使用虚构数据）；--dark 深色；--expand 展开 workflow；--window 绘制主窗口；--update 设置中显示有新版本。
     /// 页面以 -panelPage、-windowPage 指定；主题以 --theme=、--accent= 指定，文字大小以 --text= 指定，语言以 --language= 指定（zh-Hans、en）。
     @MainActor
     static func render(to path: String, _ options: Set<String>) {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let dark = options.contains("--dark")
         let language = options.first { $0.hasPrefix("--language=") }.flatMap { Language.Choice(rawValue: String($0.dropFirst(11))) } ?? .system
-        let app = AppModel(demo: { options.contains("--demo") ? DemoSessions.snapshot() : Scanner().scan() }, expandAll: options.contains("--expand"), language: language)
+        let update = options.contains("--update") ? Release(version: "1.2.0", url: UpdateFeed.page, sha256: "", size: 0, notes: ["zh-Hans": ["新增一项功能，说明较长时在此换行，以便核对排版是否整齐，行首的圆点仍与第一行对齐。", "修正若干问题。"], "en": ["Adds a feature, described at some length so that the line wraps and the bullet can be checked against the first line of the text.", "Fixes several problems."]]) : nil // 不译
+        let app = AppModel(demo: { options.contains("--demo") ? DemoSessions.snapshot() : Scanner().scan() }, expandAll: options.contains("--expand"), language: language, update: update)
         // 玻璃由系统合成，离屏绘制时画不出来
         app.settings.value.appearance.glass = false
         if let theme = options.first(where: { $0.hasPrefix("--theme=") }) { app.settings.value.appearance.theme = String(theme.dropFirst(8)) }

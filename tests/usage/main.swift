@@ -330,6 +330,11 @@ func ccSwitchTests() {
     b.failing = ["import_cc_switch", "rebuild_codex_usage"]
     await m.importCCSwitchNow(store); same(m.importNotice, .failure("导入失败：失败"), "导入失败"); await m.rebuildCodexNow(store); same(m.rebuildNotice, .failure("Codex 用量重建失败：失败"), "重建失败"); b.failing = []
     await m.rebuildCodexNow(store); same(m.rebuildNotice, .warning("重建完成：导入 5 条，错误 0 个，疑似重复 1 条，暂缓文件 2 个。"), "重建结果")
+    // 其间不可自动更新
+    var working: [Int] = []
+    b.during = { DispatchQueue.main.sync { MainActor.assumeIsolated { working.append(store.working) } } }
+    await m.rebuildCodexNow(store); await m.importCCSwitchNow(store); b.during = nil
+    same(working.prefix(2) + [store.working], [1, 1, 0], "重建与导入期间标明正在进行")
     await m.sync(store); same(m.syncNotice, .success("同步完成：新增 1,200 条，扫描 3 个文件，错误 0 个。"), "同步结果")
     store.settings.autoExchangeRates = [:]; await m.refreshRates(store); same(store.settings.autoExchangeRates, ["CNY": 6.6], "刷新汇率")
 

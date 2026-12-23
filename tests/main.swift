@@ -3,6 +3,8 @@ import Foundation
 
 // 在临时目录中搭出各种记录，核对扫描结果。用法：./build.sh --test
 
+// 供更新测试使用的假应用
+if CommandLine.arguments[0].hasSuffix(".app/Contents/MacOS/SessionHelper") { await runFakeApp(CommandLine.arguments[0]) }
 // 供进程归属测试使用的下级进程
 if CommandLine.arguments.contains("--sleep") { sleep(20); exit(0) }
 if let flag = CommandLine.arguments.firstIndex(of: "--host") {
@@ -122,6 +124,7 @@ func child(_ script: String) -> Process {
 if CommandLine.arguments.contains("--processes") {
     testPerformance()
     testIntervention()
+    await updateInstallTests()
     print(failures == 0 ? "全部通过" : "\(failures) 项失败")
     try? fm.removeItem(atPath: root)
     exit(failures == 0 ? 0 : 1)
@@ -271,6 +274,7 @@ phoneRangeTests()
 await pushTests()
 await pageTests()
 await panelTests()
+await updateFeedTests()
 testUsageBuckets()
 testThemes()
 testBackup()

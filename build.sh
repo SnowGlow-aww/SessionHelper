@@ -69,6 +69,9 @@ xcrun actool "$DIR/AppIcon.icon" --compile "$STAGE/Contents/Resources" --app-ico
 cp "$DIR/AppIcon.icns" "$DIR/LICENSE" "$DIR/NOTICE" "$DIR/THIRD-PARTY.md" "$DIR/core/LICENSES.txt" "$STAGE/Contents/Resources/"
 cp -R "$DIR/phone" "$STAGE/Contents/Resources/"
 
+# 自动更新只替换公开的安装包，自行构建的只提醒（见 UpdateInstaller.published）
+if [[ "$MODE" == "--package" ]]; then plutil -insert SessionHelperPackage -bool true "$STAGE/Contents/Info.plist"; fi
+
 IDENTITY="${SESSIONHELPER_SIGN_IDENTITY:-}"
 # Apple Development 证书的名称含开发者邮箱，只用于安装到本机，不用于对外分发的安装包。
 if [[ -z "$IDENTITY" && "$MODE" != "--package" ]]; then

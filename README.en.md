@@ -99,6 +99,12 @@ cd SessionHelper
 
 Launch at login is off by default; turn it on in Settings › General.
 
+### Updates
+
+Starting with 1.1.0, the app checks for updates two minutes after it starts and every six hours after that. By default, updates are installed automatically: the download’s signature and SHA-256 are verified, and once the panel and windows are closed and no process is paused, the app is replaced and restarted. If the new version doesn’t start, or quits unexpectedly right after starting, the previous one is restored.
+
+In Settings › General you can switch to Alert Only or Off, check manually, and see what’s new. Copies you build from source, and copies in a folder that can’t be changed, only alert you.
+
 ## Windows and Linux
 
 ![On Windows](docs/en/desktop.png)
@@ -143,7 +149,8 @@ npm run tauri -- build        # packages are in src-tauri/target/release/bundle/
 - To find out which session a process belongs to, the app reads the process's environment and takes only the session identifier. Nothing else is stored or shown
 - Data is kept in `~/Library/Application Support/SessionHelper`
 - The names and states of cloud sessions are read from the session list in the Claude desktop app's cache. Only identifiers, names and states are taken; no credentials are read, and nothing is sent
-- The app has no server and collects nothing. Phone access stays on the local network and is off by default. Exchange rate and model price sites are contacted only if you turn on automatic updates or update manually
+- The app collects nothing. By default it regularly contacts `sakimizuki.accr.cc` to check for updates, and only fetches version information and the package. Nothing is sent along; the server sees only the request itself, which includes this Mac's public IP address. You can turn this off in Settings › General
+- Phone access stays on the local network and is off by default. Exchange rate and model price sites are contacted only if you turn on automatic updates or update manually
 - Once you turn on notifications on a phone, their content (session names, process names and so on) is encrypted on the Mac, then delivered by the push service behind the phone's browser: Apple for iPhone, Google for Chrome on Android. The push service cannot read the content, but it can tell that a notification came from SessionHelper, when it was sent, how large it is, and this Mac's public IP address. Nothing more is sent after you remove the phone, sign it out, or turn off notifications on it
 - Backup is off by default. In iCloud Drive, uploading is done by the system. The usage database contains session identifiers and full paths of log files, which may include the names of project folders
 

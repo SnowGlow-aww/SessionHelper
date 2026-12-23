@@ -129,7 +129,7 @@ struct MainWindow: View {
         case .usageSettings: UsageSettingsView(store: app.usage) { navigation.page = .pricing }
         case .phone: PhoneSettings(settings: settings, phone: app.phone)
         case .backup: BackupSettings(settings: settings, backup: app.backup)
-        case .general: GeneralSettings(settings: settings, navigation: navigation, usage: app.usage)
+        case .general: GeneralSettings(settings: settings, navigation: navigation, updates: app.updates, usage: app.usage)
         case .usage, .pricing: EmptyView()
         }
     }
@@ -206,6 +206,9 @@ final class Windows: NSObject, NSWindowDelegate {
     static var minimum: NSSize { fitted(900, 560) }
 
     private var window: NSWindow?
+    /// 主窗口开着，包括已最小化的
+    var isOpen: Bool { window != nil }
+    var isShown: Bool { window?.isVisible == true && window?.isMiniaturized == false }
 
     static func make(_ content: some View) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

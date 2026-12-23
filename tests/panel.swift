@@ -20,7 +20,17 @@ func panelTests() async {
     app.settings.value.panel.fonts.body += 2; await settle(window); states.append(panel.visible)
     panel.receive(Snapshot())
     states.append(panel.snapshot.sessions.isEmpty)
-    window.contentView = nil; await settle(window)
+    // 更新须等候的各种情形。虚构的数据中有一个已暂停的进程
+    let sheet = Windows.hasSheet
+    Windows.hasSheet = { false }
+    var around = [app.surroundings]
+    window.contentView = nil; await settle(window); around.append(app.surroundings)
+    Windows.hasSheet = { true }; around.append(app.surroundings); Windows.hasSheet = sheet
+    app.usage.working = 1; around.append(app.surroundings); app.usage.working = 0
+    app.backup.working = true; around.append(app.surroundings); app.backup.working = false
+    app.phone.beginPairing(); around.append(app.surroundings); app.phone.endPairing()
+    let expected: [UpdateModel.Surroundings] = [.init(occupied: true, paused: 1), .init(paused: 1), .init(occupied: true, blocked: true, paused: 1), .init(paused: 1, working: true), .init(paused: 1, working: true), .init(occupied: true, paused: 1)]
+    check(around == expected && !UpdateModel.Surroundings(paused: 1).isQuiet && UpdateModel.Surroundings().isQuiet, "开着面板、弹窗或添加手机的页面，有已暂停的进程，以及正在备份或处理用量时，不自动更新 \(around)")
     check(states == [true, true, true, true] && !panel.visible, "更换语言或字号后，面板仍随数据更新；离开窗口后停止 \(states)")
 
     // 主窗口：有弹窗时，弹窗关闭之后才换用新的语言

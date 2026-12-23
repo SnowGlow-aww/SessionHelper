@@ -573,6 +573,7 @@ struct GeneralSettings: View {
     @Environment(\.tones) private var tones
     @ObservedObject var settings: SettingsStore
     @ObservedObject var navigation: Navigation
+    @ObservedObject var updates: UpdateModel
     let usage: UsageStore
     @StateObject private var login = LoginItem()
     @State private var resetting = false
@@ -583,6 +584,7 @@ struct GeneralSettings: View {
                 Toggle(L("登录时打开"), isOn: Binding(get: { login.enabled }, set: login.set))
                 if let message = login.message { Text(message).foregroundStyle(tones.waiting) }
             }
+            UpdateSection(settings: settings, updates: updates)
             Section {
                 HStack {
                     Button(L("导出…"), action: export)
@@ -598,7 +600,7 @@ struct GeneralSettings: View {
                 }
             }
             Section(L("关于")) {
-                LabeledContent(L("版本"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+                LabeledContent(L("版本"), value: updates.current.isEmpty ? "—" : updates.current)
                 LabeledContent(L("许可"), value: L("Apache License 2.0。用量统计移植自 cc-switch（MIT）"))
             }
         }
@@ -614,6 +616,10 @@ struct GeneralSettings: View {
             }
             Button(L("取消"), role: .cancel) {}
         } message: { Text(L("本应用与用量统计的设置将恢复为初始值，请求明细的保留天数除外。用量数据、定价与备份不受影响。")) }
+        .alert(L("更新并恢复已暂停的进程？"), isPresented: $updates.confirming) {
+            Button(L("立即更新")) { Task { await updates.update(resuming: true) } }
+            Button(L("取消"), role: .cancel) {}
+        } message: { Text(L("更新须重新启动 Sessions Helper，由它暂停的进程将随之继续运行，之后重新开始监测。")) }
     }
 
     private func export() {
@@ -635,5 +641,65 @@ struct GeneralSettings: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let notes = (try? Data(contentsOf: url)).flatMap { settings.load($0, usage: usage) }
         navigation.notice = notes.map { ([L("已导入")] + $0).joined(separator: "\n") } ?? L("无法导入：不是 Sessions Helper 的设置文件")
+    }
+}
+
+/// 更新的方式、检查的结果与更新内容。
+private struct UpdateSection: View {
+    @Environment(\.tones) private var tones
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var updates: UpdateModel
+
+    private var openPage: some View { Button(L("打开下载页")) { NSWorkspace.shared.open(UpdateFeed.page) }.fixedSize() }
+
+    private var status: String {
+        switch updates.phase {
+        case .checking: return L("正在检查…")
+        case .downloading(let part): return L("正在下载…") + " \(Int(part * 100))%"
+        case .installing: return L("正在安装…")
+        case .idle: return updates.available.map { L("\($0.version) 可用") } ?? (updates.record.checked == nil ? L("尚未检查更新") : L("已是最新版本"))
+        }
+    }
+
+    var body: some View {
+        let idle = updates.phase == .idle
+        Section {
+            ChoiceRow(L("自动更新"), selection: $settings.value.updates.mode, AppSettings.UpdateMode.allCases, \.title)
+            if settings.value.updates.mode == .install, let obstacle = updates.obstacle { Text(obstacle.text).foregroundStyle(.muted) }
+            LabeledContent {
+                HStack(spacing: 8) {
+                    BusyButton(L("检查更新"), busy: updates.phase == .checking) { Task { await updates.check() } }.disabled(!idle)
+                    if updates.available != nil {
+                        if updates.obstacle != nil { openPage } else { Button(L("立即更新")) { Task { await updates.update() } }.buttonStyle(PrimaryButtonStyle()).disabled(!idle) }
+                    }
+                }
+                .fixedSize()
+            } label: {
+                Text(status).monospacedDigit()
+                if let checked = updates.record.checked {
+                    Text(L("上次检查：\(checked.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Language.current.locale)))")).containerValue(\.staysVisible, true)
+                }
+                if idle, updates.installsItself, updates.problem == nil { Text(L("将在空闲时自动安装。")).containerValue(\.staysVisible, true) }
+            }
+            if let problem = updates.problem {
+                HStack(spacing: 12) {
+                    Label(L("未能更新：\(problem.text)"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(tones.waiting)
+                    Spacer(minLength: 0)
+                    if updates.givesUp, updates.available != nil, updates.obstacle == nil { openPage }
+                }
+            }
+            if !updates.notes.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L("更新内容")).fontWeight(.medium)
+                    ForEach(Array(updates.notes.enumerated()), id: \.offset) { _, line in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) { Text(verbatim: "•"); Text(verbatim: line) }.foregroundStyle(.muted)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 3)
+            }
+        } header: { Text(L("更新")) } footer: {
+            Note(L("自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。"))
+        }
     }
 }

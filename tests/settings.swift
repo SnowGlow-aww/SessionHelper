@@ -40,6 +40,9 @@ func testSettings() {
         let notes = store.load(Data("{\"app\":{\"tools\":{\"claudeFolder\":\"C:\\\\x\"},\"backups\":{\"folder\":\"\(place)\"}}}".utf8), usage: usage)
         check(notes?.count == 1 && notes![0].contains("C:\\x") && store.value.tools.claudeFolder.isEmpty && store.value.backups.folder == place, "导入后告知没有照搬的各项 \(notes ?? [])")
         check(store.load(Data("{}".utf8), usage: usage) == nil && store.value.backups.folder == place, "不是设置文件时不作更改")
+        store.value.updates.mode = .off
+        let modes = ["", "\"updates\":{}", "\"updates\":{\"mode\":\"often\"}", "\"updates\":{\"mode\":\"notify\"}"].map { store.load(Data("{\"app\":{\($0)}}".utf8), usage: usage) == nil ? nil : store.value.updates.mode }
+        check(modes == [.off, .off, .off, .notify], "导入的文件没有写明更新方式时，沿用现有的 \(modes)")
     }
     var watch = AppSettings.Watch(); AppSettings.Preset.full.apply(to: &watch)
     check(AppSettings.Preset.current(watch) == .full && AppSettings.Preset.current(AppSettings.Watch()) == .notify, "识别快捷设置")
