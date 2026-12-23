@@ -9,6 +9,18 @@ if CommandLine.arguments[0].hasSuffix(".app/Contents/MacOS/SessionHelper") { awa
 if let flag = CommandLine.arguments.firstIndex(of: "--released") { await checkReleased(CommandLine.arguments.dropFirst(flag + 1).first) }
 // 供进程归属测试使用的下级进程
 if CommandLine.arguments.contains("--sleep") { sleep(20); exit(0) }
+if let flag = CommandLine.arguments.firstIndex(of: "--spin") {
+    // 二十秒内一直占用处理器；给出文件时不断写入
+    let file = CommandLine.arguments.dropFirst(flag + 1).first.flatMap { fopen($0, "w") }, end = Date(timeIntervalSinceNow: 20)
+    var next = Date()
+    while Date() < end {
+        guard let file, Date() >= next else { continue }
+        fputs(String(repeating: "x", count: 65536), file)
+        fflush(file)
+        next += 0.1
+    }
+    exit(0)
+}
 if let flag = CommandLine.arguments.firstIndex(of: "--host") {
     // 模拟自身又启动会话的脚本：启动一个下级进程，把其进程号写入文件
     let inner = Process()

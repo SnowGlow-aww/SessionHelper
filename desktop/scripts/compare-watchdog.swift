@@ -27,7 +27,7 @@ private func real(_ a: Double, _ b: Double) -> Double { Double.random(in: a..<b,
 
 private final class Actor {
     var pid: Int32, name: String, parent: Int32, root: Int32
-    var command: Bool, orphaned: Bool, listening: Bool, paused = false, lowered = false
+    var command: Bool, orphaned: Bool, listening: Bool, paused = false, writes: Bool
     var memory: Double, rate: Double, wobble: Double, cpu: Double, gpu: Double, activity: Double
     var stubborn: Bool, slips: Bool
     init(pid: Int32, root: Int32, parent: Int32) {
@@ -40,7 +40,7 @@ private final class Actor {
         cpu = chance(0.3) ? real(50, 700) : chance(0.5) ? 0 : real(0, 3)
         gpu = chance(0.15) ? real(10, 100) : 0
         activity = chance(0.1) ? real(1, 50) : 0
-        stubborn = chance(0.15); slips = chance(0.1)
+        stubborn = chance(0.15); slips = chance(0.1); writes = chance(0.3)
     }
 }
 
@@ -62,8 +62,7 @@ enum Compare {
         options.graceSeconds = pick([0, 10, 30]); options.maximumPauses = pick([0, 2, 5]); options.maximumTerminations = pick([0, 1, 5])
         if chance(0.15) { options.protectedProcesses = [pick(["node", "to", "zzz"])] }
         if chance(0.1) { options.protectedSessions = [pick(["会话1", "x"])] }
-        let cores = pick([4, 14])
-        var system = SystemLoad(memory: 36 << 30, cores: cores, freePercent: pick([8, 30, 60]), pressure: .normal, swapUsed: 1 << 30)
+        var system = SystemLoad(memory: 36 << 30, cores: 14, freePercent: pick([8, 30, 60]), pressure: .normal, swapUsed: 1 << 30)
 
         var actors: [Actor] = [], next: Int32 = 100, world: Set<Int32> = [], held: Set<Int32> = []
         let roots: [Int32] = chance(0.3) ? [1, 2, 0] : chance(0.5) ? [1, 0] : [1]
@@ -106,11 +105,10 @@ enum Compare {
                     let memory = UInt64(max(1, a.memory * (1 - a.wobble * real(0, 1))) * 1_048_576) + UInt64(a.pid)
                     let cpu = a.paused ? 0 : a.cpu * real(0.8, 1.2)
                     return ProcessUsage(pid: a.pid, name: a.name, cpu: cpu, memory: memory, gpu: a.paused ? 0 : a.gpu, started: 1, parent: a.parent, activity: a.activity,
-                                        isCommand: a.command, orphaned: a.orphaned, listening: a.command && a.listening, paused: a.paused, lowered: a.lowered)
+                                        isCommand: a.command, orphaned: a.orphaned, listening: a.command && a.listening, paused: a.paused, wrote: a.writes && chance(0.1))
                 }
-                let cpu = chance(0.2) ? real(0, 1500) : 0
-                groups.append(.init(root: root, session: "会话\(root)", processes: list, cpu: cpu))
-                shown.append(["root": root, "cpu": cpu, "processes": list.map { [$0.pid, $0.name, $0.parent, $0.cpu, $0.memory, $0.gpu, $0.activity, $0.isCommand, $0.orphaned, $0.listening, $0.paused, $0.lowered] as [Any] }])
+                groups.append(.init(root: root, session: "会话\(root)", processes: list))
+                shown.append(["root": root, "processes": list.map { [$0.pid, $0.name, $0.parent, $0.cpu, $0.memory, $0.gpu, $0.activity, $0.isCommand, $0.orphaned, $0.listening, $0.paused, $0.wrote] as [Any] }])
             }
             let out = dog.evaluate(groups, system: system, options: options, now: Date(timeIntervalSince1970: now), held: Set(held.map { ProcessKey(pid: $0, started: 1) }))
             func text(_ n: Watchdog.Notice) -> String {
@@ -121,7 +119,7 @@ enum Compare {
                 case .limit(let a, let b): f = "\(a) \(b)"
                 case .sessionLimit(let a, let b): f = "\(a) \(b)"
                 case .shortage(let p, let s): f = "\(100 - p) \(s)"
-                case .cpu(let p, let c, let s): f = "\(String(format: "%.4f", p)) \(c) \(String(format: "%.3f", s))"
+                case .spinning(let p, let s): f = "\(String(format: "%.4f", p)) \(String(format: "%.3f", s))"
                 case .gpu(let p, let s): f = "\(String(format: "%.4f", p)) \(String(format: "%.3f", s))"
                 case .elsewhere: f = ""
                 }
@@ -135,7 +133,6 @@ enum Compare {
                 for key in action.targets {
                     guard let a = actors.first(where: { $0.pid == key.pid }) else { continue }
                     switch action.operation {
-                    case .lowerPriority: a.lowered = true
                     case .pause: a.paused = true
                     case .terminate: if !a.stubborn, chance(0.8) { actors.removeAll { $0.pid == key.pid } }
                     }
@@ -144,7 +141,7 @@ enum Compare {
             if chance(0.03), let a = actors.first(where: \.paused) { a.paused = false; if chance(0.5) { dog.exempt([ProcessKey(pid: a.pid, started: 1)]); pre = [["exempt", a.pid]]; steps[steps.count - 1]["post"] = pre } }
         }
         let watch = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(options))
-        return ["seed": seed, "options": watch, "cores": cores, "steps": steps]
+        return ["seed": seed, "options": watch, "steps": steps]
     }
 
     /// 随机地列入、移除与推进时间

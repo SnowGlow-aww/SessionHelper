@@ -204,7 +204,6 @@
   "会话" : "Sessions",
   "会话与模型的名称、列表中的数值等。" : "Session and model names, figures in lists, and so on.",
   "会话刷新间隔" : "Refresh sessions every",
-  "会话占用全部核心的比例超过" : "Session’s share of all cores exceeds",
   "会话占用的 CPU" : "Session CPU usage",
   "会话占用的 GPU" : "Session GPU usage",
   "会话占用的内存" : "Session memory usage",
@@ -258,7 +257,6 @@
   "图标上画出等待处理的会话数，没有时为运行中的会话数；以上各项写在悬停提示中。显示 CPU、内存或 GPU 时，会按性能页设定的间隔持续采样。" : "The icon shows how many sessions need attention, or how many are running if none do. The items above appear in its tooltip. While CPU, memory, or GPU is shown, usage is sampled continuously at the interval set in Performance & Actions.",
   "图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。" : "Colors for charts, selections, and accent text are derived from the accent color and adjusted to stay legible against the background.",
   "增长超过" : "Grows by more than",
-  "处理器持续占满" : "Sustained High CPU Usage",
   "处理方式" : "Response",
   "备份" : "Backup",
   "备份的内容" : "What to Back Up",
@@ -296,7 +294,6 @@
   "提示音" : "Sound",
   "提醒并暂停" : "Alert and Pause",
   "提醒并结束进程" : "Alert and End Process",
-  "提醒并降低优先级" : "Alert and Lower Priority",
   "提问、授权、运行结束、受限" : "Questions, Permissions, Finished, Limits",
   "数值越低越通透，越高文字越清晰。" : "Lower values are more transparent; higher values make text clearer.",
   "数据" : "Data",
@@ -420,5 +417,8 @@
   "更新" : "Updates",
   "自动安装" : "Install Automatically",
   "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。" : "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Checking only fetches version information from sakimizuki.accr.cc; no data is sent.",
-  "自动更新" : "Automatic updates"
+  "自动更新" : "Automatic updates",
+  "占用一个核心的比例超过" : "Share of one core exceeds",
+  "启动进程的命令已经结束，进程仍占用处理器，且没有写入文件。会话正在执行的编译、测试等命令不在此列。" : "The command that started the process has finished, yet the process keeps using the CPU and writes no files. Builds, tests, and other commands a session is running don’t count.",
+  "处理器空转" : "Runaway Processes"
 }

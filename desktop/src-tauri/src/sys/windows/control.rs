@@ -10,8 +10,7 @@ use windows::core::{s, w};
 use windows::Win32::Foundation::{HANDLE, NTSTATUS};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Threading::{
-    GetPriorityClass, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, TerminateProcess, BELOW_NORMAL_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE,
+    TerminateProcess, PROCESS_ACCESS_RIGHTS, PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE,
 };
 
 type CreateStateChange = unsafe extern "system" fn(state: *mut HANDLE, access: u32, attributes: *const core::ffi::c_void, process: HANDLE, reserved: u64) -> NTSTATUS;
@@ -112,10 +111,6 @@ impl Control for Native {
     /// terminate 已是直接结束
     fn force_quit(&self, _keys: &[ProcessKey]) {}
 
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey> {
-        keys.iter().filter(|key| own(**key, PROCESS_SET_INFORMATION).is_some_and(|process| lower(&process))).copied().collect()
-    }
-
     /// 暂停由状态对象保持，本应用退出时由系统撤销，不需要守护进程
     fn guard(&self, _list: &Path) -> bool {
         STATE_CHANGE.is_some()
@@ -124,21 +119,5 @@ impl Control for Native {
     fn abilities(&self) -> ControlAbilities {
         let pause = VERIFIED && STATE_CHANGE.is_some();
         ControlAbilities { pause, intervene: pause, graceful: false }
-    }
-}
-
-fn lower(process: &Handle) -> bool {
-    // SAFETY: 句柄有效，具有设定与查询的权限；结构的大小如实给出
-    unsafe {
-        // 已经更低的不提高
-        if GetPriorityClass(process.raw()) != IDLE_PRIORITY_CLASS.0 && SetPriorityClass(process.raw(), BELOW_NORMAL_PRIORITY_CLASS).is_err() {
-            return false;
-        }
-        // 另请系统以较省电的方式运行（EcoQoS）。在 Windows 10 上含义不同，因此只在 Windows 11 上设定；不成功也无妨
-        if STATE_CHANGE.is_some() {
-            let throttling = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED, StateMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED };
-            let _ = SetProcessInformation(process.raw(), ProcessPowerThrottling, (&raw const throttling).cast(), size_of_val(&throttling) as u32);
-        }
-        true
     }
 }

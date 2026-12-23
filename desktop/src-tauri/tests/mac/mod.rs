@@ -20,7 +20,6 @@ extern "C" {
     fn getsid(pid: c_int) -> c_int;
     fn getuid() -> u32;
     fn kill(pid: c_int, signal: c_int) -> c_int;
-    fn setpriority(which: c_int, who: u32, priority: c_int) -> c_int;
 }
 
 const TERM: c_int = 15;
@@ -112,8 +111,8 @@ impl Processes for Mac {
                 return None;
             }
             let mut usage = [0u64; 64];
-            // SAFETY: rusage_info_v2 为 18 个 64 位整数，缓冲区足够
-            if unsafe { proc_pid_rusage(*pid, 2, usage.as_mut_ptr().cast()) } != 0 {
+            // SAFETY: rusage_info_v4 为 36 个 64 位整数，缓冲区足够
+            if unsafe { proc_pid_rusage(*pid, 4, usage.as_mut_ptr().cast()) } != 0 {
                 return None;
             }
             let own = usage[2] + usage[3];
@@ -130,7 +129,7 @@ impl Processes for Mac {
                 memory: usage[9],
                 committed: usage[9],
                 paused: info.status == 4,
-                lowered: info.nice >= 10,
+                written: Some(usage[29]),
                 orphaned: info.parent == 1,
             })
         }).collect()
@@ -191,10 +190,6 @@ impl Control for Mac {
     }
     fn force_quit(&self, keys: &[ProcessKey]) {
         signal(keys, &[KILL]);
-    }
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey> {
-        // SAFETY: 已核对该进程由测试启动
-        keys.iter().filter(|key| ours(**key) && unsafe { setpriority(0, key.pid, 10) } == 0).copied().collect()
     }
     /// 没有守护，因此不测试应用被强制结束的情形
     fn guard(&self, _list: &Path) -> bool {

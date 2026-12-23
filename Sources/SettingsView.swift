@@ -465,13 +465,13 @@ struct WatchSettings: View {
                 response(watch.shortage, [.ignore, .notify, .pause, .terminate])
                 NumberRow(title: L("只处理占用超过此值的进程"), value: watch.criticalMinimumMB, range: 64...1_048_576, step: 512, unit: "MB").disabled(!value.shortage.intervenes)
             }
-            Section(L("处理器持续占满")) {
-                response(watch.cpu, [.ignore, .notify, .lowerPriority, .pause, .terminate])
-                NumberRow(title: L("会话占用全部核心的比例超过"), value: watch.cpuPercent, range: 10...100, step: 5, unit: "%").disabled(value.cpu == .ignore)
+            Section(L("处理器空转")) {
+                response(watch.cpu, [.ignore, .notify, .pause, .terminate])
+                NumberRow(title: L("占用一个核心的比例超过"), note: L("启动进程的命令已经结束，进程仍占用处理器，且没有写入文件。会话正在执行的编译、测试等命令不在此列。"), value: watch.cpuPercent, range: 10...100, step: 5, unit: "%").disabled(value.cpu == .ignore)
                 NumberRow(title: L("持续"), value: watch.cpuMinutes, range: 1...240, unit: L("分钟")).disabled(value.cpu == .ignore)
             }
             Section(L("图形处理器持续占满")) {
-                response(watch.gpu, [.ignore, .notify, .lowerPriority, .pause, .terminate])
+                response(watch.gpu, [.ignore, .notify, .pause, .terminate])
                 NumberRow(title: L("占用超过"), value: watch.gpuPercent, range: 10...100, step: 5, unit: "%").disabled(value.gpu == .ignore)
                 NumberRow(title: L("持续"), value: watch.gpuMinutes, range: 1...240, unit: L("分钟")).disabled(value.gpu == .ignore)
             }

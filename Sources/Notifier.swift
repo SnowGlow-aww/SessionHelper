@@ -213,10 +213,10 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
             content.title = L("系统内存不足")
             content.body = L("内存压力持续偏高，目前为 \(min(max(100 - free, 0), 100))%，已使用交换空间 \(memory(swap))。")
             identifier = "shortage"
-        case .cpu(let percent, let cores, let span):
-            content.title = L("处理器持续占满")
-            content.body = L("会话占用处理器 \(Int(percent))%（共 \(cores) 核），已持续 \(Int(span / 60)) 分钟。") + (settings.value.watch.cpu == .lowerPriority ? L("正在降低占用较多的命令的优先级。") : "")
-            identifier = "cpu"
+        case .spinning(let percent, let span):
+            content.title = L("进程疑似空转")
+            content.body = L("启动 \(notice.process ?? L("进程")) 的命令已经结束，但它仍占用处理器 \(Int(percent))%，且 \(Int(span / 60)) 分钟内没有写入文件，可能已陷入循环。")
+            identifier = "spinning-\(notice.root ?? 0)-\(notice.process ?? "")"
         case .gpu(let percent, let span):
             content.title = L("图形处理器持续占满")
             content.body = L("会话占用图形处理器 \(Int(percent))%，已持续 \(Int(span / 60)) 分钟。")

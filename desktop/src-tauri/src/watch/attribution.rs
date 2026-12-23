@@ -46,8 +46,8 @@ pub struct Usage {
     /// 正在监听 TCP 端口：多为有意保持运行的本地服务。无从得知时一律视为正在监听
     pub listening: bool,
     pub paused: bool,
-    /// 已处于较低的优先级；其子进程会继承
-    pub lowered: bool,
+    /// 采样间隔内写入过内容；无从得知时视为写入过
+    pub wrote: bool,
 }
 
 /// 一个会话进程及其启动的全部进程。cpu 含两次采样之间已结束的进程
@@ -167,7 +167,7 @@ pub struct Sampler {
     system: System,
     memory: Memory,
     /// 上次各进程的累计 CPU：自身，与另含已回收子进程的
-    previous: HashMap<ProcessKey, (u64, u64)>,
+    previous: HashMap<ProcessKey, (u64, u64, u64)>,
     /// 上次各组的累计，与其中的进程
     groups: HashMap<ProcessKey, (u64, HashSet<ProcessKey>)>,
     time: Option<Duration>,
@@ -205,7 +205,7 @@ impl Sampler {
         for info in &list {
             let Some(root) = owner.get(&info.key) else { continue };
             // 上次已在运行而当时没有归入会话的，以上次的累计为起点；新启动的从零算起
-            let (own, total) = self.previous.get(&info.key).copied().unwrap_or((0, 0));
+            let (own, total, before) = self.previous.get(&info.key).copied().unwrap_or((0, 0, 0));
             let is_command = commands.contains(&info.key);
             let known = totals.entry(*root).or_default();
             known.0 += info.cpu_total;
@@ -223,7 +223,7 @@ impl Sampler {
                 orphaned: info.orphaned,
                 listening: is_command && listening.as_ref().is_none_or(|listening| listening.contains(&info.key.pid)),
                 paused: info.paused,
-                lowered: info.lowered,
+                wrote: info.written.is_none_or(|written| written > before),
             });
         }
         for (root, group) in &mut groups {
@@ -234,12 +234,12 @@ impl Sampler {
             // 编译一类任务由大量短命进程组成，两次采样之间就已结束。它们的时间会计入回收它们的父进程，
             // 因此整组“自身加已回收”的增量更完整；与逐个进程的增量取较大者
             let whole = self.groups.get(root).map_or(0.0, |(before, members)| {
-                let joined: u64 = group.processes.iter().filter(|process| !members.contains(&process.key)).filter_map(|process| self.previous.get(&process.key)).map(|(_, total)| *total).sum();
+                let joined: u64 = group.processes.iter().filter(|process| !members.contains(&process.key)).filter_map(|process| self.previous.get(&process.key)).map(|(_, total, _)| *total).sum();
                 share(before + joined, totals[root].0)
             });
             group.cpu = whole.max(group.processes.iter().map(|process| process.cpu).sum());
         }
-        self.previous = list.iter().map(|info| (info.key, (info.cpu, info.cpu_total))).collect();
+        self.previous = list.iter().map(|info| (info.key, (info.cpu, info.cpu_total, info.written.unwrap_or(0)))).collect();
         self.groups = totals;
         self.time = Some(now);
         groups

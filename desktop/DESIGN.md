@@ -35,7 +35,6 @@
 | 菜单栏各项可换 SF Symbols 图标 | 不提供。导入原版设置时保留其值 | 同左 |
 | 暂停进程 | Windows 11：`NtCreateProcessStateChange`，应用崩溃时系统自动恢复进程。Windows 10 没有可靠做法，不提供暂停，因而也不提供自动干预，只有提醒与手动结束 | SIGSTOP，另有守护子进程，崩溃后立即恢复 |
 | 结束进程先请求退出，15 秒后强制 | 没有等同的请求，直接结束；界面写明“直接结束，不会保存” | 相同 |
-| 降低优先级后不能恢复 | 可以恢复，但为一致不提供 | 相同 |
 | 整组 CPU 含短命的编译进程 | 系统不把已结束子进程的时间计入上级，编译一类任务会低估；性能页的问号中说明 | 相同 |
 | 备份默认存入 iCloud 云盘 | 没有默认位置，须先选文件夹（可选同步盘中的） | 同左 |
 | 隔空投送证书 | 扫码下载，或保存证书文件 | 同左 |
@@ -818,7 +817,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 | `memory` | `RssAnon + VmSwap` | 私有工作集 `WorkingSetPrivateSize` |
 | `committed` | 同上 | 私有提交量 `PrivatePageCount` |
 | `paused` | 状态为 `T`（`t` 是被调试，不算） | 全部线程为 Waiting 且原因为 Suspended，或由本应用持有状态对象 |
-| `lowered` | nice ≥ 10 | 优先级类低于 Normal |
+| `written` | `/proc/<pid>/io` 的 `wchar`；读不到的为 `None`，视为一直在写入 | `WriteTransferCount`（0xF0） |
 | `parent`、`orphaned` | 上级为 1 号、用户级 `systemd` 或其他 subreaper 即为脱离；也可与先前记录的上级比较 | 上级退出后其编号不变，且可能被重用：只有上级确实更早启动才采信，否则为脱离 |
 | `group` | `stat` 第 6 项 | 没有 |
 | `arguments` | `cmdline` | `ProcessCommandLineInformation`（60），以 `CommandLineToArgvW` 拆分 |
@@ -850,14 +849,12 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 
 - `pidfd_open` → 核对启动时间与所有者 → `pidfd_send_signal`，消除核对与操作之间进程号被重用的可能。
 - 暂停沿用原版：先停下正在等待它的各级 shell，再停进程；恢复时相反；进程恰在此时退出的，立即恢复为它停下的 shell。
-- nice 是线程的属性：遍历 `/proc/<pid>/task/*` 逐个设为 10，并写 `/proc/<pid>/autogroup`，否则各命令自成一组、nice 只在组内比较。
 - 守护：首次暂停前以 `--guard <清单>` 启动自身，用管道相连。管道断开而 `paused.json` 仍在，即核对启动时间后全部恢复并删除清单。正常退出时主进程先自行恢复。
 
 **Windows**
 
 - 打开句柄 → `GetProcessTimes` 核对 → 在同一句柄上操作。
 - 暂停：`NtCreateProcessStateChange`、`NtChangeProcessState(…, ProcessStateChangeSuspend)`，由 `GetProcAddress` 从 `ntdll` 取得，取不到（Windows 10）即 `pause: false`、`intervene: false`。状态对象保留到恢复为止；句柄关闭时系统撤销暂停，因此崩溃后无须守护，`guard()` 直接返回真。上级 shell 察觉不到，不必先停。
-- 降低优先级：`SetPriorityClass(BELOW_NORMAL)`，Windows 11 另以 `ProcessPowerThrottling` 设为 EcoQoS。
 - 结束：`TerminateProcess`，`force_quit` 为空操作。**不得使用 `GenerateConsoleCtrlEvent`**，它会波及同一控制台中的 Claude Code。
 
 ### 8.3 内存压力（`Host::load`）

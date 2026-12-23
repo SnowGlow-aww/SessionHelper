@@ -64,7 +64,8 @@ pub struct ProcessInfo {
     /// 判断增长与上限所用的内存。内存吃紧时 memory 会因换出而变小，不能用来判断泄漏是否停止
     pub committed: u64,
     pub paused: bool,
-    pub lowered: bool,
+    /// 累计写入的字节数；取不到时为 `None`
+    pub written: Option<u64>,
     /// 上级已退出
     pub orphaned: bool,
 }
@@ -109,7 +110,6 @@ pub trait Control: Send + Sync {
     fn terminate(&self, keys: &[ProcessKey]) -> Vec<ProcessKey>;
     /// 请求退出后仍未退出的，强制结束
     fn force_quit(&self, keys: &[ProcessKey]);
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey>;
     /// 首次暂停之前调用：使本应用意外退出时，清单中的进程得以恢复。返回是否已有保障，为假时不得暂停
     fn guard(&self, list: &Path) -> bool;
     /// 见 contract::Abilities 的同名项

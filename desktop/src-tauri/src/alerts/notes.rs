@@ -1,7 +1,7 @@
 //! 各种通知的文字，与原版 `Notifier.swift` 相同。均以当前语言写成；token 由 [`super::Alerts`] 另行填入。
 
 use super::tracker::{Alert, AlertKind};
-use crate::contract::{AppSettings, InterventionKind, Millis, Response, WaitReason};
+use crate::contract::{AppSettings, InterventionKind, Millis, WaitReason};
 use crate::i18n::recorded;
 use crate::sources::tool_name;
 use crate::sys::Note;
@@ -38,8 +38,7 @@ pub fn action_id(session: &str) -> String {
     format!("action-{session}")
 }
 
-/// can_act 为本机能否干预，决定是否说明正在处理
-pub fn performance(notice: &Notice, settings: &AppSettings, can_act: bool) -> Note {
+pub fn performance(notice: &Notice, settings: &AppSettings) -> Note {
     let minutes = |span: &Duration| (span.as_secs_f64() / 60.0) as u64;
     let name = || notice.process.clone().unwrap_or_else(|| t!("进程"));
     let subject = format!("{}-{}", notice.root.map_or(0, |root| root.pid), notice.process.as_deref().unwrap_or_default());
@@ -60,12 +59,9 @@ pub fn performance(notice: &Notice, settings: &AppSettings, can_act: bool) -> No
             (t!("会话内存超过上限"), t!("该会话共占用 {0}，上限为 {1}。", memory(*used), memory(*limit)), format!("session-limit-{}", notice.root.map_or(0, |root| root.pid)))
         }
         Finding::Shortage { percent, swap } => (t!("系统内存不足"), t!("内存压力持续偏高，目前为 {0}%，已使用交换空间 {1}。", percent.min(&100), memory(*swap)), "shortage".into()),
-        Finding::Cpu { percent, cores, span } => {
-            let mut body = t!("会话占用处理器 {0}%（共 {1} 核），已持续 {2} 分钟。", *percent as u64, cores, minutes(span));
-            if can_act && settings.watch.cpu == Response::LowerPriority {
-                body += &t!("正在降低占用较多的命令的优先级。");
-            }
-            (t!("处理器持续占满"), body, "cpu".into())
+        Finding::Spinning { percent, span } => {
+            let body = t!("启动 {0} 的命令已经结束，但它仍占用处理器 {1}%，且 {2} 分钟内没有写入文件，可能已陷入循环。", name(), *percent as u64, minutes(span));
+            (t!("进程疑似空转"), body, format!("spinning-{subject}"))
         }
         Finding::Gpu { percent, span } => (t!("图形处理器持续占满"), t!("会话占用图形处理器 {0}%，已持续 {1} 分钟。", *percent as u64, minutes(span)), "gpu".into()),
         Finding::Elsewhere => {

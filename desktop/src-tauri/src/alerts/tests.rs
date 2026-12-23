@@ -1,7 +1,7 @@
 //! 通知的发出、撤回与发往手机。对应原版 `tests/push.swift` 中由通知发出的各项，另核对 token、按钮与文字。
 
 use super::*;
-use crate::contract::{Activity, ModelUse, Response, Session, UsageSettings, WaitReason};
+use crate::contract::{Activity, ModelUse, Session, UsageSettings, WaitReason};
 use crate::settings::{defaults, usage_defaults};
 use crate::sys::demo::Machine;
 use crate::watch::pauses;
@@ -300,7 +300,7 @@ fn paused_processes_can_be_controlled() {
 fn wording() {
     let settings = defaults();
     let minutes = |count: u64| Duration::from_secs(count * 60);
-    let say = |notice: Notice| notes::performance(&notice, &settings, true);
+    let say = |notice: Notice| notes::performance(&notice, &settings);
     let leak = |exhausted_in| Notice { session: Some("s".into()), process: Some("node".into()), root: Some(key(7)), finding: Finding::Leak { from: GB, to: 3 * GB, span: Duration::from_secs(290), exhausted_in } };
     let note = say(leak(Some(minutes(12))));
     assert_eq!((note.title.as_str(), note.subtitle.as_deref(), note.id.as_str()), ("疑似内存泄漏", Some("s"), "leak-7-node"));
@@ -309,12 +309,9 @@ fn wording() {
     assert_eq!(say(leak(Some(Duration::from_secs(20)))).body, "node 的内存在 5 分钟内由 1.0 GB 增至 3.0 GB，仍在增长，约 1 分钟后用尽可用内存。");
     assert_eq!(say(Notice { finding: Finding::Leftovers { count: 3, memory: 2 * GB }, ..leak(None) }).body, "node 共 3 个进程已闲置 10 分钟以上，占用 2.0 GB。");
     assert_eq!(say(notice(None, None, Finding::Shortage { percent: 88, swap: GB })).body, "内存压力持续偏高，目前为 88%，已使用交换空间 1.0 GB。");
-    let cpu = Finding::Cpu { percent: 1290.7, cores: 14, span: Duration::from_secs(310) };
-    assert_eq!(say(notice(None, None, cpu.clone())).body, "会话占用处理器 1290%（共 14 核），已持续 5 分钟。");
-    let mut lowering = settings.clone();
-    lowering.watch.cpu = Response::LowerPriority;
-    assert!(notes::performance(&notice(None, None, cpu.clone()), &lowering, true).body.ends_with("正在降低占用较多的命令的优先级。"));
-    assert!(!notes::performance(&notice(None, None, cpu), &lowering, false).body.contains("正在降低"), "不能干预的电脑上不这样说");
+    let note = say(Notice { finding: Finding::Spinning { percent: 99.7, span: Duration::from_secs(310) }, ..leak(None) });
+    assert_eq!((note.title.as_str(), note.id.as_str()), ("进程疑似空转", "spinning-7-node"));
+    assert_eq!(note.body, "启动 node 的命令已经结束，但它仍占用处理器 99%，且 5 分钟内没有写入文件，可能已陷入循环。");
     assert!(say(notice(None, None, Finding::Elsewhere)).urgent);
 
     i18n::with(Language::English, || {

@@ -54,7 +54,7 @@ final class PerformanceModel: ObservableObject {
             var names = Dictionary(sessions.map { ($0.pid, $0.$name) }, uniquingKeysWith: { a, _ in a })
             if ended { names[ProcessSampler.ended] = PerformanceModel.endedName }
             usage = usage.filter { names[$0.key] != nil }
-            let groups = names.compactMap { pid, name in usage[pid].map { Watchdog.Group(root: pid, session: name, processes: $0.processes, cpu: $0.cpu) } }
+            let groups = names.compactMap { pid, name in usage[pid].map { Watchdog.Group(root: pid, session: name, processes: $0.processes) } }
             // 以开机后的运行时间计时：休眠期间不计入，否则唤醒后会把进程误判为长期闲置。
             let uptime = ProcessInfo.processInfo.systemUptime
             let result = watchdog.evaluate(groups, system: system, options: options, now: Date(timeIntervalSince1970: uptime), held: held)
@@ -184,7 +184,6 @@ final class PerformanceModel: ObservableObject {
             perform(kind, targets, session: action.session, process: action.process, memory: action.memory, reason: reason, automatic: true, deadline: deadline, action: action)
         }
         switch action.operation {
-        case .lowerPriority: run(.lowerPriority, action.reason)
         case .pause: run(.pause, action.reason)
         case .terminate where action.sparesListeners && targets.contains { ProcessSampler.listens($0.pid) }:
             // 判断之后才开始监听端口，改为暂停。
@@ -250,7 +249,7 @@ final class PerformanceModel: ObservableObject {
         } else {
             done = ProcessControl.perform(kind, keys)
             // 进程恢复或结束之后，才恢复等待它的 shell。
-            if kind != .lowerPriority { _ = ProcessControl.perform(.resume, pauses.remove(keys)) }
+            _ = ProcessControl.perform(.resume, pauses.remove(keys))
         }
         guard !done.isEmpty else { return }
         if kind == .resume, !automatic { Task { await worker.exempt(done) } }
@@ -265,7 +264,7 @@ final class PerformanceModel: ObservableObject {
                                 memory: memory, reason: reason, automatic: automatic)
         log?.append(item)
         interventions = [item] + interventions.prefix(settings.value.watch.logCount - 1)
-        if automatic, kind != .lowerPriority { notifier?.post(item) }
+        if automatic { notifier?.post(item) }
         if visible, !automatic { restart() }
     }
 

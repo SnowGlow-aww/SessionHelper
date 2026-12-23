@@ -249,6 +249,9 @@ export type Intervention = { id: string, at: number, kind: InterventionKind,
  */
 title: string, session: string, memory: number, reason: string, automatic: boolean, };
 
+/**
+ * LowerPriority 只见于早先版本留下的记录，不再执行
+ */
 export type InterventionKind = "lowerPriority" | "pause" | "resume" | "terminate";
 
 export type Language = "zh-Hans" | "en";
@@ -466,7 +469,7 @@ requestModel: string | null, effort: string | null,
  */
 tiers: Array<string>, multiplier: number, fresh: number, output: number, cacheRead: number, cacheWrite: number, costs: RequestCosts, unpriced: boolean, timing: Timing, status: number, error: string | null, };
 
-export type Response = "ignore" | "notify" | "lowerPriority" | "pause" | "terminate";
+export type Response = "ignore" | "notify" | "pause" | "terminate";
 
 export type Series = { light: Array<string>, dark: Array<string>, };
 

@@ -188,6 +188,8 @@ extension English {
         "该进程的内存持续增长": "This process’s memory keeps growing",
         "同名进程不断增多": "Processes with this name keep multiplying",
         "进程已长期闲置": "The process has been idle for a long time",
+        "启动该进程的命令已经结束，进程仍占用处理器而没有写入文件": "The command that started this process has finished, yet it keeps using the CPU and writes no files",
+        // 以下两条只见于 1.1.0 及更早版本留下的记录
         "会话持续占满处理器": "Sessions have kept the CPU fully busy",
         "会话持续占满处理器，该进程占用最多": "Sessions have kept the CPU fully busy and this process uses the most",
         "会话持续占满图形处理器，该进程占用最多": "Sessions have kept the GPU fully busy and this process uses the most",

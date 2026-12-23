@@ -21,18 +21,18 @@ private final class Scene {
     var notices: [Watchdog.Notice] = []
     var actions: [Watchdog.Action] = []
 
-    func process(_ name: String, _ pid: Int32, _ memory: Double, cpu: Double = 5, command: Bool = true, orphaned: Bool = false, paused: Bool = false, listening: Bool = false, parent: Int32 = 0) -> ProcessUsage {
-        ProcessUsage(pid: pid, name: name, cpu: cpu, memory: UInt64(memory * Double(gb)), gpu: 0, started: 1, parent: parent, isCommand: command, orphaned: orphaned, listening: listening, paused: paused)
+    func process(_ name: String, _ pid: Int32, _ memory: Double, cpu: Double = 5, command: Bool = true, orphaned: Bool = false, paused: Bool = false, listening: Bool = false, parent: Int32 = 0, wrote: Bool = false) -> ProcessUsage {
+        ProcessUsage(pid: pid, name: name, cpu: cpu, memory: UInt64(memory * Double(gb)), gpu: 0, started: 1, parent: parent, isCommand: command, orphaned: orphaned, listening: listening, paused: paused, wrote: wrote)
     }
 
     var held: Set<ProcessKey> = []
 
-    func run(_ seconds: Double, step: Double = 10, root: Int32 = 1, cpu: Double = 0, _ processes: (Double) -> [ProcessUsage]) {
+    func run(_ seconds: Double, step: Double = 10, root: Int32 = 1, _ processes: (Double) -> [ProcessUsage]) {
         var elapsed = 0.0
         while elapsed <= seconds {
             let list = processes(elapsed)
             present = Set(list.map(\.pid))
-            let result = watchdog.evaluate([.init(root: root, session: "会话", processes: list, cpu: cpu)], system: system, options: options, now: now, held: held)
+            let result = watchdog.evaluate([.init(root: root, session: "会话", processes: list)], system: system, options: options, now: now, held: held)
             notices += result.notices
             actions += result.actions
             ended.formUnion(result.actions.filter { $0.operation == .terminate }.flatMap { $0.targets.map(\.pid) })
@@ -44,6 +44,7 @@ private final class Scene {
     var leaks: Int { notices.filter { if case .leak = $0.finding { return true } else { return false } }.count }
     /// 除已要求结束的进程外，其余照常存在
     func alive(_ list: [ProcessUsage]) -> [ProcessUsage] { list.filter { p in !actions.contains { $0.operation == .terminate && $0.targets.contains(p.key) } } }
+    var spins: Int { notices.filter { if case .spinning = $0.finding { return true } else { return false } }.count }
     func count(_ operation: Watchdog.Operation) -> Int { actions.filter { $0.operation == operation }.count }
 }
 
@@ -113,11 +114,53 @@ func testWatchdog() {
     s = Scene(); s.options.totalLimitGB = 20
     s.run(100) { _ in [s.process("tool", 2, 24)] }
     check(s.notices.count == 1 && s.actions.isEmpty, "超过会话内存上限时提醒一次")
+
+    // 处理器空转
     s = Scene()
-    s.run(280) { _ in [s.process("clang", 2, 1, cpu: 1350)] }
-    check(s.notices.isEmpty, "短时间占满处理器不提醒")
-    s.run(60) { _ in [s.process("clang", 2, 1, cpu: 1350)] }
-    check(s.notices.count == 1 && s.count(.lowerPriority) == 1 && s.actions.count == 1, "持续占满处理器时提醒并降低优先级，各一次")
+    s.run(3600) { t in
+        let batch = Int32(t / 90)
+        return [s.process("swift-build", 2, 0.1, cpu: 1), s.process("swift-frontend", 3, 1, cpu: 1350, parent: 2)] + (0..<14).map { s.process("clang", 100 + batch * 14 + $0, 0.5, cpu: 98, parent: 2) }
+    }
+    check(s.notices.isEmpty && s.actions.isEmpty, "会话正在执行的编译占满处理器一小时，既不提醒也不干预")
+    s = Scene()
+    s.run(3600) { t in
+        let batch = Int32(t / 90)
+        return [s.process("cargo", 2, 0.1, cpu: 1, orphaned: true)] + (0..<14).map { s.process("rustc", 100 + batch * 14 + $0, 0.5, cpu: 98, parent: 2) }
+    }
+    check(s.notices.isEmpty, "脱离会话的编译由短命进程组成，不算空转")
+    s = Scene()
+    s.run(3600) { t in [s.process("render", 2, 1, cpu: 1350, orphaned: true, wrote: t.truncatingRemainder(dividingBy: 200) == 0)] }
+    check(s.notices.isEmpty, "脱离会话而不时写入文件的不算空转")
+    s = Scene()
+    s.run(3600) { t in [s.process("render.sh", 2, 1, cpu: 0, orphaned: true, wrote: t.truncatingRemainder(dividingBy: 200) == 0), s.process("worker", 3, 1, cpu: 100, parent: 2)] }
+    check(s.notices.isEmpty, "写入文件的是同一条命令的其他进程时同样如此")
+    s = Scene()
+    s.run(900) { _ in [s.process("node", 2, 1, cpu: 100, orphaned: true, listening: true), s.process("child", 3, 1, cpu: 100, parent: 2), s.process("mcp", 4, 1, cpu: 100, command: false, orphaned: true)] }
+    check(s.notices.isEmpty, "监听端口的服务及其下级、MCP 服务不算空转")
+    let spin = { (paused: Bool) in [s.process("python3", 2, 1, cpu: paused ? 0 : 99, orphaned: true, paused: paused), s.process("clang", 3, 1, cpu: 1200)] }
+    s = Scene()
+    s.run(280) { _ in spin(false) }
+    check(s.notices.isEmpty, "时间不足不提醒")
+    s.run(3000) { _ in spin(false) }
+    check(s.spins == 1 && s.notices.count == 1 && s.notices[0].process == "python3" && s.actions.isEmpty, "命令结束后仍占用处理器而没有写入文件的：提醒一次；全自动时也只提醒")
+    s = Scene(); s.options.cpu = .pause
+    s.run(900) { _ in spin(s.count(.pause) > 0) }
+    check(s.spins == 1 && s.actions.map(\.operation) == [.pause] && s.actions[0].targets.map(\.pid) == [2], "设为暂停时只暂停空转的进程，不牵连正在编译的")
+    s = Scene(); s.options.cpu = .terminate
+    s.run(900) { _ in s.alive(spin(false)) }
+    check(s.actions.map(\.operation) == [.terminate] && s.actions[0].targets.map(\.pid) == [2], "设为结束时同样如此")
+    s = Scene(); s.options.cpu = .ignore
+    s.run(900) { _ in spin(false) }
+    check(s.notices.isEmpty, "设为不处理时不提醒")
+    s = Scene(); s.watchdog.exempt([ProcessKey(pid: 2, started: 1)])
+    s.run(900) { _ in spin(false) }
+    check(s.notices.isEmpty, "用户选择继续运行的不再提醒")
+    s = Scene(); s.options.cpu = .terminate
+    s.run(900, root: ProcessSampler.ended) { _ in spin(false) }
+    check(s.spins == 1 && s.actions.isEmpty, "已关闭的会话所遗留的只提醒")
+    s = Scene()
+    s.run(400) { t in [s.process("python3", 2, 1, cpu: t == 200 ? 30 : 99, orphaned: true)] }
+    check(s.spins == 1, "偶尔一次较低不中断计时")
 
     // 自定义
     s = Scene(); s.options.leakGrowthMB = 200; s.options.leakGrowthPercent = 10; s.options.leakMinutes = 2; s.options.leakOnlyWhenTight = false; s.options.leak = .terminate
@@ -303,20 +346,6 @@ func testWatchdog() {
     check(s.actions.map(\.process) == ["a"], "暂停后其余进程未超过上限，不再处理")
     s.run(600) { t in [s.process("a", 2, 11, paused: true), s.process("b", 3, min(30, 1 + t / 20), paused: s.actions.count > 1)] }
     check(s.actions.map(\.process) == ["a", "b"], "其余进程又超过上限时继续处理")
-
-    // 并行任务
-    s = Scene()
-    s.run(3600) { t in
-        let batch = Int32(t / 90)
-        return [s.process("make", 2, 0.1, cpu: 1)] + (0..<14).map { s.process("clang", 100 + batch * 14 + $0, 0.5, cpu: 98, parent: 2) }
-    }
-    check(s.notices.count == 1 && s.count(.lowerPriority) == 1 && s.actions[0].targets.contains { $0.pid == 2 }, "并行任务持续一小时：提醒一次，从最上层降低一次优先级")
-    s = Scene()
-    s.run(400, cpu: 1300) { _ in [s.process("cargo", 2, 0.1, cpu: 3)] }
-    check(s.notices.count == 1, "两次采样之间已结束的进程，其占用也计入")
-    s = Scene()
-    s.run(400) { t in [s.process("clang", 2, 1, cpu: t == 200 ? 300 : 1350)] }
-    check(s.notices.count == 1, "偶尔一次较低不中断计时")
 }
 
 func testPauseList() {

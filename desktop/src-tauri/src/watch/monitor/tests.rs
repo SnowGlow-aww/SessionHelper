@@ -346,7 +346,7 @@ fn only_commands_can_be_controlled() {
 fn without_abilities() {
     let mut s = Scene::new();
     *s.machine.abilities.lock().unwrap() = ControlAbilities::default();
-    s.set(|watch| (watch.cpu, watch.grace_seconds) = (Response::LowerPriority, 0));
+    s.set(|watch| (watch.cpu, watch.grace_seconds) = (Response::Pause, 0));
     s.press(PressureLevel::Critical);
     for _ in 0..100 {
         s.step(3);
@@ -411,9 +411,6 @@ impl Control for Observed {
     }
     fn force_quit(&self, keys: &[ProcessKey]) {
         self.machine.force_quit(keys);
-    }
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey> {
-        self.machine.lower_priority(keys)
     }
     fn guard(&self, list: &Path) -> bool {
         assert_eq!(list, self.list);
@@ -521,19 +518,28 @@ fn slipping_processes() {
     assert!(!s.paused(201) && s.alive(201) && s.state().history.len() == 1);
 }
 
+/// 命令结束后仍占用处理器而没有写入文件的进程；会话正在执行的命令占用再高也不算
 #[test]
-fn lowering_the_priority() {
+fn spinning_processes() {
     let mut s = Scene::new();
-    s.set(|watch| watch.cpu_minutes = 1);
-    let cores = f64::from(cores());
-    for _ in 0..8 {
-        s.change(201, |process| process.info.cpu += (cores * 10e9) as u64);
-        s.step(10);
-    }
-    let lowered = |pid: u32| s.machine.processes.lock().unwrap().iter().find(|process| process.info.key.pid == pid).unwrap().info.lowered;
-    assert!(lowered(200) && lowered(201) && !lowered(100));
-    assert_eq!(s.history(), [(InterventionKind::LowerPriority, "会话持续占满处理器".to_string())]);
-    assert!(s.notes().iter().all(|note| !note.id.starts_with("intervention")), "降低优先级只记录，不另通知");
+    s.set(|watch| (watch.cpu, watch.cpu_minutes) = (Response::Pause, 1));
+    let work = |s: &mut Scene, orphaned: bool, bytes: u64| {
+        for _ in 0..8 {
+            s.change(201, |process| {
+                process.info.cpu += 10_000_000_000;
+                process.info.written = process.info.written.map(|written| written + bytes);
+            });
+            s.change(200, |process| process.info.orphaned = orphaned);
+            s.step(10);
+        }
+    };
+    work(&mut s, false, 0);
+    work(&mut s, true, 100);
+    assert!(s.notes().iter().all(|note| note.title != "进程疑似空转") && s.history().is_empty());
+    work(&mut s, true, 0);
+    assert!(s.paused(201) && !s.paused(200) && !s.paused(100));
+    assert_eq!(s.history(), [(InterventionKind::Pause, "启动该进程的命令已经结束，进程仍占用处理器而没有写入文件".to_string())]);
+    assert!(s.notes().iter().any(|note| note.title == "进程疑似空转"));
 }
 
 #[test]

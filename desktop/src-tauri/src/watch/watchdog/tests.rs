@@ -36,8 +36,6 @@ struct Scene {
     options: Watch,
     held: HashSet<ProcessKey>,
     root: ProcessKey,
-    /// 整组的 CPU，含已结束的进程
-    cpu: f64,
     notices: Vec<Notice>,
     actions: Vec<Action>,
 }
@@ -58,7 +56,7 @@ fn process(name: &str, pid: u32, memory: f64) -> Usage {
         orphaned: false,
         listening: false,
         paused: false,
-        lowered: false,
+        wrote: false,
     }
 }
 
@@ -69,6 +67,7 @@ trait Shape: Sized {
     fn paused(self, paused: bool) -> Self;
     fn listening(self) -> Self;
     fn parent(self, parent: u32) -> Self;
+    fn wrote(self, wrote: bool) -> Self;
 }
 
 impl Shape for Usage {
@@ -90,6 +89,9 @@ impl Shape for Usage {
     fn parent(self, parent: u32) -> Self {
         Usage { parent: Some(parent), ..self }
     }
+    fn wrote(self, wrote: bool) -> Self {
+        Usage { wrote, ..self }
+    }
 }
 
 impl Scene {
@@ -108,7 +110,6 @@ impl Scene {
             options: watch(Preset::Full),
             held: HashSet::new(),
             root: ROOT,
-            cpu: 0.0,
             notices: vec![],
             actions: vec![],
         };
@@ -145,8 +146,8 @@ impl Scene {
         while elapsed <= seconds {
             let list = processes(self, elapsed);
             self.life.lock().unwrap().present = list.iter().map(|process| process.key.pid).collect();
-            let watched = Watched { root: self.root, session: "会话".into(), group: Group { cpu: self.cpu, processes: list, ..Group::default() } };
-            let outcome = self.watchdog.evaluate(&[watched], &self.load, 14, &self.options, Duration::from_secs_f64(self.now), &self.held);
+            let watched = Watched { root: self.root, session: "会话".into(), group: Group { processes: list, ..Group::default() } };
+            let outcome = self.watchdog.evaluate(&[watched], &self.load, &self.options, Duration::from_secs_f64(self.now), &self.held);
             self.life.lock().unwrap().ended.extend(outcome.actions.iter().filter(|action| action.operation == Operation::Terminate).flat_map(|action| action.targets.iter().map(|key| key.pid)));
             self.notices.extend(outcome.notices);
             self.actions.extend(outcome.actions);
@@ -165,6 +166,10 @@ impl Scene {
 
     fn elsewhere(&self) -> usize {
         self.notices.iter().filter(|notice| notice.finding == Finding::Elsewhere).count()
+    }
+
+    fn spins(&self) -> usize {
+        self.notices.iter().filter(|notice| matches!(notice.finding, Finding::Spinning { .. })).count()
     }
 
     /// 除已要求结束的进程外，其余照常存在
@@ -197,7 +202,7 @@ fn pids(action: &Action) -> Vec<u32> {
     pids
 }
 
-use Operation::{LowerPriority as Lower, Pause as Stop, Terminate as End};
+use Operation::{Pause as Stop, Terminate as End};
 
 #[test]
 fn growth() {
@@ -292,12 +297,61 @@ fn limits_and_processors() {
     s.options.total_limit_gb = 20;
     s.run(100.0, |_, _| vec![process("tool", 2, 24.0)]);
     assert!(s.notices.len() == 1 && s.actions.is_empty(), "超过会话内存上限时提醒一次");
+}
+
+/// 处理器空转：命令已经结束，没有会话在等待
+#[test]
+fn spinning() {
+    // 每 90 秒换一批的编译进程
+    let batch = |name: &str, t: f64| (0..14).map(|n| process(name, 100 + (t / 90.0) as u32 * 14 + n, 0.5).cpu(98.0).parent(2)).collect::<Vec<_>>();
     let mut s = Scene::new();
-    let clang = |_: &Scene, _: f64| vec![process("clang", 2, 1.0).cpu(1350.0)];
-    s.run(280.0, clang);
-    assert!(s.notices.is_empty(), "短时间占满处理器不提醒");
-    s.run(60.0, clang);
-    assert!(s.notices.len() == 1 && s.count(Lower) == 1 && s.actions.len() == 1, "持续占满处理器时提醒并降低优先级，各一次");
+    s.run(3600.0, |_, t| [vec![process("swift-build", 2, 0.1).cpu(1.0), process("swift-frontend", 3, 1.0).cpu(1350.0).parent(2)], batch("clang", t)].concat());
+    assert!(s.notices.is_empty() && s.actions.is_empty(), "会话正在执行的编译占满处理器一小时，既不提醒也不干预");
+    let mut s = Scene::new();
+    s.run(3600.0, |_, t| [vec![process("cargo", 2, 0.1).cpu(1.0).orphan()], batch("rustc", t)].concat());
+    assert!(s.notices.is_empty(), "脱离会话的编译由短命进程组成，不算空转");
+    let mut s = Scene::new();
+    s.run(3600.0, |_, t| vec![process("render", 2, 1.0).cpu(1350.0).orphan().wrote(t % 200.0 == 0.0)]);
+    assert!(s.notices.is_empty(), "脱离会话而不时写入文件的不算空转");
+    let mut s = Scene::new();
+    s.run(3600.0, |_, t| vec![process("render.sh", 2, 1.0).cpu(0.0).orphan().wrote(t % 200.0 == 0.0), process("worker", 3, 1.0).cpu(100.0).parent(2)]);
+    assert!(s.notices.is_empty(), "写入文件的是同一条命令的其他进程时同样如此");
+    let mut s = Scene::new();
+    s.run(900.0, |_, _| vec![process("node", 2, 1.0).cpu(100.0).orphan().listening(), process("child", 3, 1.0).cpu(100.0).parent(2), process("mcp", 4, 1.0).cpu(100.0).plain().orphan()]);
+    assert!(s.notices.is_empty(), "监听端口的服务及其下级、MCP 服务不算空转");
+    let mut s = Scene::new();
+    s.run(900.0, |_, _| vec![Usage { gpu: Some(40.0), ..process("render", 2, 1.0).cpu(100.0).orphan() }]);
+    assert!(s.notices.is_empty(), "占用图形处理器的不算空转");
+
+    let spin = |paused: bool| vec![process("python3", 2, 1.0).cpu(if paused { 0.0 } else { 99.0 }).orphan().paused(paused), process("clang", 3, 1.0).cpu(1200.0)];
+    let mut s = Scene::new();
+    s.run(280.0, |_, _| spin(false));
+    assert!(s.notices.is_empty(), "时间不足不提醒");
+    s.run(3000.0, |_, _| spin(false));
+    assert!(s.spins() == 1 && s.notices.len() == 1 && s.notices[0].process.as_deref() == Some("python3") && s.actions.is_empty(), "命令结束后仍占用处理器而没有写入文件的：提醒一次；全自动时也只提醒");
+    let mut s = Scene::new();
+    s.options.cpu = Pause;
+    s.run(900.0, |s, _| spin(s.count(Stop) > 0));
+    assert!(s.spins() == 1 && s.actions.len() == 1 && s.count(Stop) == 1 && pids(&s.actions[0]) == [2], "设为暂停时只暂停空转的进程，不牵连正在编译的");
+    let mut s = Scene::new();
+    s.options.cpu = Terminate;
+    s.run(900.0, |s, _| s.alive(spin(false)));
+    assert!(s.actions.len() == 1 && s.count(End) == 1 && pids(&s.actions[0]) == [2], "设为结束时同样如此");
+    let mut s = Scene::new();
+    s.options.cpu = Ignore;
+    s.run(900.0, |_, _| spin(false));
+    assert!(s.notices.is_empty(), "设为不处理时不提醒");
+    let mut s = Scene::new();
+    s.watchdog.exempt(&[key(2)]);
+    s.run(900.0, |_, _| spin(false));
+    assert!(s.notices.is_empty(), "用户选择继续运行的不再提醒");
+    let mut s = Scene::new();
+    (s.options.cpu, s.root) = (Terminate, ENDED);
+    s.run(900.0, |_, _| spin(false));
+    assert!(s.spins() == 1 && s.actions.is_empty(), "已关闭的会话所遗留的只提醒");
+    let mut s = Scene::new();
+    s.run(400.0, |_, t| vec![process("python3", 2, 1.0).cpu(if t == 200.0 { 30.0 } else { 99.0 }).orphan()]);
+    assert_eq!(s.spins(), 1, "偶尔一次较低不中断计时");
 }
 
 #[test]
@@ -559,26 +613,6 @@ fn choices_of_the_user() {
     assert_eq!(s.names(), ["a", "b"], "其余进程又超过上限时继续处理");
 }
 
-/// 并行任务
-#[test]
-fn parallel_work() {
-    let mut s = Scene::new();
-    s.run(3600.0, |_, t| {
-        let batch = (t / 90.0) as u32;
-        let mut list = vec![process("make", 2, 0.1).cpu(1.0)];
-        list.extend((0..14).map(|n| process("clang", 100 + batch * 14 + n, 0.5).cpu(98.0).parent(2)));
-        list
-    });
-    assert!(s.notices.len() == 1 && s.count(Lower) == 1 && s.actions[0].targets.contains(&key(2)), "并行任务持续一小时：提醒一次，从最上层降低一次优先级");
-    let mut s = Scene::new();
-    s.cpu = 1300.0;
-    s.run(400.0, |_, _| vec![process("cargo", 2, 0.1).cpu(3.0)]);
-    assert_eq!(s.notices.len(), 1, "两次采样之间已结束的进程，其占用也计入");
-    let mut s = Scene::new();
-    s.run(400.0, |_, t| vec![process("clang", 2, 1.0).cpu(if t == 200.0 { 300.0 } else { 1350.0 })]);
-    assert_eq!(s.notices.len(), 1, "偶尔一次较低不中断计时");
-}
-
 // ───────────── 桌面版另有的 ─────────────
 
 /// 本机不能做到的，不作决定；提醒照常
@@ -588,9 +622,9 @@ fn abilities_limit_the_decisions() {
     // Windows 10：不能识别命令，也不能暂停
     let mut s = Scene::critical();
     s.watchdog.abilities = ControlAbilities { pause: false, intervene: false, graceful: false };
-    (s.options.session_limit_gb, s.options.session_limit, s.options.gpu, s.cpu) = (6, Terminate, Pause, 1390.0);
-    s.run(1200.0, growing);
-    assert!(s.actions.is_empty() && s.leaks() >= 1 && s.leftovers() && s.notices.len() >= 5, "不提供干预时只提醒：{:?}", s.notices);
+    (s.options.session_limit_gb, s.options.session_limit, s.options.cpu) = (6, Terminate, Pause);
+    s.run(1200.0, |s, t| [growing(s, t), vec![process("stuck", 5, 0.1).cpu(100.0).orphan()]].concat());
+    assert!(s.actions.is_empty() && s.leaks() >= 1 && s.leftovers() && s.spins() == 1 && s.notices.len() >= 5, "不提供干预时只提醒：{:?}", s.notices);
     // 能够识别而不能暂停：设有等待时间的不结束，因为用户来不及选择
     let mut s = Scene::critical();
     s.watchdog.abilities = ControlAbilities { pause: false, intervene: true, graceful: false };
@@ -650,7 +684,7 @@ fn pressure_must_last() {
     s.load.level = PressureLevel::Critical;
     let outcome = |s: &mut Scene| {
         let watched = Watched { root: ROOT, session: "会话".into(), group: Group { processes: vec![process("tool", 2, 20.0)], ..Group::default() } };
-        let outcome = s.watchdog.evaluate(&[watched], &s.load, 14, &s.options, Duration::from_secs_f64(s.now), &s.held);
+        let outcome = s.watchdog.evaluate(&[watched], &s.load, &s.options, Duration::from_secs_f64(s.now), &s.held);
         s.now += 3.0;
         outcome
     };
@@ -666,9 +700,8 @@ fn pressure_must_last() {
 fn mixed_operations() {
     let mut s = Scene::critical();
     let list = || vec![process("node", 2, 6.0), process("node", 3, 5.0).listening()];
-    (s.options.cpu, s.options.cpu_minutes, s.cpu) = (Terminate, 1, 1400.0);
-    s.options.shortage = Notify;
-    s.run(100.0, |s, _| s.alive(list().into_iter().map(|process| process.cpu(700.0)).collect()));
+    (s.options.gpu, s.options.gpu_minutes, s.options.shortage) = (Terminate, 1, Notify);
+    s.run(100.0, |s, _| s.alive(list().into_iter().map(|process| Usage { gpu: Some(50.0), ..process }).collect()));
     assert!(s.actions.iter().any(|action| action.operation == End && pids(action) == [2]) && s.actions.iter().any(|action| action.operation == Stop && pids(action) == [3]), "{:?}", s.actions);
 }
 
@@ -715,15 +748,15 @@ fn same_as_the_original() {
                     orphaned: p[8].as_bool().unwrap(),
                     listening: p[9].as_bool().unwrap(),
                     paused: p[10].as_bool().unwrap(),
-                    lowered: p[11].as_bool().unwrap(),
+                    wrote: p[11].as_bool().unwrap(),
                 });
-                Watched { root: if root == 0 { ENDED } else { key(root) }, session: format!("会话{root}"), group: Group { cpu: group["cpu"].as_f64().unwrap(), processes: processes.collect(), ..Group::default() } }
+                Watched { root: if root == 0 { ENDED } else { key(root) }, session: format!("会话{root}"), group: Group { processes: processes.collect(), ..Group::default() } }
             }).collect();
             let free = step["free"].as_u64().unwrap();
             let level = match step["pressure"].as_u64().unwrap() { 1 => PressureLevel::Normal, 2 => PressureLevel::Warning, _ => PressureLevel::Critical };
             let load = Load { memory: 36 << 30, available: (36 << 30) / 100 * free, swap: 1 << 30, percent: 100 - free as u32, level };
             let held = list(&step["held"]).into_iter().map(key).collect();
-            let out = dog.evaluate(&groups, &load, scene["cores"].as_u64().unwrap() as u32, &options, Duration::from_secs_f64(step["now"].as_f64().unwrap()), &held);
+            let out = dog.evaluate(&groups, &load, &options, Duration::from_secs_f64(step["now"].as_f64().unwrap()), &held);
             tell(&mut dog, "post");
 
             let mut notices: Vec<String> = out.notices.iter().map(|notice| {
@@ -734,7 +767,7 @@ fn same_as_the_original() {
                     Finding::Limit { total, limit } => ("limit", format!("{total} {limit}")),
                     Finding::SessionLimit { memory, limit } => ("sessionLimit", format!("{memory} {limit}")),
                     Finding::Shortage { percent, swap } => ("shortage", format!("{percent} {swap}")),
-                    Finding::Cpu { percent, cores, span } => ("cpu", format!("{percent:.4} {cores} {}", time(span))),
+                    Finding::Spinning { percent, span } => ("spinning", format!("{percent:.4} {}", time(span))),
                     Finding::Gpu { percent, span } => ("gpu", format!("{percent:.4} {}", time(span))),
                     Finding::Elsewhere => ("elsewhere", String::new()),
                 };
@@ -750,13 +783,7 @@ fn same_as_the_original() {
             actions.sort();
             let texts = |name: &str| step[name].as_array().unwrap().iter().map(|text| text.as_str().unwrap().to_string()).collect::<Vec<_>>();
             let at = format!("情形 {}，第 {index} 步", scene["seed"]);
-            // 一条命令之下隔着其他进程又有一条的，原版先后不定，因此降低优先级只核对涉及的进程
-            let split = |list: Vec<String>| {
-                let (lowered, rest): (Vec<String>, Vec<String>) = list.into_iter().partition(|text| text.starts_with("lowerPriority|cpu"));
-                let pids = |text: &String| serde_json::from_str::<Vec<u32>>(text.split('|').nth(5).unwrap()).unwrap();
-                (lowered.iter().flat_map(pids).collect::<std::collections::BTreeSet<_>>(), rest)
-            };
-            assert_eq!(split(actions.clone()), split(texts("actions")), "{at}");
+            assert_eq!(actions, texts("actions"), "{at}");
             assert_eq!(notices, texts("notices"), "{at}");
             assert_eq!(serde_json::json!([out.tight, out.critical, out.calm, out.urgent]), step["flags"], "{at}");
             (steps, decisions) = (steps + 1, decisions + actions.len());

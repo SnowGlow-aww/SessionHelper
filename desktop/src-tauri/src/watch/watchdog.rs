@@ -1,7 +1,7 @@
 //! 根据连续采样判断异常，并给出应当采取的干预。只作判断，不执行。移植自原版 `Live/Watchdog.swift`。
 //!
 //! 干预对象仅限会话为执行命令而启动的进程。各种异常的阈值与处理方式由设置决定（[`Watch`]），
-//! 由轻到重为：提醒、降低优先级、暂停（可恢复）、结束。次数有上限；用户选择继续运行的进程不再干预。
+//! 由轻到重为：提醒、暂停（可恢复）、结束。次数有上限；用户选择继续运行的进程不再干预。
 //! 正在监听端口的服务至多暂停，除非它自身就是持续增长的进程；已关闭的会话所遗留的进程只提醒。
 //!
 //! 判断一律以 `committed` 为准：内存吃紧时 `memory` 会因换出而变小，不能据以判断是否仍在增长。
@@ -24,7 +24,8 @@ pub enum Finding {
     Limit { total: u64, limit: u64 },
     SessionLimit { memory: u64, limit: u64 },
     Shortage { percent: u32, swap: u64 },
-    Cpu { percent: f64, cores: u32, span: Duration },
+    /// 启动进程的命令已经结束，进程仍占用处理器而没有写入文件
+    Spinning { percent: f64, span: Duration },
     Gpu { percent: f64, span: Duration },
     /// 结束占用最多的进程后，内存仍然告急
     Elsewhere,
@@ -48,7 +49,6 @@ impl Notice {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
-    LowerPriority,
     Pause,
     Terminate,
 }
@@ -149,7 +149,7 @@ struct Point {
 }
 
 /// 持续成立的状况。短暂中断不算结束
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Streak {
     since: Option<f64>,
     last: f64,
@@ -220,10 +220,8 @@ pub struct Watchdog {
     announced_leftovers: HashSet<Family>,
     last_active: HashMap<ProcessKey, f64>,
     exempt: HashSet<ProcessKey>,
-    lowered: HashSet<ProcessKey>,
     /// 已要求结束、尚未退出的进程，不重复处理
     terminated: HashSet<ProcessKey>,
-    last_heavy: Option<f64>,
     pauses: Vec<f64>,
     terminations: Vec<f64>,
     over_limit_since: Option<f64>,
@@ -239,8 +237,9 @@ pub struct Watchdog {
     last_exit: Option<f64>,
     /// 暂停对其无效的进程
     unpausable: HashSet<ProcessKey>,
-    busy: Streak,
-    announced_cpu: bool,
+    /// 各进程持续占用处理器的时间，见 [`Round::watch_spinning`]
+    spinning: HashMap<ProcessKey, Streak>,
+    announced_spinning: HashSet<ProcessKey>,
     graphics: Streak,
     announced_graphics: bool,
     over_session: HashMap<ProcessKey, f64>,
@@ -260,9 +259,7 @@ impl Watchdog {
             announced_leftovers: HashSet::new(),
             last_active: HashMap::new(),
             exempt: HashSet::new(),
-            lowered: HashSet::new(),
             terminated: HashSet::new(),
-            last_heavy: None,
             pauses: vec![],
             terminations: vec![],
             over_limit_since: None,
@@ -276,8 +273,8 @@ impl Watchdog {
             last_termination: None,
             last_exit: None,
             unpausable: HashSet::new(),
-            busy: Streak::default(),
-            announced_cpu: false,
+            spinning: HashMap::new(),
+            announced_spinning: HashSet::new(),
             graphics: Streak::default(),
             announced_graphics: false,
             over_session: HashMap::new(),
@@ -312,7 +309,7 @@ impl Watchdog {
 
     /// options 为各项阈值与处理方式。干预程度的取舍都体现在其中，此处不作额外假定。
     /// uptime 为开机后的运行时间；held 为用户手动暂停的进程，不作处理。
-    pub fn evaluate(&mut self, groups: &[Watched], load: &Load, cores: u32, options: &Watch, uptime: Duration, held: &HashSet<ProcessKey>) -> Outcome {
+    pub fn evaluate(&mut self, groups: &[Watched], load: &Load, options: &Watch, uptime: Duration, held: &HashSet<ProcessKey>) -> Outcome {
         let now = uptime.as_secs_f64();
         let mut families: BTreeMap<Family, Vec<&Usage>> = BTreeMap::new();
         for group in groups {
@@ -393,8 +390,9 @@ impl Watchdog {
             round.follow_settings(&suspects, &leftovers, short, tight);
         }
         round.limit_sessions();
+        let spinning = std::mem::take(&mut round.dog.spinning);
         if options.cpu != Response::Ignore {
-            round.watch_cpu(&families, cores);
+            round.watch_spinning(spinning);
         }
         if options.gpu != Response::Ignore {
             round.watch_gpu(&families);
@@ -402,7 +400,7 @@ impl Watchdog {
 
         let suspicious = !suspects.is_empty();
         let mut outcome = round.outcome;
-        self.lowered.retain(|key| (self.exists)(*key));
+        self.announced_spinning.retain(|key| (self.exists)(*key));
         self.exempt.retain(|key| (self.exists)(*key));
         self.unpausable.retain(|key| (self.exists)(*key));
         // 反复涨落或反复启动的进程会多次符合条件，同一情况十分钟内只提醒一次
@@ -492,7 +490,6 @@ impl<'a> Round<'a> {
         let pause = (self.dog.abilities.pause && !process.paused && !self.dog.unpausable.contains(&process.key)).then_some(Operation::Pause);
         match response {
             Response::Ignore | Response::Notify => None,
-            Response::LowerPriority => (!process.lowered && !self.dog.lowered.contains(&process.key) && !process.listening).then_some(Operation::LowerPriority),
             Response::Pause => pause,
             Response::Terminate if process.listening && !growing => pause,
             // 设有等待时间而本机不能暂停的，用户来不及选择继续运行，因此不结束
@@ -504,7 +501,7 @@ impl<'a> Round<'a> {
     fn act(&mut self, why: Why, family: &Family, processes: &[&Usage]) -> bool {
         let planned: Vec<(Option<Operation>, &Usage)> = processes.iter().map(|process| (self.operation(why.response, family.root, process, why.growing), *process)).collect();
         let mut acted = false;
-        for kind in [Operation::Terminate, Operation::Pause, Operation::LowerPriority] {
+        for kind in [Operation::Terminate, Operation::Pause] {
             let targets: Vec<&Usage> = planned.iter().filter(|(planned, _)| *planned == Some(kind)).map(|(_, process)| *process).collect();
             if targets.is_empty() {
                 continue;
@@ -527,7 +524,6 @@ impl<'a> Round<'a> {
                     self.dog.last_termination = Some(self.now);
                     self.dog.terminated.extend(&keys);
                 }
-                Operation::LowerPriority => self.dog.lowered.extend(&keys),
             }
             acted = true;
             self.outcome.actions.push(Action {
@@ -800,46 +796,44 @@ impl<'a> Round<'a> {
         self.dog.announced_sessions.retain(|root| names.contains_key(root));
     }
 
-    fn watch_cpu(&mut self, families: &BTreeMap<Family, Vec<&'a Usage>>, cores: u32) {
+    /// 处理器空转：启动进程的命令已经结束，没有会话在等待它；它持续占用处理器，而整条命令没有写入文件。
+    /// 编译、测试与渲染同样会长时间占满处理器，因此占用高低本身不作为异常。known 为上次的计时。
+    fn watch_spinning(&mut self, known: HashMap<ProcessKey, Streak>) {
         let (options, now) = (self.options, self.now);
-        // 整组的占用含两次采样之间已结束的进程
-        let percent = total(self.groups.iter().map(|group| group.group.cpu.max(total(group.group.processes.iter().map(|process| process.cpu)))));
-        self.dog.busy.update(percent >= f64::from(cores) * f64::from(options.cpu_percent), now);
-        let lasted = self.dog.busy.lasted(now);
-        if lasted < f64::from(options.cpu_minutes) * 60.0 {
-            if self.dog.busy.since.is_none() {
-                self.dog.announced_cpu = false;
+        let quiet = |process: &&Usage| !process.wrote && !process.listening && graphics(process) < 1.0;
+        let mut found: BTreeMap<Family, Vec<&Usage>> = BTreeMap::new();
+        for (group, tree) in self.groups.iter().zip(&self.trees) {
+            let mut commands: BTreeMap<u32, Vec<&Usage>> = BTreeMap::new();
+            for process in group.group.processes.iter().filter(|process| process.is_command) {
+                commands.entry(tree.command(process).key.pid).or_default().push(process);
             }
-            return;
-        }
-        if !self.dog.announced_cpu {
-            self.dog.announced_cpu = true;
-            self.outcome.notices.push(Notice::general(Finding::Cpu { percent, cores, span: seconds(lasted) }));
-        }
-        if options.cpu == Response::LowerPriority {
-            // 从命令的最上层起降低，此后新启动的下级进程随之继承，不必逐个处理
-            let mut heavy: Vec<(Family, Vec<&Usage>)> = vec![];
-            for (group, tree) in self.groups.iter().zip(&self.trees) {
-                let mut commands: BTreeMap<u32, (&Usage, Vec<&Usage>)> = BTreeMap::new();
-                for process in group.group.processes.iter().filter(|process| process.is_command && process.cpu >= 50.0) {
-                    let top = tree.command(process);
-                    commands.entry(top.key.pid).or_insert_with(|| (top, vec![])).1.push(process);
+            for processes in commands.into_values() {
+                let top = tree.command(processes[0]);
+                if !top.orphaned || !tree.descendants(top).iter().all(quiet) {
+                    continue;
                 }
-                for (top, processes) in commands.into_values().filter(|(top, _)| !top.lowered && !self.dog.lowered.contains(&top.key)) {
-                    let Some(name) = first_max(processes.into_iter(), |process| process.cpu).map(|process| process.name.clone()) else { continue };
-                    heavy.push((Family { root: group.root, name }, tree.descendants(top)));
+                for process in processes {
+                    let mut streak = known.get(&process.key).copied().unwrap_or_default();
+                    streak.update(process.cpu >= f64::from(options.cpu_percent), now);
+                    self.dog.spinning.insert(process.key, streak);
+                    if streak.lasted(now) >= f64::from(options.cpu_minutes) * 60.0 && !self.dog.exempt.contains(&process.key) {
+                        found.entry(Family { root: group.root, name: process.name.clone() }).or_default().push(process);
+                    }
                 }
             }
-            for (family, processes) in heavy {
-                self.act(Why::new(Cause::Cpu, Response::LowerPriority, recorded!("会话持续占满处理器")), &family, &processes);
+        }
+        for (family, processes) in found {
+            let new: Vec<&Usage> = processes.iter().copied().filter(|process| self.dog.announced_spinning.insert(process.key)).collect();
+            if !new.is_empty() {
+                let span = new.iter().map(|process| self.dog.spinning[&process.key].lasted(now)).fold(0.0, f64::max);
+                self.outcome.notices.push(Notice {
+                    session: Some(self.name(family.root).into()),
+                    process: Some(family.name.clone()),
+                    root: Some(family.root),
+                    finding: Finding::Spinning { percent: total(new.iter().map(|process| process.cpu)), span: seconds(span) },
+                });
             }
-        } else if options.cpu.intervenes() && self.dog.last_heavy.is_none_or(|at| now - at >= 60.0) {
-            // 暂停或结束时每分钟只处理占用最多的一组
-            let busy = families.iter().map(|(family, processes)| (family, processes.iter().copied().filter(|process| process.cpu >= 50.0 && !process.paused).collect::<Vec<_>>()));
-            let busy = busy.filter(|(family, processes)| processes.iter().any(|process| self.operation(options.cpu, family.root, process, false).is_some()));
-            let Some((family, processes)) = first_max(busy, |(_, processes)| total(processes.iter().map(|process| process.cpu))) else { return };
-            self.dog.last_heavy = Some(now);
-            self.act(Why::new(Cause::Cpu, options.cpu, recorded!("会话持续占满处理器，该进程占用最多")), family, &processes);
+            self.act(Why::new(Cause::Cpu, options.cpu, recorded!("启动该进程的命令已经结束，进程仍占用处理器而没有写入文件")), &family, &processes);
         }
     }
 

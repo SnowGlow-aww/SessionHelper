@@ -248,12 +248,11 @@ fn checks_identity() {
     let (proc, control) = controls();
     let child = Running::start(Command::new("sleep").arg("60"));
     let key = child.key(&proc);
-    let (wrong, lowered) = (ProcessKey { started: key.started + 1, ..key }, info(&proc, key.pid).unwrap().lowered);
-    assert!(control.pause(&[wrong]).keys.is_empty() && control.terminate(&[wrong]).is_empty() && control.lower_priority(&[wrong]).is_empty() && control.resume(&[wrong]).is_empty());
+    let wrong = ProcessKey { started: key.started + 1, ..key };
+    assert!(control.pause(&[wrong]).keys.is_empty() && control.terminate(&[wrong]).is_empty() && control.resume(&[wrong]).is_empty());
     control.force_quit(&[wrong]);
     std::thread::sleep(Duration::from_millis(100));
     assert!(control.exists(key) && !control.exists(wrong) && !control.is_paused(key));
-    assert_eq!(info(&proc, key.pid).unwrap().lowered, lowered);
     // 自身与 1 号进程不在可操作之列
     let own = ProcessKey { pid: std::process::id(), started: linux::parse::stat(&fs::read("/proc/self/stat").unwrap()).unwrap().started };
     assert!(control.pause(&[own, ProcessKey { pid: 1, started: 0 }]).keys.is_empty());
@@ -294,21 +293,16 @@ fn forces_stubborn_processes() {
     assert!(!control.exists(key));
 }
 
-/// 每个线程都须降低，另有自动编组的一项
+/// 只占用处理器的不写入，写文件的可以看出
 #[test]
-fn lowers_every_thread() {
-    let (proc, control) = controls();
-    let script = "exec python3 -c 'import os, threading, time\nos.setsid()\nfor _ in range(3): threading.Thread(target=time.sleep, args=(60,), daemon=True).start()\nprint(\"ready\", flush=True); time.sleep(60)'";
-    let (child, ready) = Running::script(script);
-    assert_eq!(ready, "ready");
-    let key = child.key(&proc);
-    assert_eq!(control.lower_priority(&[key]), [key]);
-    let threads: Vec<i32> = fs::read_dir(format!("/proc/{}/task", key.pid)).unwrap().flatten().map(|thread| linux::parse::stat(&fs::read(thread.path().join("stat")).unwrap()).unwrap().nice).collect();
-    assert!(threads.len() == 4 && threads.iter().all(|nice| *nice == 10), "{threads:?}");
-    assert!(info(&proc, key.pid).unwrap().lowered);
-    if let Ok(group) = fs::read_to_string(format!("/proc/{}/autogroup", key.pid)) {
-        assert!(group.trim().ends_with("nice 10"), "{group}");
-    }
+fn tells_who_writes() {
+    let (proc, _) = controls();
+    let (idle, _) = Running::script("echo ready; while :; do :; done");
+    let (busy, _) = Running::script("echo ready; while :; do echo x; done > /dev/null");
+    let written = |child: &Running| info(&proc, child.key(&proc).pid).unwrap().written.unwrap();
+    let before = (written(&idle), written(&busy));
+    assert!(within(SOON, || written(&busy) > before.1));
+    assert_eq!(written(&idle), before.0);
 }
 
 // MARK: 守护

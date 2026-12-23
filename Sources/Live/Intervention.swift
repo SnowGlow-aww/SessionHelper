@@ -3,6 +3,7 @@ import Foundation
 
 /// 一次已执行的干预。
 struct Intervention: Codable, Identifiable, Hashable {
+    /// lowerPriority 只见于 1.1.0 及更早版本留下的记录，不再执行
     enum Kind: String, Codable { case lowerPriority, pause, resume, terminate }
 
     var id = UUID()
@@ -76,7 +77,7 @@ enum ProcessControl {
         keys.filter { key in
             guard matches(key) else { return false }
             switch kind {
-            case .lowerPriority: return setpriority(PRIO_PROCESS, id_t(key.pid), 10) == 0
+            case .lowerPriority: return false
             case .pause: return !pause([key]).paused.isEmpty
             case .resume: return kill(key.pid, SIGCONT) == 0
             case .terminate:

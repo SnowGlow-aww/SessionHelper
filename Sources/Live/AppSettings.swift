@@ -256,17 +256,16 @@ struct AppSettings: Codable, Equatable {
 
     /// 出现某种异常时的处理。
     enum Response: String, Codable, CaseIterable {
-        case ignore, notify, lowerPriority, pause, terminate
+        case ignore, notify, pause, terminate
         var title: String {
             switch self {
             case .ignore: return L("不处理")
             case .notify: return L("仅提醒")
-            case .lowerPriority: return L("提醒并降低优先级")
             case .pause: return L("提醒并暂停")
             case .terminate: return L("提醒并结束进程")
             }
         }
-        var intervenes: Bool { self == .lowerPriority || self == .pause || self == .terminate }
+        var intervenes: Bool { self == .pause || self == .terminate }
     }
 
     struct Watch: Codable, Equatable {
@@ -304,10 +303,12 @@ struct AppSettings: Codable, Equatable {
         /// 系统内存告急时，占用不足此值的进程不处理（MB）
         var criticalMinimumMB = 4096
 
-        // 处理器与图形处理器
+        // 处理器空转：进程占用一个核心的比例，以及持续的时间
         var cpu = Response.notify
         var cpuPercent = 85
         var cpuMinutes = 5
+
+        // 图形处理器
         var gpu = Response.ignore
         var gpuPercent = 90
         var gpuMinutes = 10
@@ -396,8 +397,8 @@ struct AppSettings: Codable, Equatable {
         func apply(to watch: inout Watch) {
             switch self {
             case .notify: (watch.leak, watch.leftover, watch.sessionLimit, watch.shortage, watch.cpu) = (.notify, .notify, .notify, .notify, .notify)
-            case .pause: (watch.leak, watch.leftover, watch.sessionLimit, watch.shortage, watch.cpu) = (.pause, .notify, .pause, .pause, .lowerPriority)
-            case .full: (watch.leak, watch.leftover, watch.sessionLimit, watch.shortage, watch.cpu) = (.pause, .terminate, .pause, .terminate, .lowerPriority)
+            case .pause: (watch.leak, watch.leftover, watch.sessionLimit, watch.shortage, watch.cpu) = (.pause, .notify, .pause, .pause, .notify)
+            case .full: (watch.leak, watch.leftover, watch.sessionLimit, watch.shortage, watch.cpu) = (.pause, .terminate, .pause, .terminate, .notify)
             }
         }
 
@@ -460,6 +461,8 @@ extension AppSettings {
         for (section, value) in given {
             guard let entries = value as? [String: Any], let existing = current[section] as? [String: Any] else { continue }
             for (key, given) in entries {
+                // 降低优先级已取消，改为仅提醒
+                let given: Any = section == "watch" && given as? String == "lowerPriority" ? "notify" : given
                 // 列表逐个元素读取：一个元素无法识别时，其余的仍然保留。
                 let entry = section == "appearance" && key == "themes" ? Self.themes(given) : key == "items" || key == "pages" ? Self.known(given, key)
                     : key == "icons" || key == "symbols" ? (given as? [String: Any])?.compactMapValues { $0 as? String } ?? given : given

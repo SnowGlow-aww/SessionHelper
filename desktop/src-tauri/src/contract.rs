@@ -181,7 +181,7 @@ names! {
     pub enum MenuItem { Waiting, Sessions, Agents, Workflows, Cpu, Memory, Gpu, TodayCost, TodayTokens }
     pub enum MenuStyle { IconAndValue, ValueOnly }
     pub enum SessionOrder { State, Name, Agents, Recent }
-    pub enum Response { Ignore, Notify, LowerPriority, Pause, Terminate }
+    pub enum Response { Ignore, Notify, Pause, Terminate }
     pub enum BackupSchedule { Off, Hourly, Daily, Weekly }
     pub enum PhoneNotify { Always, Away, Off }
     /// 自动更新：安装、仅提醒、不检查
@@ -607,6 +607,7 @@ names! {
     pub enum PerformanceOrder { Cpu, Memory, Gpu }
     pub enum PressureLevel { Normal, Warning, Critical }
     pub enum ProcessAction { Pause, Resume, Terminate }
+    /// LowerPriority 只见于早先版本留下的记录，不再执行
     pub enum InterventionKind { LowerPriority, Pause, Resume, Terminate }
 }
 

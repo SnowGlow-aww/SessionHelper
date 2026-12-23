@@ -38,7 +38,7 @@ impl FakeProcess {
             memory: 0,
             committed: 0,
             paused: false,
-            lowered: false,
+            written: Some(0),
             orphaned: parent.is_none(),
         };
         FakeProcess {
@@ -202,9 +202,6 @@ impl Control for Machine {
     }
     fn force_quit(&self, keys: &[ProcessKey]) {
         self.processes.lock().unwrap().retain(|process| !keys.contains(&process.info.key));
-    }
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey> {
-        self.each(keys, |process| process.info.lowered = true)
     }
     fn guard(&self, _list: &Path) -> bool {
         self.abilities.lock().unwrap().pause

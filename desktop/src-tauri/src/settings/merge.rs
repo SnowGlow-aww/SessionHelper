@@ -34,6 +34,8 @@ pub fn merge(given: &Value) -> Option<AppSettings> {
                 ("menuBar", "items") => known::<MenuItem>(value),
                 ("panel", "pages") => known::<PanelPage>(value),
                 ("appearance", "icons") | ("menuBar", "symbols") => texts(value),
+                // 降低优先级已取消，改为仅提醒
+                ("watch", _) if value == "lowerPriority" => json!("notify"),
                 _ => value.clone(),
             };
             let before = current[section].get(key).cloned();

@@ -145,7 +145,7 @@
       "mode": "off"
     },
     "watch": {
-      "cpu": "lowerPriority",
+      "cpu": "notify",
       "cpuMinutes": 5,
       "cpuPercent": 85,
       "criticalMinimumMB": 4096,

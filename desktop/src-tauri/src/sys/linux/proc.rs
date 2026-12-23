@@ -235,6 +235,7 @@ impl Processes for Proc {
             stat: parse::Stat,
             /// 不是本用户的只用来判断上级
             memory: Option<u64>,
+            written: Option<u64>,
         }
         let mut origins = self.origins.lock().unwrap();
         let (mut buffer, mut seen, mut alive) = (Vec::new(), Vec::new(), HashSet::new());
@@ -249,17 +250,18 @@ impl Processes for Proc {
                 continue;
             }
             let key = ProcessKey { pid, started: stat.started };
-            let mut memory = None;
+            let (mut memory, mut written) = (None, None);
             if !origins.foreign.contains(&key) {
                 let Some(status) = load(&folder.join("status"), &mut buffer).ok().and_then(|length| parse::status(&buffer[..length])) else { continue };
                 if status.user == self.outside.user {
                     memory = Some(status.memory);
+                    written = load(&folder.join("io"), &mut buffer).ok().and_then(|length| parse::written(&buffer[..length]));
                 } else {
                     origins.foreign.insert(key);
                 }
             }
             alive.insert(key);
-            seen.push(Seen { pid, stat, memory });
+            seen.push(Seen { pid, stat, memory, written });
         }
         origins.foreign.retain(|key| alive.contains(key));
         origins.parents.retain(|key, _| alive.contains(key));
@@ -269,7 +271,7 @@ impl Processes for Proc {
         let adopts = |pid: u32| pid <= 1 || index.get(&pid).is_some_and(|at| seen[*at].stat.name == "systemd" && seen[*at].stat.parent <= 1);
         let boot = self.boot();
         let mut list = Vec::with_capacity(seen.len());
-        for Seen { pid, stat, memory } in &seen {
+        for Seen { pid, stat, memory, written } in &seen {
             let Some(memory) = *memory else { continue };
             let key = ProcessKey { pid: *pid, started: stat.started };
             // 其他程序也可以接管孤儿（subreaper），内核不写明是谁。子进程生来与上级同属一个进程会话，除非自成一个：
@@ -288,7 +290,7 @@ impl Processes for Proc {
                 memory,
                 committed: memory,
                 paused: stat.state == b'T',
-                lowered: stat.nice >= 10,
+                written: *written,
                 orphaned: *orphaned,
             });
         }

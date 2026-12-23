@@ -150,7 +150,7 @@ struct PhoneForm {
             ] : []) + [names("alerts.muted", L("静音的会话"), L("每行一个。名称包含所填文字的会话不发出提醒。"))]),
         ])
 
-        let preset = AppSettings.Preset.current(watch), act: [AppSettings.Response] = [.ignore, .notify, .pause, .terminate], busy: [AppSettings.Response] = [.ignore, .notify, .lowerPriority, .pause, .terminate]
+        let preset = AppSettings.Preset.current(watch), act: [AppSettings.Response] = [.ignore, .notify, .pause, .terminate]
         let watchPage = Section(id: "watch", title: L("性能与干预"), summary: watch.totalLimitGB > 0 ? L("\(preset?.title ?? L("自定义"))，上限 \(watch.totalLimitGB) GB") : preset?.title ?? L("自定义"), groups: [
             Group(note: L("会改写以下各项的处理方式；也可逐项调整。结束进程会丢失其未保存的结果。"), items: [
                 Item(path: "watch.preset", title: L("自动干预"), kind: .choice(AppSettings.Preset.allCases.map { ("\($0)", $0.title) } + (preset == nil ? [("custom", L("自定义"))] : [])), value: preset.map { "\($0)" } ?? "custom") { next in
@@ -179,11 +179,11 @@ struct PhoneForm {
             Group(title: L("系统内存告急"), items: [
                 response("watch.shortage", act), number("watch.criticalMinimumMB", L("只处理占用超过此值的进程"), 64...1_048_576, step: 512, "MB", if: watch.shortage.intervenes),
             ]),
-            Group(title: L("处理器持续占满"), items: [
-                response("watch.cpu", busy), number("watch.cpuPercent", L("会话占用全部核心的比例超过"), 10...100, step: 5, "%", if: watch.cpu != .ignore), number("watch.cpuMinutes", L("持续"), 1...240, L("分钟"), if: watch.cpu != .ignore),
+            Group(title: L("处理器空转"), items: [
+                response("watch.cpu", act), number("watch.cpuPercent", L("占用一个核心的比例超过"), 10...100, step: 5, "%", note: L("命令已经结束，进程仍占用处理器，且没有写入文件。"), if: watch.cpu != .ignore), number("watch.cpuMinutes", L("持续"), 1...240, L("分钟"), if: watch.cpu != .ignore),
             ]),
             Group(title: L("图形处理器持续占满"), items: [
-                response("watch.gpu", busy), number("watch.gpuPercent", L("占用超过"), 10...100, step: 5, "%", if: watch.gpu != .ignore), number("watch.gpuMinutes", L("持续"), 1...240, L("分钟"), if: watch.gpu != .ignore),
+                response("watch.gpu", act), number("watch.gpuPercent", L("占用超过"), 10...100, step: 5, "%", if: watch.gpu != .ignore), number("watch.gpuMinutes", L("持续"), 1...240, L("分钟"), if: watch.gpu != .ignore),
             ]),
             Group(title: L("限制与例外"), items: [
                 number("watch.graceSeconds", L("结束前的等待时间"), 0...300, step: 5, L("秒"), zero: L("立即"), note: L("其间进程处于暂停状态，可选择继续运行。")),

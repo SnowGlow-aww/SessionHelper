@@ -26,17 +26,18 @@ fn stat_and_status() {
     let stat = parse::stat(sample!("stat").as_bytes()).unwrap();
     // 名称中有括号与空格；恰为 15 个字节的可能已截断
     assert_eq!((stat.name.as_str(), stat.state, stat.parent, stat.session, stat.terminal), ("node (MainThr)", b'T', 48190, 48190, 34817));
-    assert_eq!((stat.own, stat.total, stat.started, stat.nice, stat.kernel, stat.cut), (9667, 9968, 8812345, 0, false, false));
+    assert_eq!((stat.own, stat.total, stat.started, stat.kernel, stat.cut), (9667, 9968, 8812345, false, false));
     assert!(parse::stat(b"12 (a) S 1 1 1").is_none() && parse::stat(b"").is_none() && parse::stat(b") (").is_none());
     let kernel = "2 (kthreadd) S 0 0 0 0 -1 2129984 0 0 0 0 0 31 0 0 20 0 1 0 22 0 0 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0";
     assert!(parse::stat(kernel.as_bytes()).unwrap().kernel);
     let cut = parse::stat("7 (编程代理的\u{fffd}) S 1 7 7 0 -1 0 0 0 0 0 1 2 -3 4 20 10 1 0 22 0".as_bytes()).unwrap();
-    assert_eq!((cut.name.as_str(), cut.own, cut.total, cut.nice), ("编程代理的", 3, 7, 10));
+    assert_eq!((cut.name.as_str(), cut.own, cut.total), ("编程代理的", 3, 7));
 
     assert_eq!(parse::status(sample!("status").as_bytes()), Some(parse::Status { user: 1000, memory: (231040 + 10240) * 1024 }));
     // 有效用户与实际用户不同的，以前者为准；没有 RssAnon 时用全部常驻内存
     assert_eq!(parse::status(b"Uid:\t1000\t0\t0\t0\nVmRSS:\t     100 kB\n"), Some(parse::Status { user: 0, memory: 102400 }));
     assert!(parse::status(b"Name:\tx\n").is_none());
+    assert_eq!((parse::written(b"rchar: 5\nwchar: 1234\nwrite_bytes: 7\n"), parse::written(b"")), (Some(1234), None));
 }
 
 #[test]

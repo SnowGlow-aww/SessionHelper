@@ -43,15 +43,13 @@ struct SystemLoad: Equatable {
 /// 根据连续采样判断异常，并给出应当采取的干预。只作判断，不执行。
 ///
 /// 干预对象仅限会话为执行命令而启动的进程。各种异常的阈值与处理方式由设置决定（AppSettings.Watch），
-/// 由轻到重为：提醒、降低优先级、暂停（可恢复）、结束。次数有上限；用户选择继续运行的进程不再干预。
+/// 由轻到重为：提醒、暂停（可恢复）、结束。次数有上限；用户选择继续运行的进程不再干预。
 /// 正在监听端口的服务至多暂停，除非它自身就是持续增长的进程；已关闭的会话所遗留的进程只提醒。
 final class Watchdog {
     struct Group {
         var root: Int32
         var session: String
         var processes: [ProcessUsage]
-        /// 整组的 CPU 占用，含两次采样之间已结束的进程
-        var cpu = 0.0
     }
 
     /// 同一会话中的同名进程合并判断：单个进程增长与大量进程堆积都能发现。
@@ -67,7 +65,8 @@ final class Watchdog {
         case limit(total: UInt64, limit: UInt64)
         case sessionLimit(memory: UInt64, limit: UInt64)
         case shortage(freePercent: Int, swap: UInt64)
-        case cpu(percent: Double, cores: Int, span: TimeInterval)
+        /// 启动进程的命令已经结束，进程仍占用处理器而没有写入文件
+        case spinning(percent: Double, span: TimeInterval)
         case gpu(percent: Double, span: TimeInterval)
         /// 结束占用最多的进程后，内存仍然告急
         case elsewhere
@@ -79,7 +78,7 @@ final class Watchdog {
             case .limit: return "limit"
             case .sessionLimit: return "sessionLimit"
             case .shortage: return "shortage"
-            case .cpu: return "cpu"
+            case .spinning: return "spinning"
             case .gpu: return "gpu"
             case .elsewhere: return "elsewhere"
             }
@@ -98,7 +97,7 @@ final class Watchdog {
         }
     }
 
-    enum Operation: String { case lowerPriority, pause, terminate }
+    enum Operation: String { case pause, terminate }
 
     /// 结束进程的前提。先暂停、等待片刻后再结束时，届时须仍然成立。
     enum Condition: String, Codable { case always, tight, critical }
@@ -165,10 +164,8 @@ final class Watchdog {
     private var announcedLeftovers: Set<Family> = []
     private var lastActive: [ProcessKey: Date] = [:]
     private var exempt: Set<ProcessKey> = []
-    private var lowered: Set<ProcessKey> = []
     /// 已要求结束、尚未退出的进程，不重复处理
     private var terminated: Set<ProcessKey> = []
-    private var lastHeavy: Date?
     private var pauses: [Date] = []
     private var terminations: [Date] = []
     private var overLimitSince: Date?
@@ -186,8 +183,9 @@ final class Watchdog {
     private var lastExit: Date?
     /// 暂停对其无效的进程
     private var unpausable: Set<ProcessKey> = []
-    private var busy = Streak()
-    private var announcedCPU = false
+    /// 各进程持续占用处理器的时间，见“处理器空转”
+    private var spinning: [ProcessKey: Streak] = [:]
+    private var announcedSpinning: Set<ProcessKey> = []
     private var graphics = Streak()
     private var announcedGraphics = false
     private var overSession: [Int32: Date] = [:]
@@ -254,7 +252,6 @@ final class Watchdog {
             let pause: Operation? = process.paused || unpausable.contains(process.key) ? nil : .pause
             switch response {
             case .ignore, .notify: return nil
-            case .lowerPriority: return process.lowered || lowered.contains(process.key) || process.listening ? nil : .lowerPriority
             case .pause: return pause
             case .terminate: return !process.listening || growing ? .terminate : pause
             }
@@ -274,7 +271,6 @@ final class Watchdog {
                     if counts { terminations.append(now) }
                     lastTermination = now
                     terminated.formUnion(targets.map(\.key))
-                case .lowerPriority: lowered.formUnion(targets.map(\.key))
                 }
                 acted = true
                 result.actions.append(Action(operation: kind, cause: cause, root: family.root, session: names[family.root] ?? "", process: family.name, targets: targets.map(\.key),
@@ -466,36 +462,32 @@ final class Watchdog {
         lastSessionAction = lastSessionAction.filter { names[$0.key] != nil }
         announcedSessions.formIntersection(names.keys)
 
-        // 处理器
+        // 处理器空转：启动进程的命令已经结束，没有会话在等待它；它持续占用处理器，而整条命令没有写入文件。
+        // 编译、测试与渲染同样会长时间占满处理器，因此占用高低本身不作为异常。
+        var busy: [ProcessKey: Streak] = [:]
         if options.cpu != .ignore {
-            let percent = groups.reduce(0.0) { $0 + max($1.cpu, $1.processes.reduce(0) { $0 + $1.cpu }) }
-            let saturated = percent >= Double(system.cores * options.cpuPercent)
-            busy.update(saturated, now)
-            if busy.lasted(now) >= Double(options.cpuMinutes) * 60 {
-                if !announcedCPU {
-                    announcedCPU = true
-                    result.notices.append(Notice(finding: .cpu(percent: percent, cores: system.cores, span: busy.lasted(now))))
-                }
-                if options.cpu == .lowerPriority {
-                    // 从命令的最上层起降低，此后新启动的下级进程随之继承，不必逐个处理。
-                    for (group, tree) in zip(groups, trees) {
-                        let heavy = Dictionary(grouping: group.processes.filter { $0.isCommand && $0.cpu >= 50 }) { tree.command(of: $0) }
-                        for (top, processes) in heavy where !top.lowered && !lowered.contains(top.key) {
-                            guard let name = processes.max(by: { $0.cpu < $1.cpu })?.name else { continue }
-                            act(.cpu, .lowerPriority, Family(root: group.root, name: name), tree.descendants(of: top), Recorded.L("会话持续占满处理器"))
-                        }
-                    }
-                } else if options.cpu.intervenes, lastHeavy.map({ now.timeIntervalSince($0) >= 60 }) ?? true {
-                    // 暂停或结束时每分钟只处理占用最多的一组。
-                    let load = families.mapValues { $0.filter { $0.cpu >= 50 && !$0.paused } }
-                        .filter { item in item.value.contains { operation(options.cpu, item.key, $0, growing: false) != nil } }
-                    if let item = load.max(by: { $0.value.reduce(0) { $0 + $1.cpu } < $1.value.reduce(0) { $0 + $1.cpu } }) {
-                        lastHeavy = now
-                        act(.cpu, options.cpu, item.key, item.value, Recorded.L("会话持续占满处理器，该进程占用最多"))
+            for (group, tree) in zip(groups, trees) {
+                for (top, processes) in Dictionary(grouping: group.processes.filter(\.isCommand), by: { tree.command(of: $0) }) where top.orphaned {
+                    guard tree.descendants(of: top).allSatisfy({ !$0.wrote && !$0.listening && $0.gpu < 1 }) else { continue }
+                    for process in processes {
+                        var streak = spinning[process.key] ?? Streak()
+                        streak.update(process.cpu >= Double(options.cpuPercent), now)
+                        busy[process.key] = streak
                     }
                 }
-            } else if busy.since == nil { announcedCPU = false }
+                func lasted(_ process: ProcessUsage) -> TimeInterval { busy[process.key]?.lasted(now) ?? -1 }
+                let stuck = group.processes.filter { lasted($0) >= Double(options.cpuMinutes) * 60 && !exempt.contains($0.key) }
+                for (family, processes) in Dictionary(grouping: stuck, by: { Family(root: group.root, name: $0.name) }) {
+                    let new = processes.filter { announcedSpinning.insert($0.key).inserted }
+                    if !new.isEmpty {
+                        result.notices.append(Notice(session: group.session, process: family.name, root: group.root,
+                                                     finding: .spinning(percent: new.reduce(0) { $0 + $1.cpu }, span: new.map(lasted).max()!)))
+                    }
+                    act(.cpu, options.cpu, family, processes, Recorded.L("启动该进程的命令已经结束，进程仍占用处理器而没有写入文件"))
+                }
+            }
         }
+        spinning = busy
 
         // 图形处理器
         if options.gpu != .ignore {
@@ -513,7 +505,7 @@ final class Watchdog {
             } else if graphics.since == nil { announcedGraphics = false }
         }
 
-        lowered = lowered.filter(exists)
+        announcedSpinning = announcedSpinning.filter(exists)
         exempt = exempt.filter(exists)
         unpausable = unpausable.filter(exists)
         // 反复涨落或反复启动的进程会多次符合条件，同一情况十分钟内只提醒一次。

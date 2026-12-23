@@ -51,8 +51,8 @@ impl Preset {
         use Response::*;
         (watch.leak, watch.leftover, watch.session_limit, watch.shortage, watch.cpu) = match self {
             Preset::Notify => (Notify, Notify, Notify, Notify, Notify),
-            Preset::Pause => (Pause, Notify, Pause, Pause, LowerPriority),
-            Preset::Full => (Pause, Terminate, Pause, Terminate, LowerPriority),
+            Preset::Pause => (Pause, Notify, Pause, Pause, Notify),
+            Preset::Full => (Pause, Terminate, Pause, Terminate, Notify),
         };
     }
 }
@@ -68,7 +68,7 @@ pub fn preset(watch: &Watch) -> Option<Preset> {
 impl Response {
     /// 会改变进程，而不只是提醒
     pub fn intervenes(self) -> bool {
-        matches!(self, Response::LowerPriority | Response::Pause | Response::Terminate)
+        matches!(self, Response::Pause | Response::Terminate)
     }
 }
 

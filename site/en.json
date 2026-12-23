@@ -81,11 +81,11 @@
       "End"
     ],
     [
-      "CPU maxed out",
-      "85% for 5 minutes",
+      "Runaway processes",
+      "The command has finished, but the process fills a core and writes no files for 5 minutes",
       "Alert",
-      "Lower priority",
-      "Lower priority"
+      "Alert",
+      "Alert"
     ],
     [
       "GPU maxed out",

@@ -29,7 +29,6 @@ struct Info<'a> {
     parent: u32,
     session: u32,
     state: char,
-    nice: i32,
     started: u64,
     /// 与本用户相差多少
     other: u32,
@@ -39,7 +38,7 @@ struct Info<'a> {
 
 impl Default for Info<'_> {
     fn default() -> Self {
-        Info { parent: 1, session: 0, state: 'S', nice: 0, started: 0, other: 0, flags: 0x400000, name: "node" }
+        Info { parent: 1, session: 0, state: 'S', started: 0, other: 0, flags: 0x400000, name: "node" }
     }
 }
 
@@ -66,11 +65,12 @@ impl Fake {
         let folder = self.root.join(pid.to_string());
         fs::create_dir_all(folder.join("fd")).unwrap();
         fs::create_dir_all(folder.join("fdinfo")).unwrap();
-        let Info { parent, session, state, nice, started, other, flags, name } = info;
+        let Info { parent, session, state, started, other, flags, name } = info;
         let (session, started) = (if session == 0 { pid } else { session }, if started == 0 { u64::from(pid) * 100 } else { started });
-        fs::write(folder.join("stat"), format!("{pid} ({name}) {state} {parent} {session} {session} 0 -1 {flags} 0 0 0 0 100 50 20 5 20 {nice} 4 0 {started} 0 0 0")).unwrap();
+        fs::write(folder.join("stat"), format!("{pid} ({name}) {state} {parent} {session} {session} 0 -1 {flags} 0 0 0 0 100 50 20 5 20 0 4 0 {started} 0 0 0")).unwrap();
         let user = self.user + other;
         fs::write(folder.join("status"), format!("Name:\t{name}\nUid:\t{user}\t{user}\t{user}\t{user}\nVmRSS:\t  3000 kB\nRssAnon:\t  2048 kB\nVmSwap:\t  1024 kB\n")).unwrap();
+        fs::write(folder.join("io"), format!("rchar: 90\nwchar: {pid}00\nsyscr: 1\nsyscw: 2\nread_bytes: 0\nwrite_bytes: 4096\ncancelled_write_bytes: 0\n")).unwrap();
         fs::write(folder.join("cmdline"), format!("/usr/bin/{name}\0")).unwrap();
         ProcessKey { pid, started }
     }
@@ -88,7 +88,7 @@ fn listing() {
     let proc = fake.proc();
     fake.put(1, Info { parent: 0, other: 7, name: "systemd", ..Info::default() });
     fake.put(20, Info { name: "systemd", ..Info::default() });
-    let claude = fake.put(100, Info { parent: 90, session: 90, name: "claude", nice: 10, ..Info::default() });
+    let claude = fake.put(100, Info { parent: 90, session: 90, name: "claude", ..Info::default() });
     fake.put(90, Info { parent: 20, name: "bash", ..Info::default() });
     fake.put(110, Info { parent: 100, state: 'T', ..Info::default() });
     fake.put(111, Info { parent: 110, session: 110, state: 't', ..Info::default() });
@@ -107,7 +107,7 @@ fn listing() {
     // 滴答数换算为毫秒与纳秒；内存含已换出的
     assert_eq!((one.started_at, one.cpu, one.cpu_total), (1_000_000 + 100_000, 1_500_000_000, 1_750_000_000));
     assert_eq!((one.memory, one.committed), (3072 << 10, 3072 << 10));
-    assert_eq!((one.lowered, one.paused, found[&110].paused, found[&111].paused), (true, false, true, false));
+    assert_eq!((one.written, one.paused, found[&110].paused, found[&111].paused), (Some(10000), false, true, false));
     let orphans = |found: &HashMap<u32, super::sys::ProcessInfo>| found.values().filter(|info| info.orphaned).map(|info| info.key.pid).collect::<HashSet<_>>();
     assert_eq!(orphans(&found), HashSet::from([20, 90, 120]));
 

@@ -5,14 +5,13 @@ use super::proc::Proc;
 use crate::contract::ProcessKey;
 use crate::sys::{Control, ControlAbilities, Paused, VERIFIED};
 use rustix::fd::OwnedFd;
-use rustix::process::{pidfd_open, pidfd_send_signal, setpriority_process, Pid, PidfdFlags, Signal};
+use rustix::process::{pidfd_open, pidfd_send_signal, Pid, PidfdFlags, Signal};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const SHELLS: [&str; 9] = ["bash", "sh", "zsh", "dash", "ash", "ksh", "fish", "tcsh", "csh"];
-const LOWERED: i32 = 10;
 
 pub struct Controls {
     proc: Arc<Proc>,
@@ -53,18 +52,6 @@ impl Controls {
             done
         };
         keys.iter().filter(one).copied().collect()
-    }
-
-    /// 自动编组（autogroup）下各进程会话自成一组，nice 只在组内比较，因此整组也须降低。
-    /// 只在整组都是这条命令的时候：没有终端，且会话由命令自身或其外层的 shell 建立
-    fn lower_group(&self, member: ProcessKey, keys: &[ProcessKey]) {
-        let Some(stat) = self.proc.find(member.pid).filter(|stat| stat.started == member.started && stat.terminal == 0) else { return };
-        let Ok(leader) = u32::try_from(stat.session) else { return };
-        let whole = self.proc.find(leader).is_none_or(|stat| keys.contains(&ProcessKey { pid: leader, started: stat.started }) || SHELLS.contains(&stat.name.as_str()));
-        if whole {
-            // 内核限制写入的频率，因此失败也不再试
-            let _ = std::fs::write(self.proc.folder_of(member.pid).join("autogroup"), LOWERED.to_string());
-        }
     }
 }
 
@@ -142,30 +129,6 @@ impl Control for Controls {
 
     fn force_quit(&self, keys: &[ProcessKey]) {
         self.send(keys, &[Signal::KILL]);
-    }
-
-    /// nice 是线程的属性，因此逐个设定；其间新建的线程继承已降低的，或在第二遍时设定
-    fn lower_priority(&self, keys: &[ProcessKey]) -> Vec<ProcessKey> {
-        let one = |key: &&ProcessKey| {
-            let Some(_handle) = self.open(**key) else { return false };
-            let mut done = false;
-            for _ in 0..2 {
-                for thread in std::fs::read_dir(self.proc.folder_of(key.pid).join("task")).into_iter().flatten().flatten() {
-                    let Some(thread) = thread.file_name().to_str().and_then(|name| pid(name.parse().ok()?)) else { continue };
-                    let lowered = rustix::process::getpriority_process(Some(thread)).is_ok_and(|nice| nice >= LOWERED);
-                    done |= lowered || setpriority_process(Some(thread), LOWERED).is_ok();
-                }
-            }
-            done && self.proc.matches(**key)
-        };
-        let done: Vec<ProcessKey> = keys.iter().filter(one).copied().collect();
-        let mut seen = HashSet::new();
-        for key in &done {
-            if self.proc.find(key.pid).is_some_and(|stat| seen.insert(stat.session)) {
-                self.lower_group(*key, &done);
-            }
-        }
-        done
     }
 
     /// 守护已在运行时立即返回；首次约需数十毫秒

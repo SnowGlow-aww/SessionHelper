@@ -46,6 +46,9 @@ func testSettings() {
     }
     var watch = AppSettings.Watch(); AppSettings.Preset.full.apply(to: &watch)
     check(AppSettings.Preset.current(watch) == .full && AppSettings.Preset.current(AppSettings.Watch()) == .notify, "识别快捷设置")
+    check(watch.cpu == .notify, "自动干预不涉及处理器空转")
+    let lowering = AppSettings.merge(Data(#"{"watch":{"leak":"pause","leftover":"terminate","sessionLimit":"pause","shortage":"terminate","cpu":"lowerPriority","gpu":"lowerPriority"}}"#.utf8))!.watch
+    check([lowering.cpu, lowering.gpu] == [.notify, .notify], "早先设为降低优先级的，改为仅提醒")
     watch.leftover = .pause
     check(AppSettings.Preset.current(watch) == nil, "改动后为自定义")
 

@@ -17,11 +17,10 @@ pub struct Stat {
     /// 控制终端；没有时为零
     pub terminal: i32,
     pub kernel: bool,
-    /// 以下四项为滴答数
+    /// 以下三项为滴答数
     pub own: u64,
     pub total: u64,
     pub started: u64,
-    pub nice: i32,
     /// 名称恰为 15 个字节，可能已截断
     pub cut: bool,
 }
@@ -115,7 +114,6 @@ pub fn stat(text: &[u8]) -> Option<Stat> {
         // 已回收的子进程的时间为有符号数，旧内核上偶有负值
         total: own + number::<i64>(fields[13])?.max(0) as u64 + number::<i64>(fields[14])?.max(0) as u64,
         started: at(22)?,
-        nice: number(fields[16])?,
         cut: name.len() == 15,
     })
 }
@@ -126,6 +124,11 @@ pub struct Status {
     pub user: u32,
     /// 独占的内存，含已换出的（字节）
     pub memory: u64,
+}
+
+/// `io` 中写入的字节数，含写往管道与套接字的
+pub fn written(text: &[u8]) -> Option<u64> {
+    text.split(|b| *b == b'\n').find_map(|line| line.strip_prefix(b"wchar: ")).and_then(number)
 }
 
 pub fn status(text: &[u8]) -> Option<Status> {

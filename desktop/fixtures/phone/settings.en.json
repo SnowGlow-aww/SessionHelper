@@ -1349,10 +1349,6 @@
                   "value" : "notify"
                 },
                 {
-                  "title" : "Alert and Lower Priority",
-                  "value" : "lowerPriority"
-                },
-                {
                   "title" : "Alert and Pause",
                   "value" : "pause"
                 },
@@ -1370,9 +1366,10 @@
               "kind" : "number",
               "max" : 100,
               "min" : 10,
+              "note" : "The command has finished, yet the process keeps using the CPU and writes no files.",
               "path" : "watch.cpuPercent",
               "step" : 5,
-              "title" : "Session’s share of all cores exceeds",
+              "title" : "Share of one core exceeds",
               "unit" : "%",
               "value" : 85
             },
@@ -1389,7 +1386,7 @@
             }
           ],
           "note" : null,
-          "title" : "Sustained High CPU Usage"
+          "title" : "Runaway Processes"
         },
         {
           "items" : [
@@ -1404,10 +1401,6 @@
                 {
                   "title" : "Alert Only",
                   "value" : "notify"
-                },
-                {
-                  "title" : "Alert and Lower Priority",
-                  "value" : "lowerPriority"
                 },
                 {
                   "title" : "Alert and Pause",

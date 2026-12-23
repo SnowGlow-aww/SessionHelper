@@ -103,7 +103,6 @@ fn response_title(value: &Response) -> String {
     match value {
         Response::Ignore => t!("不处理"),
         Response::Notify => t!("仅提醒"),
-        Response::LowerPriority => t!("提醒并降低优先级"),
         Response::Pause => t!("提醒并暂停"),
         Response::Terminate => t!("提醒并结束进程"),
     }
@@ -478,7 +477,7 @@ impl List<'_> {
             item(path, title, name(&shown).as_str(), FormKind::Choice { options: choices(&offered, response_title) })
         };
         let method = || t!("处理方式");
-        let (act, busy) = ([Ignore, Notify, Pause, Terminate], [Ignore, Notify, LowerPriority, Pause, Terminate]);
+        let act = [Ignore, Notify, Pause, Terminate];
         let megabytes = 1_048_576;
         let mut groups = vec![self.slots(FormSlot::NotifyStatus)];
 
@@ -547,15 +546,20 @@ impl List<'_> {
             shortage.push(self.number("watch.criticalMinimumMB", t!("只处理占用超过此值的进程"), 64..=megabytes, 512, "MB".into()).when(watch.shortage.intervenes()));
         }
         groups.push(group(t!("系统内存告急"), shortage));
+        let spinning = if self.desktop {
+            t!("启动进程的命令已经结束，进程仍占用处理器，且没有写入文件。会话正在执行的编译、测试等命令不在此列。")
+        } else {
+            t!("命令已经结束，进程仍占用处理器，且没有写入文件。")
+        };
         let cpu = vec![
-            response("watch.cpu", method(), watch.cpu, &busy),
-            self.number("watch.cpuPercent", t!("会话占用全部核心的比例超过"), 10..=100, 5, "%".into()),
+            response("watch.cpu", method(), watch.cpu, &act),
+            self.number("watch.cpuPercent", t!("占用一个核心的比例超过"), 10..=100, 5, "%".into()).note(spinning),
             self.number("watch.cpuMinutes", t!("持续"), 1..=240, 1, t!("分钟")),
         ];
-        groups.push(group(t!("处理器持续占满"), depending(cpu, watch.cpu != Ignore)));
+        groups.push(group(t!("处理器空转"), depending(cpu, watch.cpu != Ignore)));
         if self.info.abilities.gpu {
             let gpu = vec![
-                response("watch.gpu", method(), watch.gpu, &busy),
+                response("watch.gpu", method(), watch.gpu, &act),
                 self.number("watch.gpuPercent", t!("占用超过"), 10..=100, 5, "%".into()),
                 self.number("watch.gpuMinutes", t!("持续"), 1..=240, 1, t!("分钟")),
             ];

@@ -13,6 +13,7 @@
  "会话持续占满处理器，该进程占用最多": "Sessions have kept the CPU fully busy and this process uses the most",
  "内存已恢复正常": "Memory is back to normal",
  "同名进程不断增多": "Processes with this name keep multiplying",
+ "启动该进程的命令已经结束，进程仍占用处理器而没有写入文件": "The command that started this process has finished, yet it keeps using the CPU and writes no files",
  "已关闭的会话": "Closed sessions",
  "手动恢复": "Resumed manually",
  "手动操作": "Manual action",

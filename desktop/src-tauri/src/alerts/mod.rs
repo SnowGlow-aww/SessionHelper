@@ -140,7 +140,7 @@ impl Alerts {
 
     /// 性能预警
     pub fn notice(&self, notice: &Notice) {
-        self.compose(Purpose::Performance, |settings, live| notes::performance(notice, &settings.app, live.system.control.abilities().intervene));
+        self.compose(Purpose::Performance, |settings, _| notes::performance(notice, &settings.app));
     }
 
     /// 已执行的自动干预；暂停的附“继续运行”与“结束进程”

@@ -52,8 +52,25 @@ func testPerformance() {
     check(ports?.first { $0.pid == server }?.listening == true && ports?.first { $0.pid == own }?.listening == false, "识别正在监听端口的进程")
     kill(server, SIGTERM)
 
-    // 哪些可以干预
     seen = nil
+    // 处理器空转：命令已经结束而仍占用处理器的，只处理没有写入文件的一个。时间按 60 倍推进
+    let written = NSTemporaryDirectory() + "sessionhelper-tests-\(getpid())-written"
+    let stuck = detach("'\(CommandLine.arguments[0])' --spin"), working = detach("'\(CommandLine.arguments[0])' --spin '\(written)'")
+    let alone = ProcessSampler(), watchdog = Watchdog(), started = Date()
+    var options = AppSettings.Watch(), found: [Watchdog.Action] = [], notices: [Watchdog.Notice] = [], both = false
+    (options.cpu, options.cpuPercent) = (.terminate, 10)
+    while Date().timeIntervalSince(started) < 9, found.isEmpty {
+        let processes = alone.sample([root])[root.pid]?.processes ?? [], busy = processes.filter { [stuck, working].contains($0.pid) && $0.cpu > 10 && $0.orphaned && $0.isCommand }
+        both = both || Set(busy.map(\.pid)) == [stuck, working]
+        let result = watchdog.evaluate([.init(root: root.pid, session: "会话", processes: processes)], system: .current(), options: options, now: Date(timeIntervalSince1970: 3_000_000 + Date().timeIntervalSince(started) * 60))
+        (found, notices) = (found + result.actions.filter { $0.cause == .cpu }, notices + result.notices.filter { $0.finding.kind == "spinning" })
+        usleep(150_000)
+    }
+    check(both && notices.count == 1 && found.map { $0.targets.map(\.pid) } == [[stuck]], "真实的空转进程：提醒并处理；同样占用处理器而在写入文件的不算 \(found.map { $0.targets.map(\.pid) })")
+    kill(stuck, SIGKILL); kill(working, SIGKILL)
+    try? FileManager.default.removeItem(atPath: written)
+
+    // 哪些可以干预
     let helper = detach("'\(CommandLine.arguments[0])' --sleep", [:])
     let other = ProcessSampler().sample([root])[root.pid]?.processes.first { $0.pid == helper }
     check(other != nil && other?.isCommand == false, "没有命令标记的（例如 MCP 服务留下的进程）归入会话，但不视为命令")

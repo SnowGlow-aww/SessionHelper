@@ -41,7 +41,7 @@ Get a notification when a session asks a question, requests permission or finish
 
 ![Performance](docs/en/performance.png)
 
-CPU, memory and GPU are measured per session, alongside the system's memory pressure. The app watches for memory that keeps growing (possible leaks), idle leftover processes, memory above a limit, critical memory pressure, and a CPU or GPU that stays saturated.
+CPU, memory and GPU are measured per session, alongside the system's memory pressure. The app watches for memory that keeps growing (possible leaks), idle leftover processes, memory above a limit, critical memory pressure, runaway processes (the command has finished, yet the process keeps using the CPU and writes no files), and a GPU that stays saturated (off by default). Builds, tests and other commands a session is running are never treated as a problem, however busy they keep the CPU.
 
 **By default it only alerts you and never touches a process.** In Settings you can choose Pause Automatically or Fully Automatic, or set each threshold and response yourself:
 

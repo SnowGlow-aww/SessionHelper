@@ -168,6 +168,10 @@ fn presets() {
         each.apply(&mut watch);
         assert_eq!(preset(&watch), Some(each));
     }
+    assert_eq!(watch.cpu, Response::Notify, "自动干预不涉及处理器空转");
     watch.leak = Response::Ignore;
     assert_eq!(preset(&watch), None);
+    let older = json!({ "watch": { "leak": "pause", "leftover": "terminate", "sessionLimit": "pause", "shortage": "terminate", "cpu": "lowerPriority", "gpu": "lowerPriority" } });
+    let older = merge(&older).unwrap().watch;
+    assert_eq!((older.cpu, older.gpu), (Response::Notify, Response::Notify), "早先设为降低优先级的，改为仅提醒");
 }

@@ -403,7 +403,7 @@ impl Monitor {
         let uptime = live.system.host.uptime();
         let held = core.pauses.held();
         core.watchdog.abilities = live.system.control.abilities();
-        let outcome = core.watchdog.evaluate(&groups, &load, cores(), options, uptime, &held);
+        let outcome = core.watchdog.evaluate(&groups, &load, options, uptime, &held);
         core.samples = core.samples.saturating_add(1);
         core.sampled_at = Some(uptime);
         (core.usage, core.load) = (usage, load);
@@ -468,7 +468,6 @@ impl Monitor {
         }
         let grace = u64::try_from(options.grace_seconds).unwrap_or(0);
         let (kind, reason, deadline) = match action.operation {
-            Operation::LowerPriority => (InterventionKind::LowerPriority, action.reason.clone(), None),
             Operation::Pause => (InterventionKind::Pause, action.reason.clone(), None),
             // 判断之后才开始监听端口，改为暂停
             Operation::Terminate if action.spares_listeners && listens(&live.system.processes, &targets) => {
@@ -558,12 +557,10 @@ impl Monitor {
             core.pauses.add(item);
         } else {
             done = live.controller.perform(kind, &keys).keys;
-            if kind != InterventionKind::LowerPriority {
-                // 没有生效而仍然停着的，留在清单中。进程恢复或结束之后，才恢复等待它的 shell
-                let settled: Vec<ProcessKey> = keys.iter().filter(|key| done.contains(key) || !live.system.control.is_paused(**key)).copied().collect();
-                let shells = core.pauses.remove(&settled);
-                live.controller.perform(InterventionKind::Resume, &shells);
-            }
+            // 没有生效而仍然停着的，留在清单中。进程恢复或结束之后，才恢复等待它的 shell
+            let settled: Vec<ProcessKey> = keys.iter().filter(|key| done.contains(key) || !live.system.control.is_paused(**key)).copied().collect();
+            let shells = core.pauses.remove(&settled);
+            live.controller.perform(InterventionKind::Resume, &shells);
         }
         if done.is_empty() {
             return done;
@@ -590,7 +587,7 @@ impl Monitor {
         }
         core.history.insert(0, record.clone());
         core.history.truncate(live.settings.get().app.watch.log_count.max(0) as usize);
-        if automatic && kind != InterventionKind::LowerPriority {
+        if automatic {
             events.push(Event::Intervention(record));
         }
         done

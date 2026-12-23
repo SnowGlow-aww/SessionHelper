@@ -21,8 +21,8 @@ struct ProcessUsage: Identifiable, Hashable {
     /// 正在监听 TCP 端口：多为有意保持运行的本地服务
     var listening = false
     var paused = false
-    /// 已处于较低的优先级；其子进程会继承
-    var lowered = false
+    /// 采样间隔内写入过文件
+    var wrote = false
 
     var id: Int32 { pid }
     var key: ProcessKey { ProcessKey(pid: pid, started: started) }
@@ -65,7 +65,6 @@ final class ProcessSampler {
         var started: UInt64
         var name: String
         var paused: Bool
-        var lowered: Bool
         /// 进程会话号（getsid）。由系统启动的应用为 1；Claude Code 执行的每条命令各有自己的会话号。
         var group: Int32
     }
@@ -96,6 +95,8 @@ final class ProcessSampler {
         /// 自身与已回收子进程的累计时间
         var total: UInt64
         var gpu: UInt64
+        /// 累计写入文件的字节数
+        var written: UInt64
     }
 
     private var previous: [ProcessKey: Counters] = [:]
@@ -145,7 +146,7 @@ final class ProcessSampler {
         for info in all.values {
             guard let root = owner[info.pid], let usage = Self.usage(of: info.pid) else { continue }
             let key = ProcessKey(pid: info.pid, started: info.started)
-            let current = Counters(own: usage.own, total: usage.total, gpu: gpu[info.pid] ?? 0)
+            let current = Counters(own: usage.own, total: usage.total, gpu: gpu[info.pid] ?? 0, written: usage.written)
             counters[key] = current
             totals[root, default: 0] += current.total
             let before = previous[key]
@@ -160,7 +161,7 @@ final class ProcessSampler {
             groups[root, default: GroupUsage()].processes.append(
                 ProcessUsage(pid: info.pid, name: info.name, cpu: cpuShare, memory: usage.memory, gpu: gpuShare, started: info.started, parent: info.parent, activity: activity,
                              isCommand: commands.contains(info.pid), orphaned: info.parent == 1,
-                             listening: commands.contains(info.pid) && listens(info.pid, key), paused: info.paused, lowered: info.lowered))
+                             listening: commands.contains(info.pid) && listens(info.pid, key), paused: info.paused, wrote: current.written > before?.written ?? 0))
         }
         for (root, group) in groups {
             var group = group
@@ -219,7 +220,7 @@ final class ProcessSampler {
             let long = withUnsafeBytes(of: info.pbi_name) { Self.text($0) }
             let short = withUnsafeBytes(of: info.pbi_comm) { Self.text($0) }
             result[pid] = Info(pid: pid, parent: Int32(bitPattern: info.pbi_ppid), started: info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec,
-                               name: long.isEmpty ? short : long, paused: info.pbi_status == UInt32(SSTOP), lowered: info.pbi_nice >= 10, group: getsid(pid))
+                               name: long.isEmpty ? short : long, paused: info.pbi_status == UInt32(SSTOP), group: getsid(pid))
         }
         return result
     }
@@ -401,14 +402,14 @@ final class ProcessSampler {
         return answer > 1 && answer != pid ? answer : nil
     }
 
-    private static func usage(of pid: Int32) -> (own: UInt64, total: UInt64, memory: UInt64)? {
+    private static func usage(of pid: Int32) -> (own: UInt64, total: UInt64, memory: UInt64, written: UInt64)? {
         var info = rusage_info_v4()
         let status = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
         }
         guard status == 0 else { return nil }
         let own = info.ri_user_time + info.ri_system_time
-        return (own, own + info.ri_child_user_time + info.ri_child_system_time, info.ri_phys_footprint)
+        return (own, own + info.ri_child_user_time + info.ri_child_system_time, info.ri_phys_footprint, info.ri_logical_writes)
     }
 
     // MARK: GPU

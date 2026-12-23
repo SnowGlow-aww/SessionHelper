@@ -14,7 +14,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use ::windows::Win32::Foundation::{FILETIME, HANDLE};
 use ::windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
-use ::windows::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass, GetProcessTimes, BELOW_NORMAL_PRIORITY_CLASS, IDLE_PRIORITY_CLASS};
+use ::windows::Win32::System::Threading::{GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS};
 
 const ROLE: &str = "SESSIONS_HELPER_ROLE";
 const SECOND: Duration = Duration::from_secs(1);
@@ -157,11 +157,12 @@ fn listed_figures_match_the_public_interfaces() {
     let shown = info(&system, &fake);
     let handle = HANDLE(fake.process.as_raw_handle());
     let (mut created, mut ended, mut kernel, mut user) = <(FILETIME, FILETIME, FILETIME, FILETIME)>::default();
-    let mut memory = PROCESS_MEMORY_COUNTERS_EX::default();
+    let (mut memory, mut transfers) = (PROCESS_MEMORY_COUNTERS_EX::default(), IO_COUNTERS::default());
     // SAFETY: 句柄由 Child 持有；各结构都可写，大小如实给出
     unsafe {
         GetProcessTimes(handle, &mut created, &mut ended, &mut kernel, &mut user).unwrap();
         GetProcessMemoryInfo(handle, (&raw mut memory).cast(), size_of_val(&memory) as u32).unwrap();
+        GetProcessIoCounters(handle, &mut transfers).unwrap();
     }
     assert_eq!(shown.key.started, number(created));
     let cpu = (number(kernel) + number(user)) * 100;
@@ -169,13 +170,11 @@ fn listed_figures_match_the_public_interfaces() {
     assert_eq!(shown.cpu, shown.cpu_total);
     assert!(shown.committed.abs_diff(memory.PrivateUsage as u64) < 8 << 20, "{} {}", shown.committed, memory.PrivateUsage);
     assert!(shown.memory > 100 << 10 && shown.memory <= memory.WorkingSetSize as u64 + (4 << 20), "{} {}", shown.memory, memory.WorkingSetSize);
+    assert!(transfers.WriteTransferCount > 0 && shown.written == Some(transfers.WriteTransferCount), "{:?} {}", shown.written, transfers.WriteTransferCount);
     let now = chrono::Utc::now().timestamp_millis();
     assert!((0..60_000).contains(&(now - shown.started_at)), "{} {now}", shown.started_at);
     assert_eq!(shown.name, std::env::current_exe().unwrap().file_stem().unwrap().to_string_lossy());
-    // 下级沿用本进程的优先级，而工作流的机器原本就以较低的优先级运行测试
-    // SAFETY: 本进程的伪句柄总是有效
-    let lowered = [BELOW_NORMAL_PRIORITY_CLASS.0, IDLE_PRIORITY_CLASS.0].contains(&unsafe { GetPriorityClass(GetCurrentProcess()) });
-    assert_eq!((shown.parent, shown.orphaned, shown.paused, shown.lowered, shown.group), (Some(std::process::id()), false, false, lowered, None));
+    assert_eq!((shown.parent, shown.orphaned, shown.paused, shown.group), (Some(std::process::id()), false, false, None));
     assert!(find(&system, std::process::id()).is_none(), "不列出自己");
 }
 
@@ -241,13 +240,13 @@ fn folders_follow_the_process() {
 #[test]
 fn another_process_with_the_same_number_is_left_alone() {
     let (system, mut fake) = (system(), start("wait", |_| {}));
-    let ProcessInfo { key, lowered, .. } = info(&system, &fake);
+    let key = info(&system, &fake).key;
     let other = ProcessKey { started: key.started + 1, ..key };
     assert_eq!((system.processes.arguments(other), system.processes.folder(other), system.processes.executable(other)), (Read::Missing, Read::Missing, Read::Missing));
     let control = &system.control;
     assert!(control.exists(key) && !control.exists(other) && !control.is_paused(other));
-    assert!(control.pause(&[other]).keys.is_empty() && control.terminate(&[other]).is_empty() && control.lower_priority(&[other]).is_empty() && control.resume(&[other]).is_empty());
-    assert!(fake.process.try_wait().unwrap().is_none() && info(&system, &fake).lowered == lowered);
+    assert!(control.pause(&[other]).keys.is_empty() && control.terminate(&[other]).is_empty() && control.resume(&[other]).is_empty());
+    assert!(fake.process.try_wait().unwrap().is_none());
     // 自己不可操作
     let (mut created, mut ended, mut kernel, mut user) = <(FILETIME, FILETIME, FILETIME, FILETIME)>::default();
     // SAFETY: 本进程的伪句柄总是有效；四个指针都指向可写的局部变量
@@ -361,14 +360,9 @@ fn paused_processes_go_on_after_a_crash() {
 }
 
 #[test]
-fn ended_and_lowered() {
+fn ended() {
     let (system, mut fake) = (system(), start("wait", |_| {}));
     let key = info(&system, &fake).key;
-    assert_eq!(system.control.lower_priority(&[key]), [key]);
-    // SAFETY: 句柄由 Child 持有
-    assert_eq!(unsafe { GetPriorityClass(HANDLE(fake.process.as_raw_handle())) }, BELOW_NORMAL_PRIORITY_CLASS.0);
-    assert!(info(&system, &fake).lowered);
-    assert_eq!(system.control.lower_priority(&[key]), [key]);
     assert_eq!(system.control.terminate(&[key]), [key]);
     assert_eq!(fake.process.wait().unwrap().code(), Some(1));
     assert!(system.control.terminate(&[key]).is_empty());

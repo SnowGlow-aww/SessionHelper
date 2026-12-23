@@ -1274,7 +1274,7 @@
           ]
         },
         {
-          "title": "处理器持续占满",
+          "title": "处理器空转",
           "note": null,
           "items": [
             {
@@ -1293,10 +1293,6 @@
                   "title": "仅提醒"
                 },
                 {
-                  "value": "lowerPriority",
-                  "title": "提醒并降低优先级"
-                },
-                {
                   "value": "pause",
                   "title": "提醒并暂停"
                 },
@@ -1308,9 +1304,10 @@
             },
             {
               "path": "watch.cpuPercent",
-              "title": "会话占用全部核心的比例超过",
+              "title": "占用一个核心的比例超过",
               "value": 85,
               "enabled": true,
+              "note": "启动进程的命令已经结束，进程仍占用处理器，且没有写入文件。会话正在执行的编译、测试等命令不在此列。",
               "kind": "number",
               "min": 10,
               "max": 100,
@@ -1348,10 +1345,6 @@
                 {
                   "value": "notify",
                   "title": "仅提醒"
-                },
-                {
-                  "value": "lowerPriority",
-                  "title": "提醒并降低优先级"
                 },
                 {
                   "value": "pause",

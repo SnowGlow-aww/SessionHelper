@@ -1349,10 +1349,6 @@
                   "value" : "notify"
                 },
                 {
-                  "title" : "提醒并降低优先级",
-                  "value" : "lowerPriority"
-                },
-                {
                   "title" : "提醒并暂停",
                   "value" : "pause"
                 },
@@ -1370,9 +1366,10 @@
               "kind" : "number",
               "max" : 100,
               "min" : 10,
+              "note" : "命令已经结束，进程仍占用处理器，且没有写入文件。",
               "path" : "watch.cpuPercent",
               "step" : 5,
-              "title" : "会话占用全部核心的比例超过",
+              "title" : "占用一个核心的比例超过",
               "unit" : "%",
               "value" : 85
             },
@@ -1389,7 +1386,7 @@
             }
           ],
           "note" : null,
-          "title" : "处理器持续占满"
+          "title" : "处理器空转"
         },
         {
           "items" : [
@@ -1404,10 +1401,6 @@
                 {
                   "title" : "仅提醒",
                   "value" : "notify"
-                },
-                {
-                  "title" : "提醒并降低优先级",
-                  "value" : "lowerPriority"
                 },
                 {
                   "title" : "提醒并暂停",

@@ -37,7 +37,7 @@ impl Controller {
         let done = match kind {
             InterventionKind::Pause => return if self.can_pause() { self.control.pause(keys) } else { Paused::default() },
             InterventionKind::Resume => self.control.resume(keys),
-            InterventionKind::LowerPriority => self.control.lower_priority(keys),
+            InterventionKind::LowerPriority => vec![],
             InterventionKind::Terminate => self.control.terminate(keys),
         };
         if kind == InterventionKind::Terminate && !done.is_empty() {

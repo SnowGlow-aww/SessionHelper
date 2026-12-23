@@ -21,7 +21,8 @@ pub struct Entry {
     pub cpu: u64,
     pub private: u64,
     pub committed: u64,
-    pub priority: i32,
+    /// 累计写入的字节数，含写往管道等处的
+    pub written: u64,
     pub session: u32,
     /// 为零的已经结束，只是还有句柄没有关闭
     pub threads: u32,
@@ -88,7 +89,7 @@ fn entry(data: &[u8], at: usize, base: u64) -> Option<Entry> {
         cpu: u64_at(data, at + 0x28)?.saturating_add(u64_at(data, at + 0x30)?),
         private: u64_at(data, at + 0x08)?,
         committed: u64_at(data, at + 0xC8)?,
-        priority: u32_at(data, at + 0x48)? as i32,
+        written: u64_at(data, at + 0xF0)?,
         session: u32_at(data, at + 0x64)?,
         threads,
         suspended: threads > 0 && (0..threads as usize).all(suspended),
@@ -144,8 +145,7 @@ pub fn infos(entries: &[Entry], own: u32, held: &HashSet<ProcessKey>, mut mine: 
             memory: entry.private,
             committed: entry.committed,
             paused: entry.suspended || held.contains(&entry.key),
-            // 优先级类“正常”的基准为 8，“低于正常”为 6，“空闲”为 4
-            lowered: entry.priority < 8,
+            written: Some(entry.written),
             orphaned: parent.is_none(),
         }
     })
@@ -163,12 +163,12 @@ mod tests {
         creator: u32,
         started: u64,
         name: &'static str,
-        priority: u32,
+        written: u64,
         /// 各线程的状态与等待原因
         threads: &'static [(u32, u32)],
     }
 
-    const NODE: Fake = Fake { pid: 0, creator: 0, started: 0, name: "node.exe", priority: 8, threads: &[(5, 6), (2, 0)] };
+    const NODE: Fake = Fake { pid: 0, creator: 0, started: 0, name: "node.exe", written: 700, threads: &[(5, 6), (2, 0)] };
 
     fn put(data: &mut [u8], at: usize, bytes: &[u8]) {
         data[at..at + bytes.len()].copy_from_slice(bytes);
@@ -191,11 +191,11 @@ mod tests {
             put(&mut data, at + 0x30, &12u64.to_le_bytes());
             put(&mut data, at + 0x38, &(name.len() as u16).to_le_bytes());
             put(&mut data, at + 0x40, &(BASE + text as u64).to_le_bytes());
-            put(&mut data, at + 0x48, &item.priority.to_le_bytes());
             put(&mut data, at + 0x50, &u64::from(item.pid).to_le_bytes());
             put(&mut data, at + 0x58, &u64::from(item.creator).to_le_bytes());
             put(&mut data, at + 0x64, &3u32.to_le_bytes());
             put(&mut data, at + 0xC8, &2000u64.to_le_bytes());
+            put(&mut data, at + 0xF0, &item.written.to_le_bytes());
             for (index, (state, reason)) in item.threads.iter().enumerate() {
                 let thread = at + HEADER + index * THREAD;
                 put(&mut data, thread + 0x44, &state.to_le_bytes());
@@ -211,7 +211,7 @@ mod tests {
         let data = table(&[Fake { pid: 8, started: 50, ..NODE }, Fake { pid: 12, creator: 8, started: 60, name: "整理.exe", threads: &[(5, 5), (5, 12)], ..NODE }]);
         let entries = parse(&data, BASE);
         assert_eq!(entries.len(), 2);
-        let first = Entry { key: ProcessKey { pid: 8, started: 50 }, creator: 0, name: "node.exe".into(), cpu: 42, private: 1000, committed: 2000, priority: 8, session: 3, threads: 2, suspended: false };
+        let first = Entry { key: ProcessKey { pid: 8, started: 50 }, creator: 0, name: "node.exe".into(), cpu: 42, private: 1000, committed: 2000, written: 700, session: 3, threads: 2, suspended: false };
         assert_eq!(entries[0], first);
         assert!(entries[1].suspended && entries[1].name == "整理.exe");
     }
@@ -232,7 +232,7 @@ mod tests {
             &table(&[
                 Fake { pid: 10, creator: 4, started: 100, name: "claude.exe", ..NODE },
                 Fake { pid: 11, creator: 10, started: 200, name: "bash.exe", threads: &[], ..NODE },
-                Fake { pid: 12, creator: 11, started: 210, name: "Node.EXE", priority: 6, ..NODE },
+                Fake { pid: 12, creator: 11, started: 210, name: "Node.EXE", written: 0, ..NODE },
                 Fake { pid: 13, creator: 10, started: 220, ..NODE },
                 Fake { pid: 14, creator: 13, started: 90, ..NODE },
                 Fake { pid: 20, creator: 1, started: 300, name: "other.exe", ..NODE },
@@ -243,8 +243,8 @@ mod tests {
         let list = infos(&entries, 99, &held, |entry| entry.key.pid != 20);
         let find = |pid: u32| list.iter().find(|info| info.key.pid == pid).unwrap();
         assert_eq!(list.iter().map(|info| info.key.pid).collect::<Vec<_>>(), [10, 12, 13, 14], "已结束的与他人的不列出");
-        assert_eq!((find(12).parent, find(12).orphaned, find(12).name.as_str(), find(12).lowered), (None, true, "Node", true), "上级已结束");
-        assert_eq!((find(13).parent, find(13).orphaned, find(13).paused, find(13).lowered), (Some(10), false, true, false));
+        assert_eq!((find(12).parent, find(12).orphaned, find(12).name.as_str(), find(12).written), (None, true, "Node", Some(0)), "上级已结束");
+        assert_eq!((find(13).parent, find(13).orphaned, find(13).paused, find(13).written), (Some(10), false, true, Some(700)));
         assert_eq!((find(14).parent, find(14).paused), (None, false), "编号已归他人");
         assert_eq!((find(13).cpu, find(13).cpu_total, find(13).memory, find(13).committed), (4200, 4200, 1000, 2000));
     }
