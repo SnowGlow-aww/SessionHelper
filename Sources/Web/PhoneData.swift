@@ -9,6 +9,8 @@ final class PhoneData {
     private(set) var snapshot = Snapshot()
     private lazy var model = UsageModel(store: store, compact: true, detached: true)
     private var pending: Task<[String: Any], Never>?
+    /// 最近一次读取用量的时刻与当时数据的版本
+    private var fresh: (at: Date, revision: Int)?
     private var today: (at: Date, revision: Int, text: String)?
 
     init(settings: SettingsStore, store: UsageStore, monitor: PerformanceModel) {
@@ -150,9 +152,15 @@ final class PhoneData {
     }
 
     private func read(_ range: UsageRange, _ metric: UsageMetric) async -> [String: Any] {
+        // 只更换指标时，数据不久前才读过，重新整理即可，不必再查询数据库
+        let known = model.range == range && model.problem == nil && fresh.map { $0.revision == store.revision && Date().timeIntervalSince($0.at) < 15 } == true
         if model.range != range { model.range = range }
         if model.metric != metric { model.metric = metric }
-        await model.refresh()
+        if !known {
+            let revision = store.revision
+            await model.refresh()
+            fresh = model.problem == nil ? (Date(), revision) : nil
+        }
         // 读取失败时，模型中仍是上一次的内容，不可当作此次的结果
         if let problem = model.problem { return ["problem": problem] }
         guard let totals = model.detailTotals else { return ["problem": store.problem ?? L("暂无用量数据")] }

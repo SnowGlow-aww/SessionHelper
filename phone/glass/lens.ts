@@ -56,7 +56,7 @@ export class Lens implements View {
   private rest = ''
   private chosen = ''
   private fill: Rgba = [0, 0, 0, 0]
-  private back = { canvas: document.createElement('canvas'), tex: newTex(), key: '' }
+  private back = { canvas: document.createElement('canvas'), tex: newTex(), key: '', at: 0 }
   private front = { canvas: document.createElement('canvas'), tex: newTex(), stale: true }
   private touchAction: string
 
@@ -357,8 +357,11 @@ export class Lens implements View {
     if (layer && !layer.need) return
     const { w, h, dpr } = this.size()
     const key = layer ? `${layer.version}|${bandOf(layer)?.pic?.tex.version}|${w}|${h}` : `own|${w}|${h}`
-    if (key !== this.back.key || !this.back.tex.tex) {
+    // 移动期间背后的图无须逐帧更新：隔着玻璃看不出，而每次上传都会占去数毫秒
+    const now = performance.now()
+    if (!this.back.tex.tex || !this.back.key || (key !== this.back.key && now - this.back.at > 120)) {
       this.back.key = key
+      this.back.at = now
       this.paintBack()
       engine.upload(this.back.tex, this.back.canvas, true)
     }

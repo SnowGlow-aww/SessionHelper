@@ -80,7 +80,7 @@ let dark = 0;
 const lookUp = () => { dark = getComputedStyle(document.documentElement).getPropertyValue("--dark").trim() === "1" ? 1 : 0; };
 const tone = (color) => (Array.isArray(color) && color[dark]) || "var(--accent)";
 const dot = (color) => h("i", { class: "dot", vars: { "--c": tone(color) } });
-const spinner = () => s("svg", { class: "spin", viewBox: "0 0 18 18", fill: "none", "stroke-width": 2.4, "stroke-linecap": "round", "aria-hidden": "true" }, s("circle", { cx: 9, cy: 9, r: 7 }), s("path", { d: "M9 2a7 7 0 0 1 6.060 10.500" }));
+const spinner = () => h("span", { class: "spin", "aria-hidden": "true" }, s("svg", { viewBox: "0 0 18 18", fill: "none", "stroke-width": 2.4, "stroke-linecap": "round", "aria-hidden": "true" }, s("circle", { cx: 9, cy: 9, r: 7 }), s("path", { d: "M9 2a7 7 0 0 1 6.060 10.500" })));
 const num = (...text) => h("span", { class: "num" }, text);
 const track = (level, alarm) => h("span", { class: `track ${alarm ? "alarm" : ""}`, "aria-hidden": "true" }, h("i", { vars: { "--level": Math.min(1, Math.max(0, level || 0)).toFixed(3) } }));
 const timed = (since, form) => (form ? T(form, { time: elapsed(since) }) : elapsed(since));
@@ -752,7 +752,22 @@ async function load() {
     if (changed || trouble !== state.trouble) { state.trouble = trouble; draw(); }
   } catch (error) { console.error(error); state.data[`${key}#`] = undefined; state.trouble = trouble = T("页面显示出错，正在重试"); notice(); }
   // 出错后尽快再试
+  if (!trouble && !warmed) setTimeout(warm, 300);
   timer = setTimeout(load, trouble ? 3000 : usageTab ? 30000 : state.tab === "settings" ? 5000 : 2000);
+}
+/// 首页显示之后，先取好其余各页的数据，点过去即可显示，不必等待
+let warmed = false;
+async function warm() {
+  if (warmed) return; warmed = true;
+  for (const [key, path] of [["sessions", "/api/sessions"], ["performance", "/api/performance"], [`usage/${spanKey()}/${state.metric}`, `/api/usage?range=${spanQuery()}&metric=${state.metric}`], ["settings", "/api/settings"]]) {
+    if (state.data[key]) continue;
+    try {
+      const response = await fetch(path); if (!response.ok) return;
+      const text = await response.text(); if (!state.signedIn) return;
+      if (state.data[key] || (key === "settings" && form.waiting.size)) continue;
+      const data = JSON.parse(text); state.data[key] = data; state.data[`${key}#`] = text; for (const x of data.sessions || data.rows || data.models || []) looks[x.tool] = x.look;
+    } catch { return; }
+  }
 }
 /// Mac 上的应用更新后重新载入页面；主题改变后换用新的颜色
 function follow(nextPage, nextTheme) {
@@ -814,7 +829,7 @@ function explain(error) {
 
 /// 每次登录后补一次通知的订阅：退出时 Mac 已将其删去
 let refreshed = false;
-function begin() { draw(); load(); if (!refreshed) { refreshed = true; try { window.Push?.refresh?.()?.catch?.(() => {}); } catch { /* 下次打开时再试 */ } } if (state.tab === "settings") checkPush(); }
+function begin() { warmed = false; draw(); load(); if (!refreshed) { refreshed = true; try { window.Push?.refresh?.()?.catch?.(() => {}); } catch { /* 下次打开时再试 */ } } if (state.tab === "settings") checkPush(); }
 
 function gate(title, lead, action, work, extra) {
   const problem = h("p", { class: "warn", role: "alert" });
