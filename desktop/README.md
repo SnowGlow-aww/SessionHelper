@@ -52,6 +52,8 @@ Windows 上程序位于 `%LOCALAPPDATA%\Sessions Helper\sessions-helper.exe`。�
 
 从备份恢复时，原有的数据移到其中的“恢复前 <时间>”文件夹，确认无误后可自行删除。
 
+运行中的警告与错误写在其中的 `log.txt`，供排查问题；含有文件的位置，公开之前请先检查。
+
 ## 从源码构建
 
 需要 [Rust](https://rustup.rs) 1.94 及以上与 Node.js 24.15 及以上；Windows 另需 Visual Studio 的 C++ 生成工具，Linux 另需 `libwebkit2gtk-4.1-dev`、`librsvg2-dev` 与 `patchelf`。

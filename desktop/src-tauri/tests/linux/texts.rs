@@ -75,6 +75,48 @@ fn files_and_sockets() {
     assert_eq!(parse::listeners(sample!("tcp6")), [(1000, 7712100), (0, 18812)]);
 }
 
+/// 内核的应答：依次为 X 服务器所持的一端、程序所持的一端（没有名称）、另一个服务的，与结束
+#[test]
+fn sockets_of_a_display() {
+    let item = |kind: u16, value: &[u8]| {
+        let mut out = [(value.len() as u16 + 4).to_ne_bytes(), kind.to_ne_bytes()].concat();
+        out.extend(value);
+        out.resize(out.len().next_multiple_of(4), 0);
+        out
+    };
+    let message = |kind: u16, body: &[u8]| {
+        let mut out = (body.len() as u32 + 16).to_ne_bytes().to_vec();
+        out.extend(kind.to_ne_bytes());
+        out.extend([0; 10]);
+        out.extend(body);
+        out
+    };
+    let socket = |name: Option<&[u8]>, peer: u32| {
+        let mut body = vec![1, 1, 1, 0];
+        body.extend([0; 12]);
+        body.extend(name.map(|name| item(0, name)).unwrap_or_default());
+        body.extend(item(2, &peer.to_ne_bytes()));
+        message(20, &body)
+    };
+    let wanted = |name: &[u8]| parse::is_display(name, "/run/user/1000", Some("wayland-0"), Some(0));
+    let data = [socket(Some(b"\0/tmp/.X11-unix/X0"), 71), socket(None, 70), socket(Some(b"/run/user/1000/bus\0"), 72), socket(Some(b"/run/user/1000/wayland-0\0"), 73), socket(Some(b"/tmp/.X11-unix/X0\0"), 0)].concat();
+    let mut found = vec![];
+    assert_eq!((parse::sockets(&data, wanted, &mut found), found.as_slice()), (Some(true), &[71, 73][..]));
+    assert_eq!(parse::sockets(&[data.clone(), message(3, &[0; 4])].concat(), wanted, &mut found), Some(false));
+    // 内核没有此项时报告错误；内容不完整的同样不采用
+    assert_eq!(parse::sockets(&message(2, &[0xfe, 0xff, 0xff, 0xff]), wanted, &mut found), None);
+    for cut in [1, 20, 40, data.len() - 1] {
+        assert_eq!(parse::sockets(&data[..cut], wanted, &mut found), None, "{cut}");
+    }
+    let ask = parse::ask_sockets();
+    assert!(ask.len() == 40 && ask[..4] == 40u32.to_ne_bytes());
+    // 测试所用的虚拟显示与其他用户的不算
+    for (name, expected) in [("/tmp/.X11-unix/X0", true), ("/tmp/.X11-unix/X99", false), ("/run/user/1000/wayland-1", true), ("/run/user/1001/wayland-0", false), ("/run/user/1000/bus", false), ("/srv/wayland", false), ("", false)] {
+        assert_eq!(wanted(name.as_bytes()), expected, "{name}");
+    }
+    assert!(parse::is_display(b"/srv/wayland", "/run/user/1000", Some("/srv/wayland"), None) && !parse::is_display(b"/tmp/.X11-unix/X0", "/run/user/1000", None, None));
+}
+
 #[test]
 fn paused_lists() {
     // 桌面版的写法：启动时间为文字，holders 为成对的列表

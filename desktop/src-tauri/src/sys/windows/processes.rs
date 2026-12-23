@@ -9,14 +9,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use windows::core::{link, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INSUFFICIENT_BUFFER, HANDLE, NTSTATUS, WIN32_ERROR};
+use windows::core::{link, BOOL, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INSUFFICIENT_BUFFER, HANDLE, HWND, LPARAM, NTSTATUS, RECT, WIN32_ERROR};
 use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE_OWNER_PID_LISTENER};
 use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_VM_READ};
 use windows::Win32::UI::Shell::CommandLineToArgvW;
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE};
 
 link!("ntdll.dll" "system" fn NtQuerySystemInformation(class: i32, buffer: *mut core::ffi::c_void, length: u32, needed: *mut u32) -> NTSTATUS);
 link!("ntdll.dll" "system" fn NtQueryInformationProcess(process: HANDLE, class: i32, buffer: *mut core::ffi::c_void, length: u32, needed: *mut u32) -> NTSTATUS);
@@ -222,6 +223,13 @@ impl Processes for Native {
         Some(found)
     }
 
+    fn windowed(&self) -> Option<HashSet<u32>> {
+        let mut found = HashSet::new();
+        // SAFETY: found 在调用期间一直有效；EnumWindows 只在本线程、返回之前调用 owner
+        unsafe { EnumWindows(Some(owner), LPARAM(&raw mut found as isize)) }.ok()?;
+        Some(found)
+    }
+
     fn gpu(&self) -> Option<HashMap<u32, f64>> {
         self.gpu.lock().unwrap().read()
     }
@@ -232,6 +240,20 @@ impl Processes for Native {
         }
         rules::same_start(key.started, start?, &chrono::Local)
     }
+}
+
+/// 逐个顶层窗口调用：记下可见窗口所属的进程。控制台的窗口归入最先使用它的程序，也在其中
+unsafe extern "system" fn owner(window: HWND, found: LPARAM) -> BOOL {
+    // SAFETY: found 为 windowed 中的集合；窗口可能恰好关闭，此时各函数返回失败
+    unsafe {
+        let mut area = RECT::default();
+        if IsWindowVisible(window).as_bool() && GetWindowRect(window, &mut area).is_ok() && rules::is_shown(GetWindowLongPtrW(window, GWL_EXSTYLE) as u32, area.right - area.left, area.bottom - area.top) {
+            let mut pid = 0;
+            GetWindowThreadProcessId(window, Some(&mut pid));
+            (*(found.0 as *mut HashSet<u32>)).insert(pid);
+        }
+    }
+    true.into()
 }
 
 /// 可执行文件的完整路径

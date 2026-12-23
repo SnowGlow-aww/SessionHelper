@@ -26,6 +26,67 @@ pub struct Stat {
     pub cut: bool,
 }
 
+/// 向内核询问全部已连接的 UNIX 套接字，附名称与对方的编号（sock_diag(7)）。编号即 `/proc/<pid>/fd` 中 `socket:[…]` 的一个
+pub fn ask_sockets() -> Vec<u8> {
+    const SOCK_DIAG_BY_FAMILY: u16 = 20;
+    const REQUEST_ALL: u16 = 0x301;
+    const UNIX: u8 = 1;
+    const CONNECTED: u32 = 1 << 1;
+    const NAME_AND_PEER: u32 = 1 | 4;
+    let mut out = Vec::new();
+    out.extend(40u32.to_ne_bytes());
+    out.extend(SOCK_DIAG_BY_FAMILY.to_ne_bytes());
+    out.extend(REQUEST_ALL.to_ne_bytes());
+    out.extend([0; 8]);
+    out.extend([UNIX, 0, 0, 0]);
+    for value in [CONNECTED, 0, NAME_AND_PEER, 0, 0] {
+        out.extend(value.to_ne_bytes());
+    }
+    out
+}
+
+/// 解读应答的一段：把名称符合 wanted 的一端的对方加入 found。返回是否还有后续；内核报告错误或内容不完整时为 `None`
+pub fn sockets(mut data: &[u8], wanted: impl Fn(&[u8]) -> bool, found: &mut Vec<u64>) -> Option<bool> {
+    const ERROR: u16 = 2;
+    const DONE: u16 = 3;
+    const NAME: u16 = 0;
+    const PEER: u16 = 2;
+    let short = |data: &[u8], at: usize| Some(u16::from_ne_bytes(data.get(at..at + 2)?.try_into().ok()?));
+    let long = |data: &[u8], at: usize| Some(u32::from_ne_bytes(data.get(at..at + 4)?.try_into().ok()?));
+    while !data.is_empty() {
+        let length = long(data, 0)? as usize;
+        let message = data.get(..length).filter(|_| length >= 16)?;
+        match short(message, 4)? {
+            DONE => return Some(false),
+            ERROR => return None,
+            _ => {}
+        }
+        // 各项之前有 16 字节的开头与 16 字节的 unix_diag_msg；各项的长度含其自身的 4 字节，补足四字节后为下一项
+        let (mut rest, mut named, mut peer) = (message.get(32..)?, false, None);
+        while rest.len() >= 4 {
+            let size = usize::from(short(rest, 0)?);
+            let value = rest.get(4..size)?;
+            match short(rest, 2)? {
+                NAME => named = wanted(value.strip_suffix(b"\0").unwrap_or(value)),
+                PEER => peer = long(value, 0),
+                _ => {}
+            }
+            rest = rest.get(size.next_multiple_of(4)..).unwrap_or_default();
+        }
+        found.extend(peer.filter(|peer| named && *peer != 0).map(u64::from));
+        data = data.get(length.next_multiple_of(4)..).unwrap_or_default();
+    }
+    Some(true)
+}
+
+/// 套接字的名称是否为桌面的显示服务：运行时文件夹中的 `wayland-…`，或 `DISPLAY` 所指的 X 服务器。后者也可以是抽象的名称，以零开头。
+/// 测试所用的虚拟显示（Xvfb）另有编号，不在其中
+pub fn is_display(name: &[u8], runtime: &str, wayland: Option<&str>, screen: Option<u32>) -> bool {
+    let Ok(name) = std::str::from_utf8(name) else { return false };
+    let in_runtime = name.strip_prefix(runtime.trim_end_matches('/')).is_some_and(|rest| rest.starts_with("/wayland-"));
+    in_runtime || wayland.is_some_and(|wayland| wayland.starts_with('/') && wayland == name) || screen.is_some_and(|screen| name.trim_start_matches('\0') == format!("/tmp/.X11-unix/X{screen}"))
+}
+
 fn number<T: std::str::FromStr>(text: &[u8]) -> Option<T> {
     std::str::from_utf8(text).ok()?.trim().parse().ok()
 }

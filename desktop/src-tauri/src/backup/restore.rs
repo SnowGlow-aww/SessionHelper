@@ -22,8 +22,8 @@ const FAILED: &str = "（无法使用的备份）"; // 不译
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
     Restored,
-    /// 没有换入，现有的数据不变
-    Failed(String),
+    /// 没有换入，现有的数据不变。第二项不为空时，部分原有的文件未能移回，仍在此名称的文件夹中
+    Failed(String, Option<String>),
 }
 
 static OUTCOME: Mutex<Option<Outcome>> = Mutex::new(None);
@@ -41,7 +41,7 @@ pub fn finish_restore(paths: &Paths) {
         let _ = fs::remove_dir_all(entry.path());
     }
     let result = swap_in(data);
-    if let Some(Outcome::Failed(error)) = &result {
+    if let Some(Outcome::Failed(error, _)) = &result {
         log::error!("恢复备份：{error}"); // 不译
     }
     *OUTCOME.lock().unwrap() = result;
@@ -77,9 +77,9 @@ fn swap_in(data: &Path) -> Option<Outcome> {
             if names.contains(&DATABASE) {
                 let _ = fs::remove_file(data.join(UNCONFIRMED));
             }
-            // 只删除空的
+            // 只删除空的；不空即有未能移回的
             let _ = fs::remove_dir(&previous);
-            Some(Outcome::Failed(error.to_string()))
+            Some(Outcome::Failed(error.to_string(), Some(label).filter(|_| previous.exists())))
         }
     }
 }

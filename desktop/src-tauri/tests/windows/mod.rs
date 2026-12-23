@@ -50,6 +50,18 @@ fn helper() {
             say(&listener.local_addr().unwrap().port().to_string());
             _listener = listener;
         }
+        // 可见的窗口，或只供终端内部使用的一种
+        "window" => {
+            use ::windows::core::w;
+            use ::windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, SetWindowPos, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOW_EX_STYLE, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW};
+            // SAFETY: STATIC 为系统自带的窗口类，文字为静态的；窗口随本进程退出而关闭
+            unsafe {
+                let style = if argument == "tool" { WS_EX_TOOLWINDOW } else { WINDOW_EX_STYLE(0) };
+                let window = CreateWindowExW(style, w!("STATIC"), w!("Sessions Helper"), WS_OVERLAPPEDWINDOW, 0, 0, 200, 120, None, None, None, None).unwrap();
+                SetWindowPos(window, None, 0, 0, 200, 120, SWP_NOACTIVATE | SWP_SHOWWINDOW).unwrap();
+            }
+            say("");
+        }
         "hold" => {
             _file = std::fs::File::open(argument).unwrap();
             say("");
@@ -266,6 +278,15 @@ fn listening_ports() {
     assert!(fake.said.parse::<u16>().unwrap() > 0);
     let found = system.processes.listening().unwrap();
     assert!(found.contains(&fake.process.id()) && !found.contains(&idle.process.id()));
+}
+
+#[test]
+fn visible_windows() {
+    let (system, fake, tool, idle) = (system(), start("window", |_| {}), start("window tool", |_| {}), start("wait", |_| {}));
+    let from = Instant::now();
+    let found = system.processes.windowed().unwrap();
+    println!("{} 个有窗口的进程，{:?}", found.len(), from.elapsed());
+    assert!(found.contains(&fake.process.id()) && !found.contains(&tool.process.id()) && !found.contains(&idle.process.id()));
 }
 
 #[test]

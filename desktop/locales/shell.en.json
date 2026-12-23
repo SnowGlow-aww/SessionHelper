@@ -16,6 +16,7 @@
  "备份文件的结构不正确，可能被改动过": "The backup file isn’t structured as expected and may have been altered.",
  "已从备份恢复，原有的数据保留在数据文件夹的“恢复前”文件夹中": "Restored from the backup. Your previous data is kept in the data folder, in a folder whose name begins with “恢复前” (“before restore”).",
  "已暂停#托盘": "Paused",
+ "恢复失败：{0}。部分原有的数据仍在数据文件夹的“{1}”中，可退出应用后手动移回": "Restore failed: {0}. Some of the original data is still in “{1}” in the data folder. You can move it back after quitting the app.",
  "手机须与此电脑连接同一局域网。{0} 前有效，第二个二维码只能使用一次。": "The phone must be on the same local network as this computer. Valid until {0}. The second code works only once.",
  "无法使用备份文件夹（{0}），请确认磁盘已连接，或另选文件夹": "Can’t use the backup folder ({0}). Make sure the disk is connected, or choose another folder.",
  "无法得知家目录的位置": "Can’t find your home folder.",

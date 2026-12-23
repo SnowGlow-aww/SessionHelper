@@ -21,7 +21,11 @@ export const Spinner = () => <i className="ui-spinner" aria-hidden />;
 interface Press { onClick?: () => void; disabled?: boolean; busy?: boolean; children?: ReactNode }
 
 type Face = Omit<ComponentProps<"button">, "children"> & { busy?: boolean; children?: ReactNode };
-const Plain = ({ busy, disabled, children, ...rest }: Face) => <button type="button" aria-busy={busy || undefined} disabled={disabled || busy} {...rest}>{children}</button>;
+/** 移到首位、翻到末页或开始等待的按钮按下后随即停用，焦点若因此丢失，其后的按键便没有着落：停用时仍有焦点的先留住焦点，只是不再执行，移开后才真正停用 */
+function Plain({ busy, disabled, children, onClick, ...rest }: Face) {
+  const [held, hold] = useState(false), off = disabled || busy;
+  return <button type="button" aria-busy={busy || undefined} disabled={off && !held} aria-disabled={off || undefined} onFocus={() => hold(true)} onBlur={() => hold(false)} onClick={off ? undefined : onClick} {...rest}>{children}</button>;
+}
 
 /** 只有图标时为圆形，label 供提示与读屏 */
 export function GlassButton({ icon, label, children, busy, disabled, onClick }: Press & { icon?: ReactNode; label: string }) {
@@ -148,18 +152,24 @@ export const Notice = ({ tone, children }: { tone: "done" | "warning" | "error";
 
 // ───────────── 页面 ─────────────
 
-/** 主窗口的一页：标题与顶栏固定，内容在其下滚动，经过顶栏时渐隐。放不下时顶栏的控件另起一行 */
-export function Page({ title, bar, children }: { title: string; bar?: ReactNode; children: ReactNode }) {
+/** 主窗口的一页：标题与顶栏固定，内容在其下滚动，经过顶栏时渐隐。放不下时顶栏的控件（bar）另起一行，tools 中的仍与标题同在一行 */
+export function Page({ title, bar, tools, children }: { title: string; bar?: ReactNode; tools?: ReactNode; children: ReactNode }) {
   const root = useRef<HTMLElement>(null), head = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const [page, header] = [root.current, head.current];
     if (!page || !header) return;
-    let known = "", timer: ReturnType<typeof setTimeout> | undefined;
+    let known = -1, timer: ReturnType<typeof setTimeout> | undefined;
+    const parts = [...header.children] as HTMLElement[];
     const write = () => {
-      const next = `${header.offsetHeight}px`;
+      // 同在一行时 tools 排在最后；放不下时改为紧随标题，使 bar 独占其下
+      delete header.dataset.wraps;
+      if (parts.some((part) => part.offsetTop >= parts[0]!.offsetTop + parts[0]!.offsetHeight)) header.dataset.wraps = "";
+      const next = header.offsetHeight;
       if (next === known) return;
       known = next;
-      page.style.setProperty("--bar", next);
+      page.style.setProperty("--bar", `${next}px`);
+      // 渐隐的位置写成算好的像素：玻璃取图时认不出 calc()，便会照下没有渐隐的文字
+      for (const [name, by] of [["--fade-from", -30], ["--fade-by", -14], ["--fade-to", 2]] as const) page.style.setProperty(name, `${next + by}px`);
       // 其下的内容随之移动，而顶栏的玻璃可能已照下移动之前的样子，此后不会自行更新；玻璃在 120 毫秒之内也不重复取图，因此稍后以窗口大小改变告知
       clearTimeout(timer);
       timer = setTimeout(() => dispatchEvent(new Event("resize")), 160);
@@ -167,13 +177,13 @@ export function Page({ title, bar, children }: { title: string; bar?: ReactNode;
     write();
     if (typeof ResizeObserver === "undefined") return () => clearTimeout(timer);
     const observer = new ResizeObserver(write);
-    observer.observe(header);
+    for (const node of [header, ...parts]) observer.observe(node);
     return () => { observer.disconnect(); clearTimeout(timer); };
   }, []);
   return (
     <main className="ui-page" ref={root}>
       <div className="ui-scroll" tabIndex={-1}><div className="ui-content">{children}</div></div>
-      <header className="ui-bar" ref={head}><h1>{title}</h1>{bar && <InBar value><div className="ui-bar-items">{bar}</div></InBar>}</header>
+      <header className="ui-bar" ref={head}><h1>{title}</h1><InBar value>{bar && <div className="ui-bar-items">{bar}</div>}{tools && <div className="ui-bar-items ui-bar-tools">{tools}</div>}</InBar></header>
     </main>
   );
 }

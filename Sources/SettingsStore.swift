@@ -40,10 +40,11 @@ final class SettingsStore: ObservableObject {
         return (try? encoder.encode(File(app: value, usage: usage))) ?? Data()
     }
 
-    /// 导入成功时返回真。文件中没有的项采用默认值。
-    func load(_ data: Data, usage store: UsageStore) -> Bool {
+    /// 不是设置文件时返回 nil，不作更改；否则返回没有照搬的各项。文件中没有的项采用默认值。
+    func load(_ data: Data, usage store: UsageStore) -> [String]? {
         guard let file = Files.json(data), let app = file["app"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: app),
-              let settings = AppSettings.merge(section) else { return false }
+              var settings = AppSettings.merge(section) else { return nil }
+        let notes = settings.adapt(replacing: value)
         value = settings
         if let usage = file["usage"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: usage),
            var decoded = try? JSONDecoder().decode(UsageSettings.self, from: section) {
@@ -51,6 +52,6 @@ final class SettingsStore: ObservableObject {
             if usage["retainDays"] == nil { decoded.retainDays = store.settings.retainDays }
             store.settings = decoded
         }
-        return true
+        return notes
     }
 }

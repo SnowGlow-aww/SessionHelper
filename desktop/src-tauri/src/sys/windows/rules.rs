@@ -36,6 +36,15 @@ pub fn is_elsewhere(domain: &str, machine: &str) -> bool {
     parts.iter().any(|part| guid(part)) && !parts.iter().any(|part| part.eq_ignore_ascii_case(machine))
 }
 
+// ───────────── 窗口 ─────────────
+
+/// 可见的顶层窗口是否供用户使用，由扩展样式与大小判断。工具窗口不在任务栏中，终端为其中的程序所建的替身也是这一种，除非另写明须在任务栏中显示
+pub fn is_shown(style: u32, width: i32, height: i32) -> bool {
+    const TOOL: u32 = 0x80;
+    const IN_TASKBAR: u32 = 0x4_0000;
+    width > 0 && height > 0 && (style & TOOL == 0 || style & IN_TASKBAR != 0)
+}
+
 // ───────────── 各工具的桌面应用 ─────────────
 
 /// 由窗口所属程序的路径判断是哪个工具的桌面应用。命令行版的 Claude 也叫 claude.exe，因此须看位置
@@ -351,6 +360,14 @@ mod tests {
         ] {
             assert_eq!(is_elsewhere(domain, HERE), elsewhere, "{domain}");
         }
+    }
+
+    #[test]
+    fn windows_for_the_user() {
+        const TOP: u32 = 0x100;
+        assert!(is_shown(TOP, 800, 600) && is_shown(TOP | 0x4_0080, 800, 600));
+        assert!(!is_shown(0x80, 800, 600), "工具窗口");
+        assert!(!is_shown(TOP, 0, 0) && !is_shown(TOP, 100, 0));
     }
 
     #[test]

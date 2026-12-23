@@ -55,7 +55,7 @@ impl Fake {
     }
 
     fn outside(&self) -> Outside {
-        Outside { user: self.user, own: 999, boot: Box::new(|| 1_000_000), domain: Some("linux:abc:pid:[4026531836]".into()), counters: Box::new(|| false), nvidia: None }
+        Outside { user: self.user, own: 999, boot: Box::new(|| 1_000_000), domain: Some("linux:abc:pid:[4026531836]".into()), counters: Box::new(|| false), displays: Box::new(|| None), nvidia: None }
     }
 
     fn proc(&self) -> Proc {
@@ -253,6 +253,28 @@ fn ports() {
     // 无法得知时为 None，由调用方一律视为正在监听
     fs::remove_file(fake.root.join("net/tcp")).unwrap();
     assert_eq!(proc.listening(), None);
+}
+
+/// 与显示服务相连的进程；与监听的端口共用一份打开的文件，互不影响
+#[test]
+fn windows() {
+    let fake = Fake::new("windows");
+    fake.put(100, Info::default());
+    fake.put(200, Info::default());
+    fake.open(100, 3, "socket:[71]", "flags:\t02\n");
+    fake.open(200, 3, "socket:[72]", "flags:\t02\n");
+    let clients = Arc::new(Mutex::new(Some(HashSet::new())));
+    let given = clients.clone();
+    let proc = Proc::new(fake.root.clone(), Outside { displays: Box::new(move || given.lock().unwrap().clone()), ..fake.outside() });
+    assert_eq!(proc.windowed(), Some(HashSet::new()));
+    // 71 为 100 所持；5 找不到持有者
+    *clients.lock().unwrap() = Some(HashSet::from([71, 5]));
+    assert_eq!((proc.windowed(), proc.listening()), (Some(HashSet::from([100])), Some(HashSet::new())));
+    fake.open(200, 4, "socket:[73]", "flags:\t02\n");
+    *clients.lock().unwrap() = Some(HashSet::from([71, 73]));
+    assert_eq!(proc.windowed(), Some(HashSet::from([100, 200])), "新打开的立即得知");
+    *clients.lock().unwrap() = None;
+    assert_eq!(proc.windowed(), None);
 }
 
 /// 每次给出固定的占用，并记下问过的进程

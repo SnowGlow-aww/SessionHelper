@@ -512,7 +512,7 @@ impl Shell {
 
 /// 第二次启动时转来的参数。开机启动的不打开窗口；通知中的链接由 deep-link 处理
 pub fn started_again(arguments: &[String]) -> Option<ShellEvent> {
-    let ignored = |argument: &String| argument == "--background" || argument.starts_with("sessionshelper://");
+    let ignored = |argument: &String| argument == "--background" || cli::is_link(argument);
     (!arguments.iter().any(ignored)).then_some(ShellEvent::OpenMain(None))
 }
 

@@ -297,6 +297,8 @@ extension English {
         "已导出": "Exported",
         "导出失败：{0}": "Export failed: {0}",
         "已导入": "Imported",
+        "Claude Code 的数据文件夹“{0}”在本机不存在，已改用默认位置": "The Claude Code data folder “{0}” doesn’t exist on this Mac. The default location is used instead.",
+        "备份文件夹“{0}”在本机不存在，仍用现在的位置": "The backup folder “{0}” doesn’t exist on this Mac. The current location is still used.",
         "无法导入：不是 Sessions Helper 的设置文件": "Can’t import: this isn’t a Sessions Helper settings file",
 
         // MARK: 主题

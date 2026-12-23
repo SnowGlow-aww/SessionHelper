@@ -22,6 +22,7 @@ pub mod x11;
 
 use super::{Ending, ShellEvent, System};
 use rustix::time::{clock_gettime, ClockId};
+use std::collections::HashSet;
 use std::io::Read;
 use std::os::fd::IntoRawFd;
 use std::path::{Path, PathBuf};
@@ -53,8 +54,12 @@ pub fn system(events: UnboundedSender<ShellEvent>) -> System {
 
 /// 本机的 `/proc`
 pub fn processes() -> proc::Proc {
+    proc::Proc::new(PathBuf::from("/proc"), outside())
+}
+
+pub fn outside() -> proc::Outside {
     let namespace = std::fs::read_link("/proc/self/ns/pid").ok();
-    let outside = proc::Outside {
+    proc::Outside {
         user: rustix::process::geteuid().as_raw(),
         own: std::process::id(),
         boot: Box::new(|| {
@@ -66,9 +71,32 @@ pub fn processes() -> proc::Proc {
         }),
         domain: machine_id().zip(namespace).map(|(machine, namespace)| format!("linux:{machine}:{}", namespace.display())),
         counters: Box::new(counts),
+        displays: Box::new(displays),
         nvidia: Some(Box::new(nvidia::Driver::default())),
-    };
-    proc::Proc::new(PathBuf::from("/proc"), outside)
+    }
+}
+
+/// 与桌面的显示服务相连的套接字，即各图形程序所持的一端
+fn displays() -> Option<HashSet<u64>> {
+    let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    let runtime = variable("XDG_RUNTIME_DIR").unwrap_or_else(|| format!("/run/user/{}", rustix::process::geteuid().as_raw()));
+    let (wayland, screen) = (variable("WAYLAND_DISPLAY"), variable("DISPLAY").and_then(|name| x11::display(&name)));
+    connected(|name| parse::is_display(name, &runtime, wayland.as_deref(), screen))
+}
+
+/// 连接到所选名称的 UNIX 套接字的各套接字，由内核一次列出。内核没有 `unix_diag` 模块时为 `None`
+pub fn connected(wanted: impl Fn(&[u8]) -> bool) -> Option<HashSet<u64>> {
+    use rustix::net::{self, sockopt};
+    let socket = net::socket_with(net::AddressFamily::NETLINK, net::SocketType::DGRAM, net::SocketFlags::CLOEXEC, Some(net::netlink::SOCK_DIAG)).ok()?;
+    sockopt::set_socket_timeout(&socket, sockopt::Timeout::Recv, Some(Duration::from_secs(1))).ok()?;
+    net::send(&socket, &parse::ask_sockets(), net::SendFlags::empty()).ok()?;
+    let (mut buffer, mut found) = (vec![0u8; 64 << 10], Vec::new());
+    loop {
+        let (length, _) = net::recv(&socket, &mut buffer[..], net::RecvFlags::empty()).ok()?;
+        if !parse::sockets(buffer.get(..length).filter(|data| !data.is_empty())?, &wanted, &mut found)? {
+            return Some(found.into_iter().collect());
+        }
+    }
 }
 
 /// 安装系统时生成的标识；个别系统只有 D-Bus 的一份，两者内容相同

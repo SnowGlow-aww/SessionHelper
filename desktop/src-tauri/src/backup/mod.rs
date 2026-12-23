@@ -32,7 +32,8 @@ enum Report {
     Done,
     Failed(String),
     Restored,
-    RestoreFailed(String),
+    /// 原因，与原有的文件未能移回时所在的文件夹
+    RestoreFailed(String, Option<String>),
     Unreadable(String),
 }
 
@@ -42,7 +43,8 @@ impl Report {
             Report::Done => t!("备份完成"),
             Report::Failed(reason) => t!("备份失败：{0}", reason),
             Report::Restored => t!("已从备份恢复，原有的数据保留在数据文件夹的“恢复前”文件夹中"),
-            Report::RestoreFailed(reason) => t!("恢复失败：{0}", reason),
+            Report::RestoreFailed(reason, None) => t!("恢复失败：{0}", reason),
+            Report::RestoreFailed(reason, Some(folder)) => t!("恢复失败：{0}。部分原有的数据仍在数据文件夹的“{1}”中，可退出应用后手动移回", reason, folder),
             Report::Unreadable(reason) => t!("无法读取备份文件夹：{0}", reason),
         }
     }
@@ -124,7 +126,7 @@ impl Backups {
         let failure = record.get("error").and_then(Value::as_str).map(|reason| Report::Failed(reason.into()));
         let report = match outcome {
             Some(restore::Outcome::Restored) => Some(Report::Restored),
-            Some(restore::Outcome::Failed(reason)) => Some(Report::RestoreFailed(reason)),
+            Some(restore::Outcome::Failed(reason, folder)) => Some(Report::RestoreFailed(reason, folder)),
             None => failure,
         };
         let state = BackupState { ready: false, working: false, last: record.get("last").and_then(Value::as_i64), message: None, failed: false, unreadable: false, items: vec![] };

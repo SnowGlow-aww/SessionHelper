@@ -6,7 +6,7 @@
 @keyframes ui-spin { to { transform: rotate(1turn); } }
 
 /* 浮在内容之上的一层。没有玻璃时即为此样式；玻璃画出后由组件盖过底色、边框与阴影 */
-.ui-float { background: var(--surface); border: 1px solid var(--hairline); box-shadow: 0 2px 6px rgb(0 0 0 / 0.08); --under: var(--surface); }
+.ui-float, .glass-off { background: var(--surface); border: 1px solid var(--hairline); box-shadow: 0 2px 6px rgb(0 0 0 / 0.08); --under: var(--surface); }
 
 /* 浮层打开期间，按钮的玻璃已成为浮层，原处不留下底色；底色只供浮层取用，因此以裁切隐去而不去掉 */
 .ui-float[data-glass-anchor] { background-clip: text; -webkit-background-clip: text; border-color: transparent; box-shadow: none; }
@@ -16,7 +16,7 @@
 .ui-glass-button, .ui-button, .ui-primary, .ui-quiet, .ui-chip { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; flex: none; white-space: nowrap; border-radius: var(--pill); font-size: var(--f12); font-weight: 500; position: relative; transition: background-color 0.15s, opacity 0.15s; }
 .ui-glass-button { height: round(28px * var(--scale), 1px); padding: 0 round(14px * var(--scale), 1px); }
 .ui-glass-button.ui-round { width: round(28px * var(--scale), 1px); padding: 0; }
-.ui-glass-button:disabled { opacity: 0.5; }
+.ui-glass-button:is(:disabled, [aria-disabled="true"]) { opacity: 0.5; }
 .ui-face { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; }
 
 .ui-button { min-height: round(26px * var(--scale), 1px); padding: 0 round(13px * var(--scale), 1px); background: var(--fill); }
@@ -31,8 +31,8 @@
 .ui-quiet { min-width: round(24px * var(--scale), 1px); min-height: round(24px * var(--scale), 1px); padding: 0 5px; }
 .ui-quiet:hover { background: var(--fill); }
 .ui-quiet:active, .ui-quiet[data-open] { background: color-mix(in srgb, var(--text) 13%, transparent); }
-.ui-button:disabled, .ui-primary:disabled, .ui-chip:disabled { opacity: 0.4; pointer-events: none; }
-.ui-quiet:disabled { opacity: 0.35; pointer-events: none; }
+:is(.ui-button, .ui-primary, .ui-chip):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; pointer-events: none; }
+.ui-quiet:is(:disabled, [aria-disabled="true"]) { opacity: 0.35; pointer-events: none; }
 
 .ui-chip { height: round(24px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); background: var(--fill); color: var(--secondary); }
 .ui-chip:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
@@ -63,7 +63,7 @@
 .ui-segments.ui-float { padding: 1px; }
 .ui-segments.ui-fills { display: flex; }
 .ui-segments.ui-compact { font-size: var(--f11); }
-.ui-segment { position: relative; height: round(24px * var(--scale), 1px); padding: 0 round(13px * var(--scale), 1px); border-radius: var(--pill); color: var(--secondary); font-weight: 500; white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.ui-segment { position: relative; flex: none; height: round(24px * var(--scale), 1px); padding: 0 round(13px * var(--scale), 1px); border-radius: var(--pill); color: var(--secondary); font-weight: 500; white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
 .ui-compact .ui-segment { height: round(20px * var(--scale), 1px); padding: 0 round(10px * var(--scale), 1px); }
 .ui-segment.ui-icon-only { padding: 0 round(9px * var(--scale), 1px); }
 .ui-float .ui-segment { height: round(24px * var(--scale), 1px); margin: 1px 0; }
@@ -73,7 +73,10 @@
 .ui-segment:focus-visible { outline-offset: 0; }
 .ui-segment-label { position: relative; z-index: 20; display: flex; align-items: center; gap: 0.4em; min-width: 0; }
 .ui-segment-label small { font-size: var(--f10); font-weight: 500; color: var(--secondary); font-variant-numeric: tabular-nums; }
-.ui-steady { display: grid; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-segments[data-tight] .ui-segment { flex-shrink: 1; }
+.ui-segments[data-tight] .ui-segment-label small { display: none; }
+.ui-steady { display: grid; min-width: 0; }
+.ui-steady > span { overflow: hidden; text-overflow: ellipsis; }
 .ui-steady::after { content: attr(data-text); height: 0; visibility: hidden; font-weight: 600; overflow: hidden; }
 
 /* 选中的一块。在浅槽中浮起，在玻璃之上为浅底，不以玻璃叠玻璃。颜色须不透明：玻璃滑动时取用它 */
@@ -87,6 +90,7 @@
 
 /* ───── 开关 ───── */
 
+.ui-switch-host { display: contents; }
 .ui-glass-switch { display: inline-flex; flex: none; position: relative; }
 .ui-switch { appearance: none; flex: none; width: 40px; height: 22px; border-radius: 11px; background: color-mix(in srgb, var(--text) 18%, var(--under)); position: relative; transition: background-color 0.2s; }
 .ui-switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.22); transition: translate 0.24s var(--ease), width 0.2s var(--ease); }
@@ -160,13 +164,15 @@
 
 .ui-page { position: relative; height: 100%; min-width: 0; }
 /* 内容自顶栏之下经过时渐隐 */
-.ui-scroll { height: 100%; overflow: hidden auto; scroll-padding-top: calc(var(--bar, 56px) + 8px); mask-image: linear-gradient(to bottom, transparent calc(var(--bar, 56px) - 30px), rgb(0 0 0 / 0.12) calc(var(--bar, 56px) - 14px), #000 calc(var(--bar, 56px) + 2px)); }
+.ui-scroll { height: 100%; overflow: hidden auto; scroll-padding-top: calc(var(--bar, 56px) + 8px); mask-image: linear-gradient(to bottom, transparent var(--fade-from, 26px), rgb(0 0 0 / 0.12) var(--fade-by, 42px), #000 var(--fade-to, 58px)); }
 /* 留出顶栏的高度。不写在滚动的容器上：各引擎对其中固定的表头是否计入容器的内边距不一 */
 .ui-content { padding-top: var(--bar, 56px); }
-.ui-bar { position: absolute; inset: 0 0 auto; padding: 12px 20px 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; pointer-events: none; }
+.ui-bar { position: absolute; inset: 0 0 auto; padding: 12px 20px 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; pointer-events: none; }
 .ui-bar > * { pointer-events: auto; }
 .ui-bar h1 { font-size: var(--f20); font-weight: 600; line-height: round(28px * var(--scale), 1px); white-space: nowrap; flex: 1 0 auto; pointer-events: none; }
 .ui-bar-items { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.ui-bar-tools { flex: none; }
+.ui-bar[data-wraps] > .ui-bar-items:not(.ui-bar-tools) { order: 1; }
 
 .ui-toast { position: fixed; inset: auto 0 18px; z-index: 50; display: flex; justify-content: center; pointer-events: none; padding: 0 20px; }
 .ui-toast > div { padding: 9px 16px; border-radius: min(var(--corner), 20px); font-size: var(--f12); max-width: 36em; animation: ui-rise 0.28s var(--ease); }

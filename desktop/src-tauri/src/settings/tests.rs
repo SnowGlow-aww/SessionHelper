@@ -101,6 +101,9 @@ fn imports_keep_the_retention() {
     assert_eq!((store.get().usage.retain_days, store.get().usage.currency), (200, Currency::Eur));
     store.import(br#"{"app":{"phone":{"port":9000}}}"#, Path::new("/")).unwrap().unwrap();
     assert_eq!((store.get().app.phone.port, store.get().usage.currency), (9000, Currency::Eur));
+    // 以记事本或 PowerShell 改过的，开头可能有字节顺序标记
+    store.import("\u{feff}{\"app\":{\"phone\":{\"port\":9001}}}".as_bytes(), Path::new("/")).unwrap().unwrap();
+    assert_eq!(store.get().app.phone.port, 9001);
     store.reset().unwrap();
     assert_eq!((store.get().app.clone(), store.get().usage.retain_days, store.get().usage.currency), (defaults(), 200, Currency::Usd));
 }
@@ -121,6 +124,8 @@ fn changes_are_saved_at_once() {
     store.update(|app, _| app.panel.width = 5000).unwrap();
     assert!(watch.has_changed().unwrap());
     assert_eq!((store.get().revision, store.get().app.panel.width, open().get().app.panel.width), (first + 1, 1200, 1200));
+    std::fs::write(folder.join("settings.json"), format!("\u{feff}{}", store.export())).unwrap();
+    assert!(open().get().app.panel.width == 1200 && !folder.join("settings.json.damaged").exists(), "开头有字节顺序标记的照常读取");
     std::fs::write(folder.join("settings.json"), "{ 写到一半").unwrap();
     assert_eq!(open().get().app, defaults());
     assert!(folder.join("settings.json.damaged").exists());

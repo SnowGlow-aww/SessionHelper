@@ -205,6 +205,9 @@ fn records_are_matched_by_the_system() {
         fn listening(&self) -> Option<HashSet<u32>> {
             self.inner.listening()
         }
+        fn windowed(&self) -> Option<HashSet<u32>> {
+            self.inner.windowed()
+        }
         fn gpu(&self) -> Option<HashMap<u32, f64>> {
             self.inner.gpu()
         }

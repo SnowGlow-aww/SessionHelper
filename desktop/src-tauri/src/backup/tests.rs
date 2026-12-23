@@ -345,11 +345,22 @@ fn a_failed_restore_changes_nothing() {
     fs::set_permissions(&stuck, fs::Permissions::from_mode(0o500)).unwrap();
     finish_restore(&place.paths);
     let outcome = restore::outcome();
-    fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
-    if matches!(outcome, Some(restore::Outcome::Failed(_))) {
-        assert_eq!(place.read(SETTINGS).unwrap(), "现有设置", "先前移走的设置已移回");
+    if let Some(restore::Outcome::Failed(_, left)) = outcome {
+        assert_eq!((place.read(SETTINGS).unwrap().as_str(), left), ("现有设置", None), "先前移走的设置已移回");
         assert!(!place.pending().exists() && place.previous().is_empty() && !place.paths.data.join("restore-unconfirmed").exists());
+        // 上次换到一半，已有原来的文件移到该文件夹，这一次又失败：须告知其所在
+        let label = "恢复前 2026-12-01 000000";
+        fs::create_dir(place.paths.data.join(label)).unwrap();
+        fs::write(place.paths.data.join(label).join(HISTORY), "旧记录").unwrap();
+        vault.prepare(&vault.list().unwrap()[0], EVERYTHING, &place.pending(), |_| ()).unwrap();
+        fs::write(place.pending().join("label"), label).unwrap();
+        finish_restore(&place.paths);
+        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
+        let Some(restore::Outcome::Failed(reason, left)) = restore::outcome() else { panic!("没有失败") };
+        assert_eq!(left.as_deref(), Some(label));
+        assert!(Report::RestoreFailed(reason, left).text().contains(label));
     } else {
+        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
         // 以管理员运行，或文件系统不作此限制
         eprintln!("此处不受限制，没有核对");
         assert_eq!(outcome, Some(restore::Outcome::Restored));

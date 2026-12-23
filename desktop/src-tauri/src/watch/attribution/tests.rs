@@ -319,6 +319,44 @@ fn applications_are_not_commands() {
     assert_eq!(s.commands()[3..], [(271, true)]);
 }
 
+/// 由命令打开、供用户使用的图形应用：其中可能有未保存的内容，只计入、不干预，连同其下级；窗口出现之后、隐藏之后都是如此
+#[test]
+fn windows_are_not_commands() {
+    let mut s = Scene::new();
+    s.command(200);
+    s.add(201, Some(200), "blender", |process| process.environment = marks("s"));
+    s.add(202, Some(201), "python3", |process| process.environment = marks("s"));
+    s.add(203, Some(200), "node", |_| {});
+    assert_eq!(s.commands(), [(100, false), (200, true), (201, true), (202, true), (203, true)], "窗口尚未出现");
+    s.change(201, |process| process.windowed = true);
+    let expected = [(100, false), (200, true), (201, false), (202, false), (203, true)];
+    assert_eq!(s.commands(), expected);
+    s.change(201, |process| process.windowed = false);
+    assert_eq!(s.commands(), expected, "窗口隐藏之后");
+    // 命令退出、应用也退出之后，其下级仍不算
+    s.remove(200);
+    assert_eq!(s.commands(), [(100, false), (201, false), (202, false), (203, true)]);
+    s.remove(201);
+    assert_eq!(s.commands(), [(100, false), (202, false), (203, true)]);
+    // 首次采样时命令已经退出，只有环境变量中的标记
+    s.add(210, None, "gimp", |process| (process.environment, process.info.group, process.windowed) = (marks("s"), Some(210), true));
+    assert_eq!(s.fresh().commands(), [(100, false), (202, true), (210, false)]);
+
+    // 会话所在的终端也有窗口，不影响其中的命令；由测试工具驱动的浏览器仍为命令
+    let mut s = Scene::new();
+    for pid in [11, 12, 100] {
+        s.change(pid, |process| process.windowed = true);
+    }
+    s.command(200);
+    s.add(270, Some(200), "chrome", |process| (process.arguments, process.windowed) = (words("/opt/chrome --remote-debugging-pipe"), true));
+    s.add(271, Some(270), "chrome", |process| process.arguments = words("/opt/chrome --type=renderer"));
+    assert_eq!(s.commands(), [(100, false), (200, true), (270, true), (271, true)]);
+    // 无从得知时一律视为有窗口
+    s.add(280, Some(200), "node", |_| {});
+    *s.machine.knows_windows.lock().unwrap() = false;
+    assert_eq!(s.commands()[1..], [(200, false), (270, false), (271, false), (280, false)]);
+}
+
 /// 在应用之中启动的会话：其命令与会话属于同一应用
 #[test]
 fn sessions_inside_applications() {

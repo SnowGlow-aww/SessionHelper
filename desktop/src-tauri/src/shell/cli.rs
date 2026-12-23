@@ -3,7 +3,7 @@
 use super::{instance, request, shot};
 use crate::context::Reply;
 use crate::contract::{Language, Session};
-use crate::files::Paths;
+use crate::files::{self, Paths};
 use crate::settings::Store;
 use crate::sources::Scanner;
 use crate::usage::Usage;
@@ -47,6 +47,23 @@ impl Options {
         options.demo |= options.shot.is_some();
         options
     }
+}
+
+/// 本应用的参数。由链接启动的，只留下链接：Windows 把链接原样写进命令行，其中的引号会使其后的文字成为另外的参数，
+/// 而任何程序都能打开这样的链接
+pub fn arguments(given: impl Iterator<Item = String>) -> Vec<String> {
+    let mut given: Vec<String> = given.collect();
+    if let Some(at) = given.iter().skip(1).position(|argument| is_link(argument)) {
+        given.swap(1, at + 1);
+        given.truncate(2);
+    }
+    given
+}
+
+/// 协议的名称不分大小写
+pub fn is_link(argument: &str) -> bool {
+    const SCHEME: &str = "sessionshelper:";
+    argument.get(..SCHEME.len()).is_some_and(|start| start.eq_ignore_ascii_case(SCHEME))
 }
 
 /// 只处理一件事便退出的命令，返回退出码；不是这样的命令时为 `None`
@@ -257,17 +274,22 @@ fn add_phone(folder: &Path, minutes: u32) -> i32 {
     }
 }
 
+/// 二维码与说明中有登记所用的口令，因此只有本用户可以读取
 fn save(folder: &Path, answer: &request::Answer) -> std::io::Result<()> {
     use base64::prelude::{Engine, BASE64_STANDARD};
-    std::fs::create_dir_all(folder)?;
+    #[allow(unused_mut)]
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.recursive(true).create(folder)?;
     let certificate = BASE64_STANDARD.decode(&answer.certificate).unwrap_or_default();
     if !certificate.is_empty() {
-        std::fs::write(folder.join("Sessions Helper.cer"), certificate)?;
+        files::replace(&folder.join("Sessions Helper.cer"), &certificate)?;
     }
-    std::fs::write(folder.join(t!("添加手机.html")), request::card(answer))?;
+    files::replace(&folder.join(t!("添加手机.html")), request::card(answer).as_bytes())?;
     for (code, name) in [(&answer.download, t!("1 下载证书.png")), (&answer.pairing, t!("2 登记通行密钥.png"))] {
         if let Some(image) = code.as_ref().and_then(request::png) {
-            std::fs::write(folder.join(name), image)?;
+            files::replace(&folder.join(name), &image)?;
         }
     }
     Ok(())
@@ -290,7 +312,39 @@ mod tests {
     use super::*;
 
     fn arguments(text: &str) -> Vec<String> {
-        std::iter::once("sessions-helper").chain(text.split_whitespace()).map(String::from).collect()
+        super::arguments(std::iter::once("sessions-helper").chain(text.split_whitespace()).map(String::from))
+    }
+
+    /// 链接中的引号夹带的命令一概不执行
+    #[test]
+    fn links_carry_no_commands() {
+        for text in ["sessionshelper:x --version", "SessionsHelper://0123 --add-phone /tmp/x", "--version sessionshelper:x", "sessionshelper:x --shot /tmp/x --demo"] {
+            let given = arguments(text);
+            assert!(given.len() == 2 && is_link(&given[1]), "{given:?}");
+            assert_eq!((run(&given), Options::parse(given.iter().cloned())), (None, Options::default()), "{text}");
+        }
+        assert_eq!(arguments("--demo --background").len(), 3);
+        assert!(!is_link("会话") && !is_link("sessionshelper"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn pairing_codes_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("sessions-helper-phone-{}", uuid::Uuid::new_v4()));
+        let code = crate::contract::QrCode { text: "https://x/#0123".into(), size: 21, path: "M0 0h1v1z".into() };
+        let answer = request::Answer { pairing: Some(code.clone()), download: Some(code), certificate: "AAAA".into(), ..Default::default() };
+        let folder = base.join("里层");
+        // 先前留下的同名文件，其权限不沿用
+        std::fs::create_dir_all(&base).unwrap();
+        for _ in 0..2 {
+            save(&folder, &answer).unwrap();
+            let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            let files: Vec<PathBuf> = std::fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().path()).collect();
+            assert!(files.len() == 4 && mode(&folder) == 0o700 && files.iter().all(|path| mode(path) == 0o600), "{files:?}");
+            files.iter().for_each(|path| std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap());
+        }
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

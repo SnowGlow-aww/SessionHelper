@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import user from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { useState } from "react";
 import { beforeAll, expect, it, vi } from "vitest";
 import { start } from "@/app/store";
-import { Button, DataTable, Dialog, HelpTip, Menu, NumberField, Pager, Popover, PrimaryButton, SearchField, Segments, Switch, ToolIcon, type Order } from ".";
+import { Button, DataTable, Dialog, HelpTip, Menu, NumberField, Page, Pager, Popover, PrimaryButton, SearchField, Segments, Switch, ToolIcon, type Order } from ".";
 
 vi.hoisted(() => history.replaceState(null, "", "?window=main&platform=windows"));
 beforeAll(async () => { await start(); });
@@ -125,6 +126,50 @@ it("数值在连续增减时不被送来的旧值打断", () => {
     rerender(field(20));
     expect(box).toHaveProperty("value", "20");
   } finally { vi.useRealTimers(); }
+});
+
+it("数值由正在键入的数增减，不丢弃", () => {
+  vi.useFakeTimers();
+  try {
+    const change = vi.fn();
+    render(<NumberField label="浓度" value={45} min={0} max={100} step={5} unit="%" onChange={change} />);
+    const box = screen.getByRole("spinbutton"), type = (value: string) => fireEvent.change(box, { target: { value } });
+    type("30");
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    expect(box).toHaveProperty("value", "35");
+    type("60");
+    fireEvent.pointerDown(document.querySelector(".ui-steps button")!);
+    fireEvent.pointerUp(document.querySelector(".ui-steps button")!);
+    fireEvent.blur(box);
+    expect(box).toHaveProperty("value", "65");
+    type("不是数");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box).toHaveProperty("value", "60");
+    act(() => vi.advanceTimersByTime(300));
+    expect(change.mock.calls).toEqual([[60]]);
+  } finally { vi.useRealTimers(); }
+});
+
+it("翻到末页的按钮留住焦点而不再执行，移开后停用", async () => {
+  const turned = vi.fn(), hand = user.setup();
+  function Probe() { const [page, set] = useState(0); return <Pager total={60} unit="条" page={page} size={20} sizes={[20]} onPage={(next) => { turned(next); set(next); }} onSize={vi.fn()} />; }
+  render(<Probe />);
+  const next = screen.getByRole("button", { name: "下一页" }) as HTMLButtonElement;
+  next.focus();
+  await hand.keyboard("{Enter}{Enter}{Enter}{Enter}");
+  expect([turned.mock.calls, document.activeElement === next, next.getAttribute("aria-disabled"), next.disabled]).toEqual([[[1], [2]], true, "true", false]);
+  await hand.tab({ shift: true });
+  expect([next.disabled, document.activeElement?.getAttribute("aria-label")]).toEqual([true, "上一页"]);
+});
+
+it("渐隐的位置与玻璃停用时的底板", () => {
+  const parts = readFileSync("src/styles/parts.css", "utf8");
+  render(<Page title="页面" tools={<button>同步</button>}>内容</Page>);
+  const page = document.querySelector<HTMLElement>(".ui-page")!;
+  expect(["--fade-from", "--fade-by", "--fade-to"].map((name) => page.style.getPropertyValue(name))).toEqual(["-30px", "-14px", "2px"]);
+  // 玻璃取图时认不出 calc()
+  expect(/mask-image: ([^;]+);/.exec(parts)?.[1]).not.toContain("calc(");
+  expect(parts).toContain(".glass-off {");
 });
 
 it("单色图标以文字的颜色重画，其余照原样", () => {

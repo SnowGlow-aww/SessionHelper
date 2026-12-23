@@ -60,12 +60,12 @@ impl Store {
         clamp(&mut next.app);
         clamp_usage(&mut next.usage);
         next.language = resolve(next.app.appearance.language, &self.preferred.lock().unwrap());
-        let language = next.language;
+        // 须先于通知：订阅者随即以应用的语言写出文字
+        if self.path.is_some() || !cfg!(test) {
+            i18n::set_application(next.language);
+        }
         if !self.state.set(next) {
             return Ok(());
-        }
-        if self.path.is_some() || !cfg!(test) {
-            i18n::set_application(language);
         }
         let Some(path) = &self.path else { return Ok(()) };
         files::replace(path, self.export().as_bytes()).map_err(|error| ErrorInfo::new(ErrorCode::Io, t!("设置未能保存：{0}", error)))
@@ -88,7 +88,7 @@ impl Store {
 
     /// 导入，返回没有照搬的项。不是设置文件时为 `None`，不作更改。
     pub fn import(&self, data: &[u8], home: &Path) -> Option<Reply<Vec<String>>> {
-        let file: Value = serde_json::from_slice(data).ok()?;
+        let file = files::json(data)?;
         let (mut app, usage) = read(&file)?;
         let mut notes = vec![];
         let missing = |folder: &str| !folder.is_empty() && !{ let path = files::expand(folder, home); path.is_absolute() && path.is_dir() };

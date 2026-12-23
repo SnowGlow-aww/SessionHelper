@@ -52,6 +52,8 @@ Kept in `%LOCALAPPDATA%\org.sessionshelper.desktop\data` on Windows and `~/.loca
 
 When you restore a backup, your previous data moves to a folder there whose name begins with “恢复前” (“before restore”). Delete it once you no longer need it.
 
+Warnings and errors are written to `log.txt` there to help with troubleshooting. It contains file paths, so check it before sharing.
+
 ## Build from source
 
 You need [Rust](https://rustup.rs) 1.94 or later and Node.js 24.15 or later; also the C++ build tools for Visual Studio on Windows, or `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, and `patchelf` on Linux.

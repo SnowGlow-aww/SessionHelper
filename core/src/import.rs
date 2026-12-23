@@ -356,6 +356,7 @@ pub(crate) fn import_cc_switch(
 
     // cc-switch 的自定义价格除了价格表，还记在同目录的 model-pricing.json
     let keep_pricing = crate::services::model_pricing::overridden_model_ids()?;
+    crate::database::refresh_time_zone();
     let result = {
         let mut conn = lock_conn!(db.conn);
         conn.execute(

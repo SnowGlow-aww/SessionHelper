@@ -85,7 +85,7 @@ gtk = "0.19"
 ksni = { version = "0.3.9", features = ["ayatana"] }
 # 与 ksni、single-instance、opener 共用 5.x；6.x 会另编译一份
 zbus = { version = "5.19", default-features = false, features = ["tokio"] }
-rustix = { version = "1.1.7", features = ["process", "fs", "time"] }
+rustix = { version = "1.1.7", features = ["process", "fs", "time", "net"] }
 libloading = "0.9.1"
 nvml-wrapper = "0.13.0"
 

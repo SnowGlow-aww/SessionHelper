@@ -412,6 +412,34 @@ fn guards_are_confirmed() {
     }
 }
 
+// MARK: 窗口
+
+#[test]
+#[ignore = "由下一项启动，充当有窗口的程序"]
+fn as_window() {
+    let _display = std::os::unix::net::UnixStream::connect(std::env::var_os("SESSIONS_HELPER_DISPLAY").unwrap()).unwrap();
+    println!("\nconnected");
+    std::io::stdout().flush().unwrap();
+    let _ = std::io::stdin().read_line(&mut String::new());
+}
+
+/// 与显示服务相连的进程由内核的套接字清单得知。此处以普通的套接字代替显示服务
+#[test]
+fn windows_are_found() {
+    let folder = folder("display");
+    let path = folder.join("display");
+    let server = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap()).args(helper("as_window")).env("SESSIONS_HELPER_DISPLAY", &path).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok);
+    let child = Running(child);
+    let (_accepted, _) = server.accept().unwrap();
+    assert!(lines.any(|line| line == "connected"));
+    let name = path.to_string_lossy().into_owned().into_bytes();
+    let proc = Proc::new("/proc".into(), linux::proc::Outside { displays: Box::new(move || linux::connected(|found| found == name)), ..linux::outside() });
+    assert_eq!(proc.windowed(), Some(std::collections::HashSet::from([child.0.id()])));
+    assert!(linux::processes().windowed().is_some(), "内核应能列出套接字");
+}
+
 // MARK: 退出与系统的状况
 
 #[test]

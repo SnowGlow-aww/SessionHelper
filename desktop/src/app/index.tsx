@@ -1,5 +1,5 @@
 // 状态与设置清单的绘制，见 DESIGN.md 第 2.4、2.5、6.4 节。
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { call, failure, type Form, type FormItem, type FormSlot, type FormValue } from "@/api";
 import { t } from "@/i18n";
 import { Button, Chip, ColorField, controlWidth, DecimalField, Group, Icon, Loading, NamesField, Notice, NumberField, QuietButton, Row, Segments, Select, Switch, TextField, TimeField, ToolIcon, useSettled } from "@/ui";
@@ -17,36 +17,41 @@ type Item<K extends FormItem["kind"]> = Extract<FormItem, { kind: K }>;
  * 已改而尚未由清单送回的值（ahead）先行显示，取数之后才改的不因较早的清单送到而撤去；写入失败时撤回，各控件随 attempt 重建，回到原来的值
  */
 export function FormView({ section, slots = {}, lead, tail }: { section: string; slots?: Partial<Record<FormSlot, ReactNode>>; lead?: ReactNode; tail?: ReactNode }) {
-  const { revision } = useSettings(), [form, setForm] = useState<Form | null>(null), [problem, setProblem] = useState("");
+  // 失败的原因写在出错的那一项之下，读取清单失败的（没有 path）写在最前
+  const { revision } = useSettings(), [form, setForm] = useState<Form | null>(null), [problem, setProblem] = useState<{ path?: string; text: string } | null>(null);
   const [ahead, setAhead] = useState<Record<string, { value: FormValue; turn: number }>>({}), [attempt, setAttempt] = useState(0), turn = useRef(0);
   useEffect(() => {
     const own = ++turn.current;
-    call("settings_form", { section }).then((next) => { if (own === turn.current) { setForm(next); setAhead((old) => Object.fromEntries(Object.entries(old).filter(([, item]) => item.turn >= own))); } }, (error: unknown) => { if (own === turn.current) setProblem(failure(error).message); });
+    call("settings_form", { section }).then((next) => { if (own === turn.current) { setForm(next); setAhead((old) => Object.fromEntries(Object.entries(old).filter(([, item]) => item.turn >= own))); } }, (error: unknown) => { if (own === turn.current) setProblem({ text: failure(error).message }); });
   }, [section, revision]);
 
   const change = useCallback((path: string, value: FormValue) => {
-    setProblem("");
+    setProblem(null);
     setAhead((old) => ({ ...old, [path]: { value, turn: turn.current } }));
     call("settings_change", { path, value }).catch((error: unknown) => {
-      setProblem(failure(error).message);
+      setProblem({ path, text: failure(error).message });
       setAhead(({ [path]: _, ...rest }) => rest);
       setAttempt((old) => old + 1);
     });
   }, []);
-  const choose = useCallback((path: string) => { setProblem(""); call("settings_choose", { path }).catch((error: unknown) => setProblem(failure(error).message)); }, []);
+  const choose = useCallback((path: string) => { setProblem(null); call("settings_choose", { path }).catch((error: unknown) => setProblem({ path, text: failure(error).message })); }, []);
 
   if (!form && !problem) return <Loading />;
   return (
     <div className="ui-form">
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {problem && !problem.path && <Notice tone="error">{problem.text}</Notice>}
       {lead}
       {form?.sections[0]?.groups.map((group, index) => {
         const items = group.items.filter((item) => item.kind !== "slot" || slots[item.slot] != null);
         if (!items.length) return null;
         return (
           <Group key={index} title={group.title} note={group.note}>
-            {items.map((item, row) => (item.kind === "slot" ? <Slot key={item.slot}>{slots[item.slot]}</Slot>
-              : <FormRow key={`${item.path || row}#${attempt}`} item={item.path in ahead ? { ...item, value: ahead[item.path]!.value } : item} change={(value) => change(item.path, value)} choose={() => choose(item.path)} />))}
+            {items.map((item, row) => (item.kind === "slot" ? <Slot key={item.slot}>{slots[item.slot]}</Slot> : (
+              <Fragment key={item.path || row}>
+                <FormRow key={attempt} item={item.path in ahead ? { ...item, value: ahead[item.path]!.value } : item} change={(value) => change(item.path, value)} choose={() => choose(item.path)} />
+                {problem?.path === item.path && <div className="ui-problem"><Notice tone="error">{problem.text}</Notice></div>}
+              </Fragment>
+            )))}
           </Group>
         );
       })}
@@ -71,7 +76,9 @@ function FormRow({ item, change, choose }: Use<FormItem["kind"]>) {
     case "names": return row(<NamesField {...common} value={Array.isArray(item.value) ? item.value : []} onChange={change} />, true);
     case "choice":
       if (item.path === "appearance.mode") return row(<Segments label={item.title} items={item.options.map((option) => ({ value: option.value, title: option.title }))} value={String(item.value)} onChange={change} />);
-      return row(<>{item.path.endsWith("Sound") && <Listen sound={String(item.value)} />}<Select {...common} width={width} value={String(item.value)} options={item.options} onChange={change} /></>);
+      return row(item.path.endsWith("Sound")
+        ? <span className="ui-pair"><Listen sound={String(item.value)} /><Select {...common} width={width} value={String(item.value)} options={item.options} onChange={change} /></span>
+        : <Select {...common} width={width} value={String(item.value)} options={item.options} onChange={change} />);
     case "order": return item.maximum === undefined ? <OrderRows item={item} change={change} /> : row(<Chosen item={item} change={change} />);
     case "color": return row(<>{item.value !== null && <Button disabled={!item.enabled} onClick={() => change(null)}>{t("使用主题自带的颜色")}</Button>}<ColorField {...common} value={typeof item.value === "string" ? item.value : item.fallback} onChange={change} /></>);
     case "theme": return <Themes item={item} change={change} />;

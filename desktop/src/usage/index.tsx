@@ -49,6 +49,11 @@ export function UsagePage({ filter: { app, session }, onFilter, onOpen }: { filt
       {(apps.length > 1 || app) && (
         <Segments floating label={t("工具")} items={[{ value: "", title: t("全部") }, ...apps.map((item) => ({ value: item.app, title: item.name, icon: <ToolIcon app={item.app} />, iconOnly: true }))]} value={app ?? ""} onChange={(next) => onFilter({ app: next || null, session: null })} />
       )}
+    </>
+  );
+  // 与标题同在一行，不随其余控件折行
+  const tools = (
+    <>
       <GlassButton icon={<Glyph name="refresh" size={1.2} />} label={t("立即同步")} busy={status.syncing} disabled={!status.available} onClick={sync}><span className="u-ago">{status.syncing ? t("正在同步") : <Ago at={status.lastSync} missing={t("同步")} />}</span></GlassButton>
       <GlassButton icon={<Glyph name="usageSettings" size={1.3} />} label={t("用量设置")} onClick={() => onOpen("usageSettings")} />
     </>
@@ -59,7 +64,7 @@ export function UsagePage({ filter: { app, session }, onFilter, onOpen }: { filt
   // 会话较多时才提供搜索
   const searches = listing === "sessions" && (report?.sessions.length ?? 0) > 12;
   return (
-    <Page title={t("用量统计")} bar={bar}>
+    <Page title={t("用量统计")} bar={bar} tools={tools}>
       <div className="u-page">
         {[...new Set([problem, status.problem, failed?.message].filter((text) => !!text))].map((text) => <Notice key={text} tone="warning">{text}</Notice>)}
         {!report ? !failed && <Reading>{status.firstScan ? t("正在首次扫描会话日志，可能需要一两分钟…") : undefined}</Reading> : (

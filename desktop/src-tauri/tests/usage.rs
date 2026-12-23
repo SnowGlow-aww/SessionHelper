@@ -214,6 +214,23 @@ fn the_same_database_gives_the_same_figures() {
     assert!(rebuilt.imported == 0 && all(Some("codex")).totals.requests < before, "没有日志的历史不能重新导入");
     assert!(paths.data.join("backups").read_dir().unwrap().count() == 1);
     assert_eq!(block_on(usage.import_cc_switch()).unwrap_err().code, ErrorCode::Internal, "没有 CC Switch 的数据库");
+
+    // 切换语言：通知订阅者时，应用的语言已经更新，否则由此写出的文字会停留在原来的语言
+    settings.update(|_, usage| usage.today_items = vec![TodayItem::Requests]).unwrap();
+    let mut late = 0;
+    for turn in 0..2000 {
+        let next = if turn % 2 == 0 { Language::English } else { Language::Chinese };
+        let watcher = std::thread::spawn({ let settings = settings.clone(); move || { while settings.get().language != next { std::hint::spin_loop(); } i18n::application() } });
+        settings.update(|app, _| app.appearance.language = if turn % 2 == 0 { LanguageChoice::English } else { LanguageChoice::Chinese }).unwrap();
+        late += usize::from(watcher.join().unwrap() != next);
+    }
+    assert_eq!(late, 0);
+    settings.update(|app, _| app.appearance.language = LanguageChoice::English).unwrap();
+    for _ in 0..1000 {
+        if status().today[0].ends_with("requests") { break; }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(status().today[0].ends_with("requests"), "{:?}", status().today);
     drop(usage);
     let _ = std::fs::remove_dir_all(home);
 }

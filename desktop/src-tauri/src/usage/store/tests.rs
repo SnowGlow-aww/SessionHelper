@@ -649,6 +649,22 @@ fn demo_equals_the_fixtures() {
     }
 }
 
+/// 用量中列出的会话多半已经关闭，同样能够打开；没有链接的除外
+#[test]
+fn closed_sessions_can_be_opened() {
+    let home = std::env::temp_dir().join(format!("sessions-helper-links-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(home.join(".codex")).unwrap();
+    std::fs::write(home.join(".codex/session_index.jsonl"), "{\"id\":\"t1\",\"thread_name\":\"甲\"}\n").unwrap();
+    let bench = Bench::at(usage_defaults(), json!({}), Paths { home: home.clone(), ..Paths::demo() });
+    let link = |id: &str| block_on(bench.usage.session_link(id.into()));
+    // 本机另设了 Codex 的文件夹时，不在此处
+    if std::env::var_os("CODEX_HOME").is_none() {
+        assert_eq!(link("t1").as_deref(), Some("codex://threads/t1"));
+    }
+    assert_eq!(link("t2"), None);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
 #[test]
 fn without_a_database() {
     let settings = Arc::new(Store::memory(defaults(), usage_defaults()));

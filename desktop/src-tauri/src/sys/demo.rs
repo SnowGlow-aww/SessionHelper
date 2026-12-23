@@ -19,6 +19,7 @@ pub struct FakeProcess {
     pub application: Read<String>,
     pub writable: Read<Vec<PathBuf>>,
     pub listening: bool,
+    pub windowed: bool,
     pub gpu: f64,
     /// 请求退出后仍不退出，须强制结束
     pub stubborn: bool,
@@ -49,6 +50,7 @@ impl FakeProcess {
             application: Read::Missing,
             writable: Read::Missing,
             listening: false,
+            windowed: false,
             gpu: 0.0,
             stubborn: false,
         }
@@ -60,8 +62,9 @@ pub struct Machine {
     pub processes: Mutex<Vec<FakeProcess>>,
     /// 各文件的持有者
     pub holders: Mutex<HashMap<PathBuf, Vec<ProcessKey>>>,
-    /// 以下两项为假时，相应的方法返回 `None`
+    /// 以下三项为假时，相应的方法返回 `None`
     pub knows_listening: Mutex<bool>,
+    pub knows_windows: Mutex<bool>,
     pub knows_gpu: Mutex<bool>,
     pub abilities: Mutex<ControlAbilities>,
     pub load: Mutex<Load>,
@@ -84,6 +87,7 @@ impl Machine {
             processes: Mutex::default(),
             holders: Mutex::default(),
             knows_listening: Mutex::new(true),
+            knows_windows: Mutex::new(true),
             knows_gpu: Mutex::new(true),
             abilities: Mutex::new(ControlAbilities { pause: true, intervene: true, graceful: true }),
             load: Mutex::new(Load { memory: 64 << 30, available: 40 << 30, swap: 0, percent: 38, level: PressureLevel::Normal }),
@@ -161,6 +165,9 @@ impl Processes for Machine {
     }
     fn listening(&self) -> Option<HashSet<u32>> {
         self.knows_listening.lock().unwrap().then(|| self.processes.lock().unwrap().iter().filter(|process| process.listening).map(|process| process.info.key.pid).collect())
+    }
+    fn windowed(&self) -> Option<HashSet<u32>> {
+        self.knows_windows.lock().unwrap().then(|| self.processes.lock().unwrap().iter().filter(|process| process.windowed).map(|process| process.info.key.pid).collect())
     }
     fn gpu(&self) -> Option<HashMap<u32, f64>> {
         self.knows_gpu.lock().unwrap().then(|| self.processes.lock().unwrap().iter().map(|process| (process.info.key.pid, process.gpu)).collect())

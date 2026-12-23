@@ -30,6 +30,8 @@ pub struct Outside {
     pub domain: Option<String>,
     /// 显卡驱动是否写出占用；只在没有进程打开着显卡、因而无从得知时询问一次
     pub counters: Box<dyn Fn() -> bool + Send + Sync>,
+    /// 与桌面的显示服务相连的套接字；无法得知时为 `None`
+    pub displays: Box<dyn Fn() -> Option<HashSet<u64>> + Send + Sync>,
     pub nvidia: Option<Box<dyn Nvidia>>,
 }
 
@@ -61,7 +63,7 @@ struct Origins {
 struct Files {
     at: Option<Instant>,
     sockets: HashMap<u64, Vec<u32>>,
-    /// 正在监听而找不到持有者的，例如属于无权查看的进程
+    /// 找过而没有持有者的，例如属于无权查看的进程；不因此反复查看
     unknown: HashSet<u64>,
     cards: Vec<(u32, Vec<PathBuf>)>,
     nvidia: HashSet<u32>,
@@ -183,7 +185,7 @@ impl Proc {
         if !wanted && files.at.is_some_and(|at| now.duration_since(at) < FILES_LAST) {
             return;
         }
-        let mut found = Files { at: Some(now), ..Files::default() };
+        let mut found = Files { at: Some(now), unknown: if wanted { std::mem::take(&mut files.unknown) } else { HashSet::new() }, ..Files::default() };
         self.each_file(|pid, file, target| {
             let target = target.as_os_str().as_bytes();
             if let Some(inode) = target.strip_prefix(b"socket:[").and_then(|rest| std::str::from_utf8(rest.strip_suffix(b"]")?).ok()?.parse().ok()) {
@@ -203,6 +205,19 @@ impl Proc {
         // 同一客户由多个进程共用时，计入最先建立的一个
         found.cards.sort_by_key(|(pid, _)| *pid);
         *files = found;
+    }
+
+    /// 各套接字的持有者。其中有没有见过的，立即重新查看
+    fn owners(&self, inodes: &HashSet<u64>) -> HashSet<u32> {
+        if inodes.is_empty() {
+            return HashSet::new();
+        }
+        let (now, mut files) = (Instant::now(), self.files.lock().unwrap());
+        let fresh = inodes.iter().any(|inode| !files.sockets.contains_key(inode) && !files.unknown.contains(inode));
+        self.refresh(&mut files, now, fresh);
+        let missing: Vec<u64> = inodes.iter().filter(|inode| !files.sockets.contains_key(inode)).copied().collect();
+        files.unknown.extend(missing);
+        inodes.iter().filter_map(|inode| files.sockets.get(inode)).flatten().copied().collect()
     }
 
     /// 正在监听的套接字；无法读取时为 `None`
@@ -372,16 +387,11 @@ impl Processes for Proc {
     }
 
     fn listening(&self) -> Option<HashSet<u32>> {
-        let open = self.listeners()?;
-        if open.is_empty() {
-            return Some(HashSet::new());
-        }
-        let (now, mut files) = (Instant::now(), self.files.lock().unwrap());
-        // 有新开始监听的，立即重新查看
-        let fresh = open.iter().any(|inode| !files.sockets.contains_key(inode) && !files.unknown.contains(inode));
-        self.refresh(&mut files, now, fresh);
-        files.unknown = open.iter().filter(|inode| !files.sockets.contains_key(inode)).copied().collect();
-        Some(open.iter().filter_map(|inode| files.sockets.get(inode)).flatten().copied().collect())
+        Some(self.owners(&self.listeners()?))
+    }
+
+    fn windowed(&self) -> Option<HashSet<u32>> {
+        Some(self.owners(&(self.outside.displays)()?))
     }
 
     fn gpu(&self) -> Option<HashMap<u32, f64>> {

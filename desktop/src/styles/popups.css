@@ -1,6 +1,8 @@
 /* 浮层与对话框。玻璃停用时为实底，画出后由组件盖过底色与边框 */
 
 .ui-popover, .ui-list, .ui-dialog { --under: var(--surface); --bar: 0px; color: var(--text); outline: none; margin: 0; padding: 0; border: 0; overflow: visible; }
+/* 窗口中此处余下的高度。UI SDK 写在浮层上的变量不传给其中的元素，因此另取一名 */
+.ui-popover, .ui-list { --room: var(--available-height, 100vh); }
 /* 没有玻璃，以及玻璃画出之前 */
 :is(.ui-popover, .ui-list, .ui-dialog):not([data-glass-popup]) { background: var(--surface); border: 1px solid var(--hairline); box-shadow: 0 10px 34px rgb(0 0 0 / 0.16), 0 2px 8px rgb(0 0 0 / 0.07); }
 :root[data-theme="dark"] :is(.ui-popover, .ui-list, .ui-dialog):not([data-glass-popup]) { background: color-mix(in srgb, var(--text) 5%, var(--surface)); border-color: color-mix(in srgb, var(--text) 14%, transparent); box-shadow: 0 14px 40px rgb(0 0 0 / 0.42); }
@@ -12,7 +14,7 @@
 [data-fades][data-ending-style] { opacity: 0; scale: 0.97; transition-duration: 0.11s; }
 
 .ui-popover { border-radius: min(calc(var(--corner) + 2px), 26px); max-width: calc(100vw - 16px); font-size: var(--f12); }
-.ui-popover-body { padding: 14px 16px; display: grid; gap: 6px; max-height: min(70vh, var(--available-height, 70vh)); overflow: auto; }
+.ui-popover-body { padding: 14px 16px; display: grid; gap: 6px; max-height: min(70vh, var(--room)); overflow: auto; }
 .ui-popover-title { font-size: var(--f13); font-weight: 600; }
 .ui-prose { line-height: 1.5; user-select: text; -webkit-user-select: text; }
 .ui-help { color: var(--tertiary); }
@@ -20,7 +22,7 @@
 .ui-bare:hover .ui-help, .ui-bare[data-open] .ui-help { color: var(--text); }
 
 .ui-list { border-radius: min(calc(var(--corner) * 0.55 + 6px), 20px); font-size: var(--f12); min-width: max(7em, var(--anchor-width, 0px)); max-width: calc(100vw - 16px); }
-.ui-list-scroll { padding: 5px; max-height: min(60vh, var(--available-height, 60vh)); overflow: hidden auto; overscroll-behavior: contain; display: grid; align-content: start; }
+.ui-list-scroll { padding: 5px; max-height: min(60vh, var(--room)); overflow: hidden auto; overscroll-behavior: contain; display: grid; align-content: start; }
 .ui-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: round(26px * var(--scale), 1px); padding: 4px 10px; border-radius: min(calc(var(--corner) * 0.55 + 1px), 15px); outline: none; white-space: nowrap; }
 .ui-item > :first-child { overflow: hidden; text-overflow: ellipsis; }
 .ui-item small { display: block; font-size: var(--f11); color: var(--secondary); white-space: normal; max-width: 22em; }

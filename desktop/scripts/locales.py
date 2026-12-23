@@ -74,7 +74,8 @@ def literals(source):
 
 
 def jsx(source):
-    """标签之间直接写出的文字"""
+    """标签之间直接写出的文字。注释换为空白，位置不变"""
+    source = re.sub(r"(?m)(?:^|(?<=\s))//.*$|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m[0]), source)
     return [(m.start(1), m[1]) for m in re.finditer(r">([^<>{}]*[\u3400-\u9fff][^<>{}]*)<", source)]
 
 

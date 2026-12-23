@@ -85,6 +85,8 @@ pub trait Processes: Send + Sync {
     fn holders(&self, files: &[PathBuf]) -> HashMap<PathBuf, Vec<ProcessKey>>;
     /// 正在监听 TCP 端口的进程；None 为无法得知，此时一律视为正在监听
     fn listening(&self) -> Option<HashSet<u32>>;
+    /// 正在显示窗口的进程：Windows 为拥有可见的顶层窗口的，Linux 为与桌面的显示服务相连的；None 为无法得知，此时一律视为正在显示
+    fn windowed(&self) -> Option<HashSet<u32>>;
     /// 自上次调用以来各进程的 GPU 占用（百分比，取最忙的引擎）；首次为空表，None 为本机无法取得
     fn gpu(&self) -> Option<HashMap<u32, f64>>;
     /// Claude Code 的记录与该进程是否为同一个；None 为记录中没有可用的内容，由调用方改以启动时间判断

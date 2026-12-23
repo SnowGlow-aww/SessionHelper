@@ -103,14 +103,18 @@
 .u-custom { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .u-ago { font-variant-numeric: tabular-nums; }
 
-/* 自定义起止时间 */
-.u-range { display: flex; flex-direction: column; gap: 8px; width: calc(238px * var(--scale)); font-size: var(--f12); }
+/* 自定义起止时间。窗口较矮时只有日历滚动，其余总在 */
+.ui-popover-body:has(> .u-range) { display: flex; max-height: var(--room); overflow: hidden; }
+.u-range { display: flex; flex-direction: column; gap: 8px; min-height: 0; width: calc(238px * var(--scale)); font-size: var(--f12); }
 .u-end { display: flex; align-items: center; gap: 8px; }
 .u-end > span { flex: 1; font-weight: 500; }
 .u-end[data-off] { opacity: .45; }
 .u-end button, .u-clock { height: calc(26px * var(--scale)); padding: 0 10px; border: 0; border-radius: var(--inner); background: var(--fill); color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .u-end button[aria-pressed="true"] { background: var(--selection); }
 .u-clock { width: calc(56px * var(--scale)); text-align: center; }
+.u-range > * { flex: none; }
+.u-range > .u-calendar { flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
+.u-calendar[data-more] { mask-image: linear-gradient(to top, transparent, #000 26px); }
 .u-month { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .u-month strong { font-weight: 600; }
 .u-days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }

@@ -36,6 +36,20 @@ macro_rules! lock_conn {
 // 导出宏供子模块使用
 pub(crate) use lock_conn;
 
+/// SQLite 的 'localtime' 由 C 库换算，而 Linux 与 Windows 的 C 库只在首次使用时读取系统时区。
+/// 运行期间更改时区后，会与 chrono 得出的起止不一致，因此以 'localtime' 分段之前先重新读取；macOS 的 C 库自行更新。
+pub(crate) fn refresh_time_zone() {
+    #[cfg(not(target_os = "macos"))]
+    {
+        extern "C" {
+            #[cfg_attr(windows, link_name = "_tzset")]
+            fn tzset();
+        }
+        // SAFETY: 没有参数，C 库在内部加锁；与 SQLite 链接的是同一个 C 库。
+        unsafe { tzset() }
+    }
+}
+
 /// 持锁的任务 panic 后 `Mutex` 会中毒，之后每次 `lock()` 都失败，只能重启进程。
 /// 这里取回锁内的值，清理成功后清除中毒标记照常返回；清理失败则保持中毒并报错。
 pub(crate) fn lock_recovering<T: RecoverPoisoned>(
@@ -231,6 +245,7 @@ impl Database {
 
     /// 取一条空闲的只读连接；都在用时轮流等待。
     pub(crate) fn read_conn(&self) -> Result<ReadConn<'_>, AppError> {
+        refresh_time_zone();
         if self.readers.is_empty() {
             return Ok(ReadConn {
                 conn: lock_recovering(&self.conn)?,

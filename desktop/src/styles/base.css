@@ -43,15 +43,20 @@ small { font-size: inherit; }
 }
 /* 高对比度模式：系统会去掉底色与阴影，以边框标出各部件；以颜色表示状态的改用系统的颜色 */
 @media (forced-colors: active) {
-  .ui-button, .ui-primary, .ui-float, .ui-field, .ui-select, .ui-search, .ui-segments, .ui-chip, .ui-badge, .ui-list, .ui-popover, .ui-dialog, .flow-uses > span { border: 1px solid CanvasText !important; }
+  .ui-button, .ui-primary, .ui-float, .glass-off, .ui-field, .ui-select, .ui-search, .ui-segments, .ui-chip, .ui-badge, .ui-list, .ui-popover, .ui-dialog, .flow-uses > span { border: 1px solid CanvasText !important; }
   .ui-thumb { background: Highlight !important; forced-color-adjust: none; }
   .ui-segment[data-checked], .ui-chip[aria-pressed="true"], .ui-item[data-highlighted] { color: HighlightText !important; forced-color-adjust: none; }
   .ui-chip[aria-pressed="true"], .ui-item[data-highlighted] { background: Highlight !important; }
   .ui-switch { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
   .ui-switch::before { background: CanvasText; }
-  .ui-switch:checked { background: Highlight; }
-  .ui-switch:checked::before { background: HighlightText; }
+  .ui-switch:checked { background: Highlight !important; }
+  .ui-switch:checked::before { background: HighlightText !important; }
+  .ui-segment[data-checked] small { color: HighlightText !important; }
   .ui-dot, .ui-well { forced-color-adjust: none; }
+  /* 主题的配色即其内容，照原样画出 */
+  .ui-theme-art { forced-color-adjust: none; }
+  .ui-theme-art::after { border-color: CanvasText !important; }
+  .ui-theme[aria-checked="true"] .ui-theme-art::after { border: 3px solid Highlight !important; }
   .uses i { forced-color-adjust: none; box-shadow: inset 0 0 0 1px GrayText; }
   .uses b { background: Highlight; }
   /* 以底色画出的细线 */

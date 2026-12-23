@@ -24,8 +24,10 @@ export function NumberField({ label, value, min, max, step, unit, zero, onChange
     if (pending.current) clearTimeout(pending.current);
     pending.current = setTimeout(flush, wait ? 260 : 0);
   };
-  const commit = () => { const text = draft?.trim(), next = Number(text); setDraft(null); if (text && Number.isFinite(next)) put(next, false); };
-  const nudge = (by: number) => { setDraft(null); put(latest.current + by * step, true); };
+  // 正在键入而尚未提交的数；不是数的为 null。增减由它算起
+  const text = draft?.trim(), typed = text && Number.isFinite(Number(text)) ? Number(text) : null;
+  const commit = () => { setDraft(null); if (typed !== null) put(typed, false); };
+  const nudge = (by: number) => { setDraft(null); put((typed ?? latest.current) + by * step, true); };
   const keys = (event: KeyboardEvent) => {
     const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key];
     if (by) { event.preventDefault(); nudge(by); } else if (event.key === "Enter") commit(); else if (event.key === "Escape" && draft !== null) { event.stopPropagation(); setDraft(null); }
@@ -36,7 +38,7 @@ export function NumberField({ label, value, min, max, step, unit, zero, onChange
       <input type="text" inputMode="numeric" role="spinbutton" aria-label={label} aria-valuenow={shown} aria-valuemin={min} aria-valuemax={max} aria-valuetext={shown === 0 && zero ? zero : `${shown} ${word}`.trim()} disabled={disabled}
         value={draft ?? String(shown)} onChange={(event) => setDraft(event.target.value)} onFocus={(event) => event.target.select()} onBlur={commit} onKeyDown={keys} />
       {word && <span className="ui-unit">{word}</span>}
-      <span className="ui-steps"><Arrow up disabled={disabled || shown >= max} press={() => nudge(1)} /><Arrow disabled={disabled || shown <= min} press={() => nudge(-1)} /></span>
+      <span className="ui-steps"><Arrow up disabled={disabled || (typed ?? shown) >= max} press={() => nudge(1)} /><Arrow disabled={disabled || (typed ?? shown) <= min} press={() => nudge(-1)} /></span>
     </span>
   );
 }

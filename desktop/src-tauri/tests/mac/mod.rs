@@ -162,6 +162,9 @@ impl Processes for Mac {
         let output = Command::new("/usr/sbin/lsof").args(["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-Fp", "-p", &pids]).output().ok()?;
         Some(String::from_utf8_lossy(&output.stdout).lines().filter_map(|line| line.strip_prefix('p')?.parse().ok()).collect())
     }
+    fn windowed(&self) -> Option<HashSet<u32>> {
+        Some(HashSet::new())
+    }
     fn gpu(&self) -> Option<HashMap<u32, f64>> {
         None
     }

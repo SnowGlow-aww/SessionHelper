@@ -645,6 +645,7 @@ struct GeneralSettings: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        navigation.notice = (try? Data(contentsOf: url)).map { settings.load($0, usage: usage) } == true ? L("已导入") : L("无法导入：不是 Sessions Helper 的设置文件")
+        let notes = (try? Data(contentsOf: url)).flatMap { settings.load($0, usage: usage) }
+        navigation.notice = notes.map { ([L("已导入")] + $0).joined(separator: "\n") } ?? L("无法导入：不是 Sessions Helper 的设置文件")
     }
 }

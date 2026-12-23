@@ -315,6 +315,9 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 
 `--quit` 与 `--add-phone` 须由正在运行的应用完成。请求与应答是数据文件夹中的小文件（`request.json`、`answer-<编号>.json`，仅本用户可读，取走即删），应用每一秒半看一次有无请求。没有采用单实例插件转交参数：它不能回传结果，且需要图形环境与 D-Bus。应用是否在运行，以能否取得 `lock` 判断。
 
+- 参数中有 `sessionshelper:` 链接时只看链接，其余一概略去：Windows 把链接原样写进命令行，其中的引号可以夹带 `--add-phone` 等命令，而任何程序都能打开这样的链接。
+- `--add-phone` 存入的说明与二维码含有登记所用的口令：Unix 上新建的文件夹为 0700，文件为 0600。
+
 ---
 
 ## 3. 命令与事件
@@ -493,6 +496,7 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `paused.json`、`phone.json` | 暂停清单、手机记录 | 否，只在本机有意义 |
 | `backup.json`、`shell.json` | 上次备份的时刻与失败的原因；只需说明一次的事 | 否 |
 | `lock`、`request.json`、`answer-*.json` | 使用权与命令行的往来（2.7） | 否 |
+| `log.txt`、`log.old.txt` | 日志（`journal.rs`）：警告、错误与 panic，各至多 512 KB；同时写到标准错误 | 否 |
 | `restore-pending/`、`restore-unconfirmed`、`恢复前 <时间>/` | 恢复备份用，与原版相同 | — |
 
 数据文件夹在 Linux 上只有本用户可以进入（0700）。`phone.json` 含私钥：Linux 以 0600 新建后改名；Windows 设 ACL 仅限本用户，私钥另以 DPAPI 加密。
@@ -521,6 +525,8 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | 项 | 处理 |
 | --- | --- |
 | `tools.claudeFolder`、`backups.folder` | 不是本系统的绝对路径，或文件夹不存在：置空，并列入 `ImportResult.notes` |
+| 由本应用导入原版 | 原版同样核对这两项：数据文件夹改用默认位置，备份文件夹仍用现在的，并列在“已导入”之下 |
+| 开头的字节顺序标记 | Windows 的记事本与 PowerShell 可能加上，读取 `settings.json`、`model-pricing.json` 与导入时去掉 |
 | `backups.folder` 为空 | 原版表示 iCloud；桌面版表示尚未选择，自动备份待选定后才进行 |
 | 提示音 | 名称不认识的按系统默认播放，值原样保留 |
 | `menuBar.symbols` | 不使用，原样保留并导出 |
@@ -726,7 +732,7 @@ Button({ small?, danger?, busy?, … })   PrimaryButton({ … })   QuietButton({
 Switch({ checked, onChange, label, disabled? })   Select<T extends string>({ label, value, options: Choice[], onChange, width?, disabled? })
 NumberField({ label, value, min, max, step, unit, zero?, onChange, disabled? })   SearchField({ prompt, value, onChange, onSubmit?, floating? })
 Popover({ trigger, label, look?, width?, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert?, width?, tall? })
-Page({ title, bar?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
+Page({ title, bar?, tools?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
 DataTable<R>({ columns: { id; title; width; help?; sorts?; cell: (row: R) => ReactNode }[], rows, rowKey, order, onOrder, isChild?, onOpen?, onDelete?, menu?, below? })
 Pager({ total, unit, page, size, sizes, onPage, onSize })   ToolIcon({ app, size })
 FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>>, lead?, tail? })
@@ -774,7 +780,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 ### 7.2 排版要点
 
 - 主窗口：默认 1240×880，最小 900×560，均不超出屏幕。侧栏宽 `160 × scale`，四周留 10，圆角为 `corner + 4`；左上角一抹 16% 的强调色，半径 760，元素标 `data-ambient`。
-- 顶栏：标题 20 半粗，左 28 右 20，上下各 12；放不下时控件另起一行。
+- 顶栏：标题 20 半粗，左 28 右 20，上下各 12；放不下时控件（`bar`）另起一行，`tools` 仍与标题同在一行。渐隐的位置由 `Page` 算成像素写入，不用 `calc()`：玻璃取图时认不出。
 - 设置页：最宽 `700 × scale`，节距 26，行内上下 9、左右 16，名称在左、控件在右；`note` 收进标题旁的问号，`pinned` 的直接显示。没有标题的节，说明写在卡片之下。
 - 面板：宽 `max(panel.width, ceil(340 × scale + 100))`，边距 12，卡片内再缩进 14；列表高不超过设置与屏幕，不小于 120。
 - 表格：表头 28，行 34，次级行 26，左右 18，列距 14；放不下时横向滚动。
@@ -782,6 +788,8 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 ### 7.3 无障碍与边界
 
 - 图标按钮都有名称；展开、排序、选中都有读屏状态；图表附同内容的隐藏表格。
+- 按下后随即停用的按钮（移到首位、翻到末页、开始等待）留住焦点，以 `aria-disabled` 表示，移开后才真正停用。
+- 设置写入失败的原因写在出错的一项之下，不写在页首：页面往往已经滚动。
 - 性能页中进程的操作在原版只在右键菜单中，键盘无法触达；桌面版每行另有一个可聚焦的“…”按钮。
 - 减少动态效果时停掉滑动与展开，玻璃由其自行处理。
 - 高对比度模式关闭玻璃，并保留 `forced-colors` 下的边框与焦点。
@@ -811,6 +819,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 | `writable` | `/proc/<pid>/fd` 的链接加 `fdinfo` 的 `flags`（八进制，末两位为 1 或 2）；略去以 ` (deleted)` 结尾的 | `Missing` |
 | `holders` | `/proc/locks` 的 inode 与进程号，或逐个核对 `fd` | 以 `FILE_READ_ATTRIBUTES` 打开锁文件，`NtQueryInformationFile` 的 `FileProcessIdsUsingFileInformation`（47）〔测〕；不行则用 Restart Manager，一次登记全部文件，至多每 30 秒一次，绝不调用 `RmShutdown` |
 | `listening` | `/proc/net/tcp`、`tcp6` 中状态 `0A` 的 inode，与 `fd` 的 `socket:[…]` 对照 | `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_LISTENER)`，IPv4、IPv6 各一次 |
+| `windowed` | `sock_diag` 列出已连接的 UNIX 套接字，名称为 `wayland-…` 或 `DISPLAY` 所指的 X 服务器的，取其对方，再与 `fd` 对照〔测〕；内核没有 `unix_diag` 时无从得知 | `EnumWindows` 中可见、有大小、不是工具窗口的顶层窗口所属的进程〔测〕 |
 | `gpu` | Intel、AMD：`/proc/<pid>/fdinfo` 的 `drm-engine-*`，按 `drm-pdev` 与 `drm-client-id` 去重，除以 `drm-engine-capacity-*`；先以 `readlink` 筛出 `/dev/dri/`。NVIDIA：`nvml-wrapper` 的 `process_utilization_stats` | PDH 的 `\GPU Engine(*)\Utilization Percentage`，以 `PdhAddEnglishCounterW` 加入、`PdhGetFormattedCounterArrayW` 读取，按实例名中的 `pid_` 归并，取最忙的引擎类型 |
 
 - 不使用 `sysinfo`：其启动时间只精确到秒，而暂停与结束都要靠启动时间认定进程。
@@ -821,6 +830,8 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 **归属（`watch/attribution.rs`）**，依次为：会话进程的下级；此前记住的归属（以会话进程为准）；命令的进程会话号（仅 Linux）；环境变量 `CLAUDE_CODE_SESSION_ID`，不符时看 `CLAUDE_PID` 并核对启动时间。Git Bash 的 `exec` 会换新进程、断开父子链〔测〕，因此归属须逐次记住，不能每次从头推断。
 
 **识别命令**：只有 Claude Code 的进程可以是命令。满足其一：参数中有 `shell-snapshots/snapshot-`（`/` 与 `\` 都接受）或 `__CLAUDE_CC_RETURN_TO`；环境中有 `CLAUDE_CODE_CHILD_SESSION`。Windows 的 PowerShell 工具没有前者，以后者为准；钩子也带有该标记但很短，要求已运行三秒以上。读不到环境的一律不算命令。
+
+**有窗口的不算命令**：命令以 `start`、`xdg-open` 打开的图形应用由它直接启动，同样带有标记，其中可能有尚未保存的内容。凡显示过窗口的进程及其下级只计入、不干预，窗口此后隐藏的也是如此；无从得知时一律视为有窗口。由测试工具驱动的浏览器除外。
 
 **不归入会话**：`application` 与会话不同的独立应用；会话的上级终端；终端复用器；Windows 上的 `WindowsTerminal.exe`、`Code.exe`、`explorer.exe` 等宿主及其下级——由会话打开、后来由用户继续使用的终端同样带有这些变量。
 
@@ -949,6 +960,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 
 能编译但结果不对的，也已改好：
 
+- `database/mod.rs`：SQLite 的 `'localtime'` 由 C 库换算，glibc 与 UCRT 只在首次使用时读取时区。每次取得查询用的连接、汇总与导入之前以 `tzset` 重新读取，否则运行期间更改时区后，时段与 chrono 得出的起止不符。
 - `session_manager/providers/agy.rs` 原先把 Orca 的目录写死为 `Library/Application Support`，现按系统取 `%APPDATA%`、`$XDG_CONFIG_HOME`（或 `~/.config`）。
 - `omp_config.rs`：Windows 上不看 `XDG_DATA_HOME`。`pi_config`：接受以 `~\` 开头的路径。
 - `config.rs`：替换文件遇 `PermissionDenied` 时稍候重试三次。
@@ -1006,8 +1018,9 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 7. Windows：通知中心内的点按，应用已退出时亦然。
 8. 内存压力的阈值，尤其是否早于 `systemd-oomd`。
 9. 各桌面应用的数据目录、链接协议与安装位置。
+10. 由命令打开的图形应用（Blender、GIMP、LibreOffice 等）是否认得出有窗口，GNOME、KDE 的 Wayland 与 X11 各一。
 
-1、2、3、8 可部分在 CI 中验证，其余需要真实的电脑与手机。
+1、2、3、8、10 可部分在 CI 中验证，其余需要真实的电脑与手机。
 
 ### 10.2 本方案中的取舍，可以更改
 

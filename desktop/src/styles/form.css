@@ -19,8 +19,13 @@
 .ui-row:not(.ui-wide) > .ui-row-title { flex: 1 1 0; }
 .ui-row:not(.ui-wide) > .ui-row-title + .ui-row-control { flex-wrap: wrap; max-width: 60%; }
 .ui-row-title > div { min-width: 0; }
-.ui-row-control > .ui-select { flex-shrink: 1; min-width: 0; }
+:is(.ui-row-control, .ui-pair) > .ui-select { flex-shrink: 1; min-width: 0; }
+/* 相互有关的几个控件，不拆到两行 */
+.ui-pair { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .ui-row[data-disabled] > .ui-row-title { opacity: 0.45; }
+/* 一项设置未能写入的原因，与该行合为一格 */
+.ui-problem { padding: 0 16px 10px; }
+.ui-rows > .ui-problem::before { content: none; }
 
 .ui-notice { display: flex; align-items: flex-start; gap: 6px; font-size: var(--f12); color: var(--secondary); line-height: 1.45; user-select: text; -webkit-user-select: text; }
 .ui-notice .ui-icon { margin-top: 0.15em; color: var(--running); }

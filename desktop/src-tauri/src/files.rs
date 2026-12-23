@@ -71,9 +71,14 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::rename(from, to)
 }
 
+/// 解读 JSON。Windows 的记事本与 PowerShell 可能在文件开头加上字节顺序标记，而 serde_json 不接受，因此先去掉
+pub fn json(data: &[u8]) -> Option<Value> {
+    serde_json::from_slice(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data)).ok()
+}
+
 /// 顶层须为对象；不存在、读不到或不是 JSON 时为 None
 pub fn object(path: &Path) -> Option<serde_json::Map<String, Value>> {
-    match serde_json::from_slice(&fs::read(path).ok()?).ok()? {
+    match json(&fs::read(path).ok()?)? {
         Value::Object(map) => Some(map),
         _ => None,
     }
@@ -109,6 +114,8 @@ mod tests {
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600);
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        fs::write(&path, "\u{feff}{\"a\":3}").unwrap();
+        assert_eq!(object(&path).unwrap()["a"], 3, "开头有字节顺序标记的");
         set_aside(&path);
         assert!(object(&path).is_none() && path.with_file_name("a.json.damaged").exists());
         fs::remove_dir_all(folder).unwrap();

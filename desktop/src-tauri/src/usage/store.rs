@@ -695,6 +695,12 @@ impl Usage {
         names.as_mut().map(|(_, names)| names.names(sessions)).unwrap_or_default()
     }
 
+    /// 会话在对应应用中的链接。用量中列出的会话多半已经关闭，因此由名称表查出，不看此刻打开的
+    pub async fn session_link(&self, id: String) -> Option<String> {
+        let found = self.blocking(move |usage| Ok(usage.session_names(&["claude", "codex"].map(|app| (app.into(), id.clone()))).remove(&id))).await;
+        found.ok().flatten()?.link
+    }
+
     pub async fn requests(&self, query: UsageQuery, page: u32, page_size: u32) -> Reply<RequestPage> {
         self.blocking(move |usage| {
             let (start, end) = model::resolve(&query.range, usage.now(), &usage.calendar);

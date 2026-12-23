@@ -4,6 +4,7 @@
 //! 环境变量含有敏感信息，只取所需的几项，只留下会话标识。
 //!
 //! 干预只针对“命令”，因此拿不准的一律往不干预的方向判断：无从读取环境变量的、独立启动的应用、终端与编辑器及其中的进程，都不算命令。
+//! 命令也会以 `start`、`xdg-open` 打开图形应用，其中可能有尚未保存的内容，因此显示过窗口的及其下级同样只计入、不干预。
 
 use crate::contract::{Millis, ProcessKey};
 use crate::sys::{Processes, ProcessInfo, Read, System};
@@ -140,6 +141,8 @@ struct Memory {
     agents: HashMap<ProcessKey, bool>,
     /// 可执行文件的名称，与当时的进程名：以 exec 换成其他程序后须重新读取
     programs: HashMap<ProcessKey, (String, String)>,
+    /// 显示过窗口的命令及其下级。窗口此后隐藏的，仍不算命令
+    windowed: HashSet<ProcessKey>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -308,7 +311,7 @@ fn classify(processes: &dyn Processes, all: &HashMap<u32, &ProcessInfo>, roots: 
         shell.certain || u32::try_from(*group).ok().and_then(|leader| all.get(&leader)).is_none_or(|leader| shell.members.contains(&leader.key))
     });
 
-    let mut pass = Pass { processes, all, by_pid, by_session, root_groups, hosts, memory, now, known: HashMap::new(), commands: HashSet::new(), used: HashSet::new(), outside: HashSet::new(), outside_now: HashSet::new() };
+    let mut pass = Pass { processes, all, by_pid, by_session, root_groups, hosts, windows: processes.windowed(), memory, now, known: HashMap::new(), commands: HashSet::new(), used: HashSet::new(), outside: HashSet::new(), outside_now: HashSet::new() };
     // 上级与进程会话的首个进程先启动，因此按启动的先后
     let mut order: Vec<&ProcessInfo> = all.values().copied().collect();
     order.sort_by_key(|info| (info.key.started, info.key.pid));
@@ -329,6 +332,7 @@ fn classify(processes: &dyn Processes, all: &HashMap<u32, &ProcessInfo>, roots: 
     memory.applications.retain(|key, _| alive(key));
     memory.agents.retain(|key, _| alive(key));
     memory.programs.retain(|key, _| alive(key));
+    memory.windowed.retain(|key| alive(key));
     let mut members: HashMap<i32, HashSet<ProcessKey>> = HashMap::new();
     for info in &order {
         if let Some(group) = info.group {
@@ -369,6 +373,8 @@ struct Pass<'a> {
     by_session: HashMap<&'a str, ProcessKey>,
     root_groups: HashSet<i32>,
     hosts: HashSet<u32>,
+    /// 正在显示窗口的；无从得知时为 `None`
+    windows: Option<HashSet<u32>>,
     memory: &'a mut Memory,
     now: Millis,
     known: HashMap<u32, Owner>,
@@ -406,8 +412,8 @@ impl Pass<'_> {
         let parent = if info.orphaned && !matches!(parent, Owner::Root(_)) { Owner::None } else { parent };
         let is_host = self.hosts.contains(&pid);
         let (answer, is_command) = self.judge(info, parent, is_host);
-        // 有可能干预的，须确认能够读到其环境变量
-        if is_command && matches!(answer, Owner::Root(_)) && !self.denied(info) {
+        // 有可能干预的，须确认能够读到其环境变量，且没有窗口
+        if is_command && matches!(answer, Owner::Root(_)) && !self.is_windowed(info) && !self.denied(info) {
             self.commands.insert(pid);
         }
         if answer == Owner::Blocked && !is_host && !self.memory.remembered.contains_key(&info.key) {
@@ -588,6 +594,19 @@ impl Pass<'_> {
             return false;
         }
         !(browser && matches!(self.processes.arguments(info.key), Read::Value(arguments) if automated(&arguments)))
+    }
+
+    /// 正在显示或显示过窗口，或由这样的命令启动。上级先行判断，因此逐级传下
+    fn is_windowed(&mut self, info: &ProcessInfo) -> bool {
+        let above = info.parent.and_then(|parent| self.all.get(&parent)).is_some_and(|parent| self.memory.windowed.contains(&parent.key));
+        if !above && !self.memory.windowed.contains(&info.key) {
+            // 到此处的浏览器都由测试工具驱动，见 is_application
+            if self.windows.as_ref().is_some_and(|windows| !windows.contains(&info.key.pid)) || listed(&BROWSERS, &plain(&info.name)) || listed(&BROWSERS, &self.program(info)) {
+                return false;
+            }
+        }
+        self.memory.windowed.insert(info.key);
+        true
     }
 
     /// 可执行文件的名称。Linux 上进程可以自行更名，如 Firefox 以主线程的名称为名；Windows 的进程名本就取自文件

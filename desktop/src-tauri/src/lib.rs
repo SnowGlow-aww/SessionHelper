@@ -10,6 +10,7 @@ pub mod files;
 pub mod form;
 pub mod i18n;
 pub mod icons;
+pub mod journal;
 pub mod phone;
 pub mod settings;
 pub mod shell;
@@ -32,11 +33,12 @@ fn assets() -> tauri::Context {
 }
 
 pub fn run() {
-    let arguments: Vec<String> = std::env::args().collect();
+    let arguments = shell::cli::arguments(std::env::args());
+    let options = Options::parse(arguments.iter().cloned());
+    journal::start(if options.demo { None } else { shell::cli::paths().map(|paths| paths.data) });
     if let Some(code) = shell::cli::run(&arguments) {
         std::process::exit(code);
     }
-    let options = Options::parse(arguments.into_iter());
     // 须在任何 TLS 连接之前。标为弃用是因为它不含抗量子算法；aws-lc-rs 在 Windows 上另需 C 与汇编的构建工具，因此仍用 ring
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();

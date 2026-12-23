@@ -1,5 +1,5 @@
 // 自定义起止时间：一个日历供两端共用，时刻另行填写；默认截至当前时间。
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { UsageRange } from "@/api";
 import { language, t } from "@/i18n";
 import { day as dayText, month as monthText } from "@/lib/format";
@@ -47,6 +47,17 @@ export function RangeForm({ range, start, onApply, onClose }: { range: UsageRang
     // 焦点随选中的一天移动；换月后那一天才出现
     requestAnimationFrame(() => grid.querySelector<HTMLElement>(`[data-day="${dayStart(day)}"]`)?.focus());
   };
+  // 窗口较矮时日历可以滚动：下方还有内容的在边缘渐隐，本月中选中的一天总在可见处
+  const calendar = useRef<HTMLDivElement>(null), fade = () => { const box = calendar.current; if (box) box.toggleAttribute("data-more", box.scrollTop + box.clientHeight < box.scrollHeight - 1); };
+  useLayoutEffect(() => {
+    const picked = calendar.current?.querySelector("[data-day][aria-pressed=true]:not([data-out])");
+    if (picked) picked.scrollIntoView({ block: "nearest" }); else calendar.current?.scrollTo?.(0, 0);
+    fade();
+    if (typeof ResizeObserver === "undefined" || !calendar.current) return;
+    const observer = new ResizeObserver(fade);
+    observer.observe(calendar.current);
+    return () => observer.disconnect();
+  }, [month, side]);
   const field = (name: "from" | "to", title: string) => {
     const off = name === "to" && live, at = off ? now : value[name];
     return (
@@ -63,12 +74,14 @@ export function RangeForm({ range, start, onApply, onClose }: { range: UsageRang
       {field("from", t("开始"))}
       {field("to", t("结束"))}
       <div className="u-month"><QuietButton label={t("上个月")} onClick={() => setMonth(monthsOn(month, -1))}><Glyph name="left" /></QuietButton><strong aria-live="polite">{t("{0} 年 {1} 月", shown.getFullYear(), monthText(shown.getMonth() + 1))}</strong><QuietButton label={t("下个月")} disabled={shown.getFullYear() * 12 + shown.getMonth() >= new Date(now).getFullYear() * 12 + new Date(now).getMonth()} onClick={() => setMonth(monthsOn(month, 1))}><Glyph name="right" /></QuietButton></div>
-      <div className="u-days" role="group" aria-label={side === "from" ? t("开始") : t("结束")} onKeyDown={keys}>
-        {names.map((name) => <small key={name} aria-hidden="true">{name}</small>)}
-        {days.map((day) => (
-          <button key={day} type="button" data-day={day} disabled={day > last} tabIndex={day === entry ? 0 : -1} aria-pressed={day === chosen} aria-label={dayText(day)} aria-current={day === last ? "date" : undefined}
-            data-out={new Date(day).getMonth() !== shown.getMonth() || undefined} data-within={(day >= dayStart(from) && day <= dayStart(end)) || undefined} data-first={day === dayStart(from) || undefined} data-last={day === dayStart(end) || undefined} data-edge={day === dayStart(from) || day === dayStart(end) || undefined} onClick={() => pick(day)}>{new Date(day).getDate()}</button>
-        ))}
+      <div className="u-calendar" ref={calendar} onScroll={fade}>
+        <div className="u-days" role="group" aria-label={side === "from" ? t("开始") : t("结束")} onKeyDown={keys}>
+          {names.map((name) => <small key={name} aria-hidden="true">{name}</small>)}
+          {days.map((day) => (
+            <button key={day} type="button" data-day={day} disabled={day > last} tabIndex={day === entry ? 0 : -1} aria-pressed={day === chosen} aria-label={dayText(day)} aria-current={day === last ? "date" : undefined}
+              data-out={new Date(day).getMonth() !== shown.getMonth() || undefined} data-within={(day >= dayStart(from) && day <= dayStart(end)) || undefined} data-first={day === dayStart(from) || undefined} data-last={day === dayStart(end) || undefined} data-edge={day === dayStart(from) || day === dayStart(end) || undefined} onClick={() => pick(day)}>{new Date(day).getDate()}</button>
+          ))}
+        </div>
       </div>
       <div className="u-live"><Check checked={live} onChange={(on) => { setValue({ ...value, live: on }); setSide(on ? "from" : "to"); setMonth(on ? from : to); }}>{t("截至当前时间")}</Check></div>
       {wrong && <p role="alert">{t("结束时间须晚于开始时间")}</p>}

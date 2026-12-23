@@ -124,7 +124,8 @@ it("写入失败时写明原因并回到原来的值；不可用的项不能操�
   refuse = "无法写入文件";
   const hand = await show({ ...base, path: "a", title: "甲", kind: "toggle", value: true }, { ...base, enabled: false, path: "b", title: "乙", kind: "toggle", value: false });
   await hand.click(screen.getByRole("switch", { name: "甲" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("无法写入文件");
+  const told = await screen.findByRole("alert");
+  expect([told.textContent, told.parentElement?.previousElementSibling?.textContent]).toEqual(["无法写入文件", "甲"]);
   expect(screen.getByRole("switch", { name: "甲" })).toHaveProperty("checked", true);
   await hand.click(screen.getByRole("switch", { name: "乙" }));
   expect(sent).toEqual([["a", false]]);
