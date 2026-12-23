@@ -85,7 +85,7 @@ Token、费用、请求数、缓存命中率、TPS、TTFT 与单次耗时的合�
 
 ## 安装
 
-在[下载页](https://sakimizuki.accr.cc/web/index.html)取得应用，解压后拖入“应用程序”。需要 macOS 15 及以上与 Apple 芯片。应用没有经过 Apple 公证，首次打开会被拦下，须在“系统设置 › 隐私与安全性”中选择“仍要打开”。
+在[下载页](https://sakimizuki.accr.cc/web/index.html)或 [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest) 取得应用，解压后拖入“应用程序”。需要 macOS 15 及以上与 Apple 芯片。应用没有经过 Apple 公证，首次打开会被拦下，须在“系统设置 › 隐私与安全性”中选择“仍要打开”。
 
 也可从源码构建，需要 Xcode 与 [Rust](https://rustup.rs) 1.89 及以上：
 
@@ -124,14 +124,14 @@ cd SessionHelper
 
 ### 安装
 
-在[下载页](https://sakimizuki.accr.cc/web/index.html)取得：Windows 用 `.exe`（只为当前用户安装，不需要管理员权限）或 `.msi`，Debian 与 Ubuntu 用 `.deb`，其他发行版用 `.AppImage`（先 `chmod +x`，部分系统另需 FUSE 2）。
+在[下载页](https://sakimizuki.accr.cc/web/index.html)或 [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest) 取得：Windows 用 `.exe`（只为当前用户安装，不需要管理员权限）或 `.msi`，Debian 与 Ubuntu 用 `.deb`，其他发行版用 `.AppImage`（先 `chmod +x`，部分系统另需 FUSE 2）。
 
 安装包没有代码签名，系统会提示来源未知：
 
 - 首次运行时，SmartScreen 显示“Windows 已保护你的电脑”，点按“更多信息”后才有“仍要运行”；使用 `.msi` 时，管理员授权窗口显示“未知发布者”。开启了“智能应用控制”的电脑会直接阻止，且不能单独放行，此时无法使用
 - 本应用会读取其他进程的信息，安全软件可能误报
 
-请只从下载页下载，并核对页面所列的 SHA-256。不建议为此关闭系统的保护；需要自行核实的，可从源码构建。
+请只从以上两处下载，并核对其中所列的 SHA-256。不建议为此关闭系统的保护；需要自行核实的，可从源码构建。
 
 自 0.2.0 起，更新的方式与 macOS 版相同，默认自动安装。以 `.exe` 安装的，以及 `.AppImage`，在后台更新；`.msi` 与 `.deb` 须有管理员权限，因此只提醒，点按“立即更新”后由系统请求授权。
 
