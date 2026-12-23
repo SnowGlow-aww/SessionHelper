@@ -26,8 +26,9 @@ use tokio::task::JoinHandle;
 use tokio::time::{sleep_until, timeout, Instant};
 use tokio_rustls::TlsAcceptor;
 
-const MAXIMUM_LINKS: usize = 48;
-const MAXIMUM_PER_PEER: usize = 12;
+/// 浏览器打开页面约用六条连接，取主屏幕图标时另开一组；同一部手机还可能同时开着几个页面
+const MAXIMUM_LINKS: usize = 72;
+const MAXIMUM_PER_PEER: usize = 24;
 const MAXIMUM_HEADER: usize = 16 << 10;
 const MAXIMUM_BODY: usize = 64 << 10;
 const MAXIMUM_LINES: usize = 80;
@@ -161,8 +162,16 @@ impl Shared {
         let SocketAddr::V4(from) = from else { return };
         let peer = *from.ip();
         let mut links = held(&self.links);
-        if self.stopped.load(Ordering::Acquire) || !is_local(peer) || links.values().filter(|link| link.peer == peer).count() >= MAXIMUM_PER_PEER || !self.spend(4.0, peer) {
+        if self.stopped.load(Ordering::Acquire) || !is_local(peer) || !self.spend(4.0, peer) {
             return;
+        }
+        // 同一地址的连接已满时，让出其中空闲最久的一条；浏览器会按需重新连接
+        if links.values().filter(|link| link.peer == peer).count() >= MAXIMUM_PER_PEER {
+            let idle = links.iter().filter(|(_, link)| link.peer == peer && !link.is_working()).min_by_key(|(_, link)| link.quiet_since());
+            let Some(id) = idle.map(|(id, _)| *id) else { return };
+            if let Some(link) = links.remove(&id) {
+                link.closing.notify_one();
+            }
         }
         // 已满时让出占用最多的地址中空闲最久的一条，不使他人以空连接挡住新来的手机
         if links.len() >= MAXIMUM_LINKS {

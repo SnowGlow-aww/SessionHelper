@@ -7,7 +7,8 @@ on:
   pull_request:
     paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
   push:
-    branches: [main]
+    # desktop：合入主线之前，先在两个系统上运行
+    branches: [main, desktop]
     paths: [desktop/**, core/**, phone/**, "Sources/**/English*.swift", .github/workflows/desktop.yml]
 
 permissions:

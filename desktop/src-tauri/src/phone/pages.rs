@@ -4,6 +4,8 @@ use super::digest;
 use super::server::Response;
 use crate::contract::Language;
 use crate::i18n;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -66,7 +68,9 @@ impl Pages {
     /// 首页写明所载入的页面与主题的版本，供其日后比较
     pub fn index(&self, device: &str, theme: &str) -> Option<Response> {
         let language = format!("lang=\"{}\"", i18n::tag(i18n::current()));
-        Some(edited(self.files.get("index.html")?, &[("@page@", &self.mark(device)), ("@theme@", theme), ("lang=\"zh-Hans\"", &language)]))
+        // 图标直接写在页面中：iOS 添加到主屏幕时另由一个下载器取图标，它找不到 .local 的地址，取不到即为空白
+        let icon = self.files.get("apple-touch-icon.png").map_or_else(String::new, |file| format!("data:image/png;base64,{}", STANDARD.encode(&file.body)));
+        Some(edited(self.files.get("index.html")?, &[("@icon@", &icon), ("@page@", &self.mark(device)), ("@theme@", theme), ("lang=\"zh-Hans\"", &language)]))
     }
 
     /// 页面自身文字的译文，与对本机的称呼；原文即为中文，不需要译文
@@ -111,6 +115,14 @@ mod tests {
         for path in ["/app.js", "/sw.js", "/glass.css", "/manifest.webmanifest", "/favicon.ico"] { assert!(pages.file(path).is_some(), "{path}"); }
         for path in ["/", "", "/en.json", "/certificate.html", "/certificate.en.html", "/../Cargo.toml", "/glass/app.ts", "/phone.json"] { assert!(pages.file(path).is_none(), "{path}"); }
         assert!(pages.file("/sw.js").unwrap().header("content-security-policy").unwrap().contains("worker-src 'self'"));
+    }
+
+    #[test]
+    fn the_home_screen_icon_is_part_of_the_page() {
+        let pages = Pages::load(&crate::files::phone_pages(None));
+        let page = String::from_utf8(pages.index("PC", "t").unwrap().body).unwrap();
+        let icon = STANDARD.encode(&pages.file("/apple-touch-icon.png").unwrap().body);
+        assert!(page.contains(&format!("<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"data:image/png;base64,{icon}\">")) && !page.contains("@icon@"));
     }
 
     #[test]

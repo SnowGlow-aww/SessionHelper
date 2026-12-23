@@ -118,11 +118,24 @@ async fn abandoned_requests_free_their_place() {
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(ask(port, GET).await.contains("GET /a 0|"));
-    // 尚在使用的占满之后，不再接受同一地址的连接；断开一条后恢复
-    tokio::time::sleep(Duration::from_secs(2)).await;
+    // 空闲的占满之后，新的连接仍得到答复：浏览器取主屏幕图标时会另开一组连接
+    tokio::time::sleep(Duration::from_secs(3)).await;
     let mut open = vec![];
     for _ in 0..MAXIMUM_PER_PEER {
         open.push(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap());
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for _ in 0..3 {
+        assert!(ask(port, GET).await.contains("GET /a 0|"));
+    }
+    // 都在处理请求时，不再接受同一地址的连接；断开一条后恢复
+    drop(open);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    let mut open = vec![];
+    for _ in 0..MAXIMUM_PER_PEER {
+        let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap();
+        stream.write_all(b"GET /slow HTTP/1.1\r\n\r\n").await.unwrap();
+        open.push(stream);
     }
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(ask(port, GET).await, "");
