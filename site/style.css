@@ -101,6 +101,7 @@ footer { background: var(--gray); padding: 22px var(--gutter) 30px; font-size: 1
 }
 @media (max-width: 400px) { .bar > span { gap: 10px; } .bar .pill { padding: 0 12px; } }
 @media (max-width: 380px) { .brand b { display: none; } }
+@media (max-width: 340px) { h2 { font-size: 30px; } }
 /* 减少动态效果时不固定、不随滚动变化，直接给出结果 */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; } * { transition: none !important; } .story { height: auto; } .pin { position: relative; height: auto; padding-top: 120px; } .captions { position: static; display: grid; gap: 44px; padding: 0 var(--gutter) 40px; } .captions > div { position: static; opacity: 1; translate: 0 0; } .choice { position: static; padding: 0 0 30px; } .pin svg { position: static; height: 420px; } .pin .toast { display: none; } .pin > .small { position: static; padding: 16px var(--gutter) 24px; }

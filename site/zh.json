@@ -136,7 +136,7 @@
   "navPerformance": "性能监测",
   "navFeatures": "功能",
   "h1": "防止编程代理<wbr>耗尽内存。",
-  "lead": "监测每条命令的内存占用，及时发现泄漏，<wbr>并可自动暂停相应进程。",
+  "lead": "监测每条命令的内存占用，<wbr>及时发现泄漏，<wbr>并可自动暂停相应进程。",
   "free": "免费、开源，适用于 macOS、Windows 与 Linux",
   "story": [
     [
