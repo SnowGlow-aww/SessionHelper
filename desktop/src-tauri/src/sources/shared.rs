@@ -46,7 +46,7 @@ impl Source for SharedSource {
     fn sessions(&mut self, table: &Table, now: Millis) -> Vec<Session> {
         let host = Host { processes: &*self.processes, table };
         let found = self.live.scan(&host, &self.home, &self.off, now);
-        found.into_iter().filter_map(|session| Some(convert(session, table)?)).collect()
+        found.into_iter().filter_map(|session| convert(session, table)).collect()
     }
 }
 

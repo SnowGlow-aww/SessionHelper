@@ -99,6 +99,8 @@ if (typeof document !== "undefined") {
       item.append(actions);
     }
     notes.prepend(item);
+    // 只保留最近两条
+    [...notes.children].slice(2).forEach((node) => node.remove());
   }
   function resume() { run.state = "growing"; run.trusted = true; run.done = false; mark("resumed"); note("Resumed"); start(); }
   function end() { run.state = "ending"; run.done = false; mark("ended"); note("Ended"); start(); }
