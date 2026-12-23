@@ -304,7 +304,9 @@ final class PhoneAccess: ObservableObject {
         if request.path == "/certificate.html" || request.path == "/certificate.en.html" { return .problem(404, "") }
         if request.path == "/", var page = files["/index.html"] {
             // 写明所载入的页面与主题的版本，供其日后比较
-            page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@page@", with: mark).replacingOccurrences(of: "@theme@", with: data.themeMark)
+            // 图标直接写在页面中：iOS 添加到主屏幕时另由一个下载器取图标，它找不到 .local 的地址，取不到即为空白
+            let icon = files["/apple-touch-icon.png"].map { "data:image/png;base64," + $0.body.base64EncodedString() } ?? ""
+            page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@icon@", with: icon).replacingOccurrences(of: "@page@", with: mark).replacingOccurrences(of: "@theme@", with: data.themeMark)
                 .replacingOccurrences(of: "lang=\"zh-Hans\"", with: "lang=\"\(Language.current.rawValue)\"").utf8)
             return page
         }

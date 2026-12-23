@@ -221,6 +221,8 @@ func phoneTests() async {
     }
     let index = await fetch("/"), script = await fetch("/app.js"), theme = await fetch("/theme.css"), refused = await fetch("/api/sessions")
     check(index?.0 == 200 && (index?.2["Content-Security-Policy"] as? String)?.contains("default-src 'none'") == true && script?.0 == 200 && String(data: theme?.1 ?? Data(), encoding: .utf8)?.contains("--accent:#") == true && refused?.0 == 401, "以 HTTPS 提供页面，证书通过核对")
+    let picture = await fetch("/apple-touch-icon.png")?.1 ?? Data(), html = String(data: index?.1 ?? Data(), encoding: .utf8) ?? ""
+    check(picture.starts(with: [0x89, 0x50, 0x4E, 0x47]) && html.contains("<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"data:image/png;base64,\(picture.base64EncodedString())\">") && !html.contains("@icon@"), "主屏幕图标写在页面中，不必另行下载")
     check(WebServer.isLocal("192.168.3.4") && WebServer.isLocal("10.0.0.1") && WebServer.isLocal("172.31.0.1") && !WebServer.isLocal("172.32.0.1") && !WebServer.isLocal("8.8.8.8") && !WebServer.isLocal("100.64.0.1") && !WebServer.isLocal("1.2.3"), "只接受局域网的地址")
 
     // 不守规矩的连接
@@ -238,11 +240,25 @@ func phoneTests() async {
     check(answers[0].contains("GET /a 0|") && answers[0].contains("POST /b 3|") && !answers[0].contains("HEAD /c") && answers[0].components(separatedBy: "200 OK").count == 4 && answers[1].contains("GET /a 0|") && answers[1].contains("GET /z 0|"), "接连发来与逐字节发来的请求都能处理")
     check(answers[2].contains("400") && answers[3].contains("411") && answers[4].contains("400") && answers[5].contains("413") && answers[6].contains("431") && answers[7].contains("400") && answers[8].contains("400"), "含义不明或过大的请求一律拒绝")
     let abandoned = await Task.detached { () -> String in
-        for _ in 0..<12 { _ = talk(["GET /slow HTTP/1.1\r\n\r\n"], pause: 5000, close: true) }
+        for _ in 0..<24 { _ = talk(["GET /slow HTTP/1.1\r\n\r\n"], pause: 5000, close: true) }
         usleep(200_000)
         return talk([get])
     }.value
     check(abandoned.contains("GET /a 0|"), "对方已断开的请求不再占用连接")
+    try? await Task.sleep(for: .seconds(3))
+    let crowded = await Task.detached { () -> [String] in
+        // 占满同一地址的连接而不发送任何内容，之后的仍应得到答复；浏览器取主屏幕图标时会另开一组连接
+        var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(testPort + 1).bigEndian; address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let idle = (0..<24).map { _ -> Int32 in
+            let handle = socket(AF_INET, SOCK_STREAM, 0)
+            _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(handle, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+            return handle
+        }
+        defer { idle.forEach { close($0) } }
+        usleep(200_000)
+        return (0..<4).map { _ in talk([get]) }
+    }.value
+    check(crowded.allSatisfy { $0.contains("GET /a 0|") }, "同一地址的连接已满时，新的连接仍得到答复")
     try? await Task.sleep(for: .seconds(4))
     let flood = await Task.detached { talk([String(repeating: get, count: 400)], wait: 1) }.value
     check(flood.components(separatedBy: "200 OK").count > 100 && flood.contains("429") && flood.components(separatedBy: "200 OK").count < 260, "同一地址的请求过于频繁时限制")

@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 
 struct WebRequest: Sendable {
     var method: String
@@ -43,7 +44,10 @@ final class WebServer: @unchecked Sendable {
     /// 各地址尚可使用的次数，随时间恢复
     private var budgets: [String: (left: Double, at: DispatchTime)] = [:]
 
-    private static let maximumLinks = 48, maximumPerPeer = 12
+    /// 浏览器打开页面约用六条连接，取主屏幕图标时另开一组；同一部手机还可能同时开着几个页面
+    private static let maximumLinks = 72, maximumPerPeer = 24
+    /// 调试级别，平时不写入磁盘
+    fileprivate static let log = Logger(subsystem: "com.amia.sessionhelper", category: "phone")
     fileprivate static let maximumHeader = 16 << 10, maximumBody = 64 << 10, maximumLines = 80, idle = 40.0, patience = 30.0, first = 10.0
 
     /// identity 为 nil 时不加密，仅用于向尚未信任证书的手机提供证书。loopback 为只在本机内监听，供测试使用。
@@ -96,8 +100,19 @@ final class WebServer: @unchecked Sendable {
     }
 
     private func accept(_ connection: NWConnection) {
-        guard !stopped, case .hostPort(let host, _) = connection.endpoint, let peer = Self.address(host), Self.isLocal(peer),
-              links.values.filter({ $0.peer == peer }).count < Self.maximumPerPeer, spend(4, peer) else { return connection.cancel() }
+        guard !stopped, case .hostPort(let host, _) = connection.endpoint, let peer = Self.address(host), Self.isLocal(peer), spend(4, peer) else {
+            Self.log.debug("已拒绝一条连接")
+            return connection.cancel()
+        }
+        // 同一地址的连接已满时，让出其中空闲最久的一条；浏览器会按需重新连接
+        let own = links.values.filter { $0.peer == peer }
+        if own.count >= Self.maximumPerPeer {
+            guard let idle = own.filter({ !$0.isWorking }).min(by: { $0.quietSince < $1.quietSince }) else {
+                Self.log.debug("同一地址的连接已满")
+                return connection.cancel()
+            }
+            idle.close()
+        }
         // 已满时让出占用最多的地址中空闲最久的一条，不使他人以空连接挡住新来的手机
         if links.count >= Self.maximumLinks {
             let counts = Dictionary(grouping: links.values, by: \.peer).mapValues(\.count)
@@ -165,7 +180,11 @@ private final class Link: @unchecked Sendable {
     func start() {
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
-            case .failed, .cancelled: self?.close()
+            case .failed(let error):
+                // 对方不接受证书时，只有此处能够得知
+                WebServer.log.debug("连接失败：\(String(describing: error), privacy: .public)")
+                self?.close()
+            case .cancelled: self?.close()
             default: break
             }
         }
