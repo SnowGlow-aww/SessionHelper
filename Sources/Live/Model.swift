@@ -54,7 +54,7 @@ enum SessionState: Hashable {
 /// 产生会话的工具。除 Antigravity 在用量统计中为 agy 以外，标识与 UsageApp 一致。
 enum Tool: String, CaseIterable, Codable {
     case claude, codex, antigravity
-    case gemini, grokbuild, opencode, pi, mcode, kimi, dsh, omp, copilot, workbuddy, codebuddy, zcode, qoder
+    case opencode, pi, dsh, grokbuild
 
     var name: String { UsageApp(rawValue: self == .antigravity ? "agy" : rawValue)?.name ?? rawValue }
     /// 由核心库读取的，见 CoreSource

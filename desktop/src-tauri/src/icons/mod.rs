@@ -49,23 +49,14 @@ pub fn all_built_in() -> Vec<ToolIcon> {
 }
 
 /// 可选择图标的工具，次序与设置页相同
-pub const TOOLS: [(&str, Tool); 16] = [
+pub const TOOLS: [(&str, Tool); 7] = [
     ("claude", Tool::Claude),
     ("codex", Tool::Codex),
     ("agy", Tool::Antigravity),
-    ("gemini", Tool::Gemini),
-    ("grokbuild", Tool::Grokbuild),
     ("opencode", Tool::Opencode),
     ("pi", Tool::Pi),
-    ("mcode", Tool::Mcode),
-    ("kimi", Tool::Kimi),
     ("dsh", Tool::Dsh),
-    ("omp", Tool::Omp),
-    ("copilot", Tool::Copilot),
-    ("workbuddy", Tool::Workbuddy),
-    ("codebuddy", Tool::Codebuddy),
-    ("zcode", Tool::Zcode),
-    ("qoder", Tool::Qoder),
+    ("grokbuild", Tool::Grokbuild),
 ];
 /// 其中图标可取自桌面应用的：前三种
 const APPLICATIONS: usize = 3;

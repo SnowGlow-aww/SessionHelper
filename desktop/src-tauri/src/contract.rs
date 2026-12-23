@@ -76,7 +76,7 @@ names! {
     pub enum PanelPage { Sessions, Performance, Usage }
 
     /// 除 Antigravity 在用量统计中为 agy 以外，取值与用量统计的应用标识一致
-    pub enum Tool { Claude, Codex, Antigravity, Gemini, Grokbuild, Opencode, Pi, Mcode, Kimi, Dsh, Omp, Copilot, Workbuddy, Codebuddy, Zcode, Qoder }
+    pub enum Tool { Claude, Codex, Antigravity, Opencode, Pi, Dsh, Grokbuild }
 
     pub enum TrayKind {
         /// 图标可点按，面板贴近图标打开
@@ -263,19 +263,10 @@ wire! {
         pub claude: bool,
         pub codex: bool,
         pub antigravity: bool,
-        pub gemini: bool,
         pub grokbuild: bool,
         pub opencode: bool,
         pub pi: bool,
-        pub mcode: bool,
-        pub kimi: bool,
         pub dsh: bool,
-        pub omp: bool,
-        pub copilot: bool,
-        pub workbuddy: bool,
-        pub codebuddy: bool,
-        pub zcode: bool,
-        pub qoder: bool,
         pub claude_folder: String,
     }
 

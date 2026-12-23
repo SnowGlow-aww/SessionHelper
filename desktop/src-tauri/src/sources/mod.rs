@@ -232,11 +232,7 @@ fn last_component(path: &str) -> Option<String> {
 
 /// 工具的名称
 pub fn tool_name(tool: Tool) -> &'static str {
-    const NAMES: [&str; 16] = [
-        "Claude Code", "Codex", "Antigravity", "Gemini CLI", "Grok Build", "OpenCode", "Pi", "MiniMax Code", "Kimi Code", "DeepSeek Harness", "Oh My Pi",
-        "GitHub Copilot CLI", "WorkBuddy", "CodeBuddy", "ZCode", "Qoder CLI",
-    ];
-    NAMES[tool as usize]
+    ["Claude Code", "Codex", "Antigravity", "OpenCode", "Pi", "DeepSeek Harness", "Grok Build"][tool as usize]
 }
 
 /// 区分模型的颜色序号：按首次出现的次序分配，运行期间不变。各来源与手机共用

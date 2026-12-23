@@ -10,8 +10,7 @@ import { List } from "./list";
 const active = (state: Activity) => state !== "idle";
 const dot = (state: Activity) => (state === "busy" || state === "other" ? "running" : state);
 const toolName: Record<Tool, string> = {
-  claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", gemini: "Gemini CLI", grokbuild: "Grok Build", opencode: "OpenCode", pi: "Pi", mcode: "MiniMax Code",
-  kimi: "Kimi Code", dsh: "DeepSeek Harness", omp: "Oh My Pi", copilot: "GitHub Copilot CLI", workbuddy: "WorkBuddy", codebuddy: "CodeBuddy", zcode: "ZCode", qoder: "Qoder CLI",
+  claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi", dsh: "DeepSeek Harness", grokbuild: "Grok Build",
 };
 
 export function SessionsPage() {

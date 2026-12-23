@@ -79,9 +79,9 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         case .claude: return front.contains("claude")
         case .codex: return front.contains("codex") || front.contains("com.openai")
         case .antigravity: return front.contains("antigravity")
-        // 有自己的桌面应用的；只在终端中运行的无从判断，照常提醒
-        case .opencode, .workbuddy, .codebuddy, .zcode, .qoder: return front.contains(tool.rawValue)
-        case .gemini, .grokbuild, .pi, .mcode, .kimi, .dsh, .omp, .copilot: return false
+        // 有桌面版的；其余只在终端中运行，无从判断，照常提醒
+        case .opencode, .dsh: return front.contains(tool == .dsh ? "deepseek" : "opencode")
+        case .pi, .grokbuild: return false
         }
     }
 
