@@ -3,9 +3,9 @@ import Foundation
 
 /// 更新未能进行的原因。随记录存盘，因此以名称区分，文字在显示时才取。
 enum UpdateProblem: String, Error, Codable, CaseIterable {
-    case network, feed, proof, address, size, digest, disk
-    case contents, links, identifier, version, signature, team
-    case replace, launch, busy
+    case network, feed, proof, address, unavailable, interrupted, size, digest, disk
+    case contents, links, identifier, version, signature, team, system
+    case replace, launch, busy, blocked, paused
 
     var text: String {
         switch self {
@@ -13,20 +13,25 @@ enum UpdateProblem: String, Error, Codable, CaseIterable {
         case .feed: return L("更新信息无法识别")
         case .proof: return L("更新信息未通过核对")
         case .address: return L("更新的地址不受信任")
+        case .unavailable: return L("无法下载安装包")
+        case .interrupted: return L("下载中断")
         case .size, .digest: return L("下载的文件与更新信息不符")
         case .disk: return L("无法写入磁盘")
         case .contents, .links, .identifier, .version: return L("安装包的内容不正确")
         case .signature, .team: return L("安装包的签名不正确")
+        case .system: return L("此版本不适用于本机的系统")
         case .replace: return L("系统不允许替换应用，可在“系统设置 › 隐私与安全性 › App 管理”中允许")
         case .launch: return L("新版本未能启动，已恢复原来的版本")
         case .busy: return L("正在备份或处理数据，请稍后再试")
+        case .blocked: return L("有打开的对话框，请关闭后再试")
+        case .paused: return L("现有已暂停的进程，请再次点按“立即更新”")
         }
     }
 
-    /// 与安装包本身无关，稍后即可再试，不计入次数
-    var isPassing: Bool { self == .network || self == .busy }
+    /// 与安装包本身无关，稍后即可再试，不计入次数。下载中断的须计入：否则网络每次都在途中断开时，会不停地从头下载
+    var isPassing: Bool { [.network, .busy, .blocked, .paused].contains(self) }
 
-    static func of(_ error: Error) -> UpdateProblem { error as? UpdateProblem ?? (error is URLError ? .network : .disk) }
+    static func of(_ error: Error) -> UpdateProblem { error as? UpdateProblem ?? (error is URLError || error is CancellationError ? .network : .disk) }
 }
 
 /// 按数字逐段比较的版本号，含有其他字符的不接受。
@@ -40,6 +45,7 @@ struct AppVersion: Comparable {
     }
 
     static func < (a: AppVersion, b: AppVersion) -> Bool { a.parts.lexicographicallyPrecedes(b.parts) }
+    static func isHigher(_ a: String, than b: String) -> Bool { AppVersion(a).flatMap { a in AppVersion(b).map { a > $0 } } ?? false }
 
     static var system: AppVersion? {
         let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -69,7 +75,7 @@ struct Release: Equatable {
 
     /// 高于现有的版本，且能在本机运行
     func suits(_ current: String, system: AppVersion? = .system, machine: String = Release.machine) -> Bool {
-        guard let new = AppVersion(version), let old = AppVersion(current), new > old, arch?.contains(machine) ?? true else { return false }
+        guard AppVersion.isHigher(version, than: current), arch?.contains(machine) ?? true else { return false }
         guard let minimum else { return true }
         guard let minimum = AppVersion(minimum), let system else { return false }
         return system >= minimum
@@ -129,27 +135,30 @@ final class UpdateTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     private var total = 0
     private var problem: Error?
     private var finish: CheckedContinuation<Int, Error>?
+    private var ended: Result<Int, Error>?
 
     private init(limit: Int, receive: @escaping (Data) throws -> Void) { (self.limit, self.receive) = (limit, receive) }
 
     /// handlers 供测试以假的服务器代替网络
     static func feed(_ url: URL = UpdateFeed.address, handlers: [AnyClass]? = nil) async throws -> Data {
         var data = Data()
-        do { _ = try await run(url, limit: UpdateFeed.maximumFeed, within: 60, handlers) { data.append($0) } } catch UpdateProblem.size { throw UpdateProblem.feed }
+        do { _ = try await run(url, limit: UpdateFeed.maximumFeed, within: 60, handlers) { data.append($0) } } catch UpdateProblem.size { throw UpdateProblem.feed } catch UpdateProblem.unavailable { throw UpdateProblem.network }
         return data
     }
 
     static func package(_ release: Release, to path: String, handlers: [AnyClass]? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
         guard FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]), let file = FileHandle(forWritingAtPath: path) else { throw UpdateProblem.disk }
         defer { try? file.close() }
-        var hash = SHA256(), received = 0, shown = 0
-        let total = try await run(release.url, limit: release.size, within: 1800, handlers) { data in
-            do { try file.write(contentsOf: data) } catch { throw UpdateProblem.disk }
-            hash.update(data: data)
-            received += data.count
-            let percent = received * 100 / release.size
-            if percent > shown { shown = percent; progress(Double(percent) / 100) }
-        }
+        var hash = SHA256(), received = 0, shown = 0, total = 0
+        do {
+            total = try await run(release.url, limit: release.size, within: 1800, handlers) { data in
+                do { try file.write(contentsOf: data) } catch { throw UpdateProblem.disk }
+                hash.update(data: data)
+                received += data.count
+                let percent = received * 100 / release.size
+                if percent > shown { shown = percent; progress(Double(percent) / 100) }
+            }
+        } catch UpdateProblem.network where received > 0 { throw UpdateProblem.interrupted }
         guard total == release.size else { throw UpdateProblem.size }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == release.sha256 else { throw UpdateProblem.digest }
     }
@@ -168,10 +177,15 @@ final class UpdateTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         if let handlers { configuration.protocolClasses = handlers }
         let transfer = UpdateTransfer(limit: limit, receive: receive), session = URLSession(configuration: configuration, delegate: transfer, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        return try await withCheckedThrowingContinuation {
-            transfer.finish = $0
-            session.dataTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)).resume()
-        }
+        let task = session.dataTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { finish in
+                // 与各项回调同在一个队列中；尚未开始即已取消的，回调可能在此之前到来
+                session.delegateQueue.addOperation {
+                    if let ended = transfer.ended { finish.resume(with: ended) } else { transfer.finish = finish; task.resume() }
+                }
+            }
+        } onCancel: { task.cancel() }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -183,7 +197,7 @@ final class UpdateTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         if problem == nil {
             if !UpdateFeed.trusts(response.url) { problem = UpdateProblem.address }
-            else if (response as? HTTPURLResponse)?.statusCode != 200 { problem = UpdateProblem.network }
+            else if (response as? HTTPURLResponse)?.statusCode != 200 { problem = UpdateProblem.unavailable }
             else if response.expectedContentLength > Int64(limit) { problem = UpdateProblem.size }
         }
         completionHandler(problem == nil ? .allow : .cancel)
@@ -202,7 +216,8 @@ final class UpdateTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let failure = problem ?? error.map({ _ in UpdateProblem.network }) { finish?.resume(throwing: failure) } else { finish?.resume(returning: total) }
+        let result = (problem ?? error.map { _ in UpdateProblem.network }).map(Result.failure) ?? .success(total)
+        if let finish { finish.resume(with: result) } else { ended = result }
         finish = nil
     }
 }

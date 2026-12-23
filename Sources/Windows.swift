@@ -208,6 +208,7 @@ final class Windows: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     /// 主窗口开着，包括已最小化的
     var isOpen: Bool { window != nil }
+    var isShown: Bool { window?.isVisible == true && window?.isMiniaturized == false }
 
     static func make(_ content: some View) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

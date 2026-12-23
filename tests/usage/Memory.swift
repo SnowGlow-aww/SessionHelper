@@ -18,8 +18,12 @@ final class MemoryBackend: UsageBackend, @unchecked Sendable {
     var failing: Set<String> = []
     var retained: [Int] = []
 
+    /// 每次调用期间执行
+    var during: (() -> Void)?
+
     func call(_ command: String, _ a: [String: Any]) throws -> Data {
         calls.append(command)
+        during?()
         // 与正式实现一致：参数必须能写成 JSON
         let a = try JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: a)) as! [String: Any]
         if failing.contains(command) { throw UsageError(message: "失败") }

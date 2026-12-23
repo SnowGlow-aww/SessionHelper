@@ -152,22 +152,24 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         send(content, "backup", sound: settings.value.alerts.performanceSound)
     }
 
-    /// 新版本可用或已更新。免打扰时段内不发，返回假，留待以后。
+    /// 新版本可用或已更新。免打扰时段内不发，返回假，留待以后；用户刚刚要求的更新没有进行时照发，只是 Mac 上不出声。
     func post(_ notice: UpdateModel.Notice) -> Bool {
-        guard !AppSettings.inQuietHours(settings.value.alerts, at: Date()) else { return false }
-        let content = UNMutableNotificationContent()
+        let quiet = AppSettings.inQuietHours(settings.value.alerts, at: Date()), content = UNMutableNotificationContent(), name = "Sessions Helper "
+        if case .stopped = notice {} else if quiet { return false }
         content.userInfo = ["page": MainPage.general.rawValue]
         switch notice {
         case .updated(let version):
             content.title = L("已更新到 \(version)")
             content.body = L("更新内容见“设置 › 通用”。")
         case .available(let version, let manual):
-            let name = "Sessions Helper \(version)"
-            content.title = L("\(name) 可用")
+            content.title = L("\(name + version) 可用")
             content.body = manual ? L("点按前往下载页。") : L("可在“设置 › 通用”中更新。")
             if manual { content.userInfo = ["link": UpdateFeed.page.absoluteString] }
+        case .stopped(let version, let reason):
+            content.title = name + version
+            content.body = L("未能更新：\(reason.text)")
         }
-        send(content, "update", sound: settings.value.alerts.finishedSound)
+        send(content, "update", sound: quiet ? "" : settings.value.alerts.finishedSound, always: true)
         return true
     }
 

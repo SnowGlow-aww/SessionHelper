@@ -18,9 +18,9 @@ struct UpdateInstaller: Sendable {
     static let identifier = "com.amia.sessionhelper"
     /// 公开的安装包没有开发者签名；带有开发者签名的，是在本机构建的
     static let publisher: String? = nil
+    /// Info.plist 中的标记，由 build.sh --package 写入。没有的是自行构建的，不以公开的版本替换
+    static let published = "SessionHelperPackage"
     private static let prefix = "SessionHelper-update-"
-    /// 新版本就绪后在存放旧版本的文件夹中留下的标记
-    static let marker = "started"
 
     private var parent: String { (app as NSString).deletingLastPathComponent }
     private var name: String { (app as NSString).lastPathComponent }
@@ -44,7 +44,11 @@ struct UpdateInstaller: Sendable {
         let volume = try? URL(fileURLWithPath: parent).resourceValues(forKeys: [.volumeIsReadOnlyKey, .volumeSupportsSwapRenamingKey])
         if volume?.volumeIsReadOnly != false { return .place }
         if volume?.volumeSupportsSwapRenaming != true || access(parent, W_OK) != 0 || access(app, W_OK) != 0 { return .folder }
-        return team(app).map { $0 == Self.publisher } ?? true ? nil : .built
+        return team(app).map { $0 == Self.publisher } ?? true && Self.info(app)?[Self.published] as? Bool == true ? nil : .built
+    }
+
+    private static func info(_ app: String) -> [String: Any]? {
+        FileManager.default.contents(atPath: app + "/Contents/Info.plist").flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
     }
 
     /// 签名所属的开发者团队；临时签名的没有
@@ -71,11 +75,14 @@ struct UpdateInstaller: Sendable {
         let names = Files.names(in: folder), fresh = "\(folder)/\(names.first ?? "")"
         guard names.count == 1, fresh.hasSuffix(".app"), Self.kind(fresh) == .typeDirectory else { throw UpdateProblem.contents }
         try checkLinks(fresh)
-        let info = FileManager.default.contents(atPath: fresh + "/Contents/Info.plist").flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
+        let info = Self.info(fresh)
         guard info?["CFBundleIdentifier"] as? String == Self.identifier else { throw UpdateProblem.identifier }
         guard info?["CFBundleShortVersionString"] as? String == version else { throw UpdateProblem.version }
         try checkSignature(fresh)
         guard team(app).map({ $0 == team(fresh) }) ?? true else { throw UpdateProblem.team }
+        // 清单中的系统与架构不在签名之内，以应用本身所写的为准
+        let minimum = AppVersion(info?["LSMinimumSystemVersion"] as? String ?? "0"), kinds = Bundle(path: fresh)?.executableArchitectures?.map(\.intValue) ?? []
+        guard let minimum, let system = AppVersion.system, minimum <= system, kinds.contains(Release.machine == "arm64" ? NSBundleExecutableArchitectureARM64 : NSBundleExecutableArchitectureX86_64) else { throw UpdateProblem.system }
         return fresh
     }
 
@@ -138,6 +145,12 @@ struct UpdateInstaller: Sendable {
 
     func discard(_ folder: String) { try? FileManager.default.removeItem(atPath: folder) }
 
+    /// 删除原来的版本，返回是否已不在原处。先改名：不会只删去一部分，而看护的脚本仍要以它换回
+    func retire(_ folder: String) -> Bool {
+        if rename(folder, folder + "-done") == 0 { discard(folder + "-done") }
+        return !FileManager.default.fileExists(atPath: folder)
+    }
+
     /// 清除以前留下的文件夹。
     func sweep() {
         for name in Files.names(in: scratch) where name.hasPrefix(Self.prefix) { discard("\(scratch)/\(name)") }
@@ -146,37 +159,65 @@ struct UpdateInstaller: Sendable {
 
     // MARK: 重新启动
 
-    /// 等本进程退出后打开新版本；新版本没有就绪的，换回原来的版本再打开。
-    func relaunch(_ folder: String) throws {
+    /// 旧进程是否仍在运行
+    var isWaiting: Bool { kill(process, 0) == 0 }
+
+    /// 等本进程退出后打开新版本；新版本没有就绪的，换回原来的版本再打开。返回等候中的脚本。
+    /// record 为存有 pending 的记录：新版本清除 pending，即为就绪。
+    @discardableResult func relaunch(_ folder: String, record: String) throws -> Process {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
-        helper.arguments = ["-c", Self.script, "sh", String(process), app, folder, String(patience.absent), String(patience.silent)] + opener
-        helper.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+        helper.arguments = ["-c", Self.script, "sh", String(process), app, folder, record, String(patience.absent), String(patience.silent)] + opener
+        // 没有写明语言时，ps 会把路径中的汉字改写为转义符号
+        helper.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "en_US.UTF-8"]
         helper.currentDirectoryURL = URL(fileURLWithPath: "/")
         (helper.standardInput, helper.standardOutput, helper.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
         do { try helper.run() } catch { throw UpdateProblem.replace }
+        return helper
     }
 
-    /// 参数：旧进程、应用、存放旧版本的文件夹、等待的次数（两项），其后为打开应用的命令。
-    /// 旧进程刚退出时系统可能尚未登记，打开会失败，因此重试数次。
+    /// 命令行 --exchange <甲> <乙>：由系统一步互换，供脚本换回原来的版本时使用。
+    static func exchange(_ arguments: [String]) -> Bool? {
+        guard let flag = arguments.firstIndex(of: "--exchange"), arguments.count > flag + 2 else { return nil }
+        return renamex_np(arguments[flag + 1], arguments[flag + 2], UInt32(RENAME_SWAP)) == 0
+    }
+
+    /// 参数：旧进程、应用、存放旧版本的文件夹、记录、等待的次数（两项），其后为打开应用的命令。
+    /// 旧进程不论多久才退出都等候：此时新版本已经换入，须由此脚本看护。它刚退出时系统可能尚未登记，打开会失败，因此重试数次。
+    /// 就绪与否只看记录中是否还有该文件夹。换回时它必定还在，原来的版本据此记下失败，不会反复安装。
+    /// 数据库在新版本启动之前留存一份：新版本改变了结构的，原来的版本不能读取，换回时一并恢复。
     private static let script = """
-    pid=$1 app=$2 folder=$3 absent=$4 silent=$5; shift 5
-    turn=0; while kill -0 "$pid" 2>/dev/null; do turn=$((turn + 1)); [ $turn -lt 600 ] || exit 1; sleep 0.2; done
+    pid=$1 app=$2 folder=$3 record=$4 absent=$5 silent=$6; shift 6
+    old=$folder/${app##*/} data=${record%/*} kept=$folder/data
+    while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    mkdir "$kept" && cp -cp "$data"/usage.db* "$kept" || rm -rf "$kept"
     start() { turn=0; until "$@" "$app"; do turn=$((turn + 1)); [ $turn -lt 10 ] || return 1; sleep 0.5; done; }
-    ready() { [ -e "$folder/\(marker)" ] || [ ! -d "$folder" ]; }
-    running() { ps -axww -o pid=,comm= | while read -r id path; do case $path in "$app/Contents/MacOS/"*) echo "$id";; esac; done; }
+    ready() { [ ! -d "$folder" ] || { [ -r "$record" ] && ! grep -qF "${folder##*/}" "$record"; }; }
+    running() { ps -axww -o pid=,comm= | while read -r id path; do case $path in */Contents/MacOS/*) [ "$path" -ef "$app/Contents/MacOS/${path##*/}" ] && echo "$id";; esac; done; }
+    edition() { sqlite3 "$1/usage.db" 'PRAGMA user_version'; }
     start "$@"
-    gone=0 turn=0
+    gone=0 turn=0 left= stopped=
     until ready || [ $gone -ge "$absent" ] || [ $turn -ge "$silent" ]; do
       sleep 0.5; turn=$((turn + 1))
-      if [ -n "$(running)" ]; then gone=0; else gone=$((gone + 1)); fi
+      [ -n "$left" ] && kill -0 $left || left=$(running)
+      if [ -n "$left" ]; then gone=0; else gone=$((gone + 1)); fi
     done
-    if ready; then rm -rf "$folder"; exit 0; fi
-    for signal in TERM KILL; do
-      left=$(running); [ -n "$left" ] || break
-      kill -$signal $left; sleep 3
-    done
-    mv "$app" "$folder/failed" && { mv "$folder/${app##*/}" "$app" || mv "$folder/failed" "$app"; }
+    if ! ready; then
+      for signal in TERM KILL; do
+        left=$(running); [ -n "$left" ] || break
+        stopped=1; kill -$signal $left; sleep 3
+      done
+    fi
+    if ready; then
+      rm -rf "$folder"
+      [ -z "$stopped" ] || start "$@"
+      exit 0
+    fi
+    if "$old/Contents/MacOS/SessionHelper" --exchange "$old" "$app" || { mv "$app" "$folder/failed" && { mv "$old" "$app" || { mv "$folder/failed" "$app"; false; }; }; }; then
+      if [ -d "$kept" ] && [ "$(edition "$data")" != "$(edition "$kept")" ]; then
+        mkdir "$folder/newer" && mv "$data"/usage.db* "$folder/newer" && mv "$kept"/usage.db* "$data" || mv "$folder/newer"/* "$data"
+      fi
+    fi
     start "$@"
     """
 }

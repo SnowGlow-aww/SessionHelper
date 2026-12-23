@@ -45,6 +45,8 @@ final class SettingsStore: ObservableObject {
         guard let file = Files.json(data), let app = file["app"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: app),
               var settings = AppSettings.merge(section) else { return nil }
         let notes = settings.adapt(replacing: value)
+        // 更新方式关系到是否联网与自动安装。早先的文件没有这一项，沿用现有的，不悄悄改回自动安装
+        if ((app["updates"] as? [String: Any])?["mode"] as? String).flatMap(AppSettings.UpdateMode.init) == nil { settings.updates.mode = value.updates.mode }
         value = settings
         if let usage = file["usage"] as? [String: Any], let section = try? JSONSerialization.data(withJSONObject: usage),
            var decoded = try? JSONDecoder().decode(UsageSettings.self, from: section) {

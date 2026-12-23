@@ -90,6 +90,9 @@ def inspect(package):
         info = plistlib.loads(archive.read(names[0])) if len(names) == 1 else {}
     if (info.get("CFBundleIdentifier"), info.get("CFBundleShortVersionString")) != (MAC_IDENTIFIER, package.version):
         sys.exit(f"{package.name} 中的应用与名称不符")
+    # 没有此标记的，安装之后不再自动更新
+    if info.get("SessionHelperPackage") is not True:
+        sys.exit(f"{package.name} 不是以 ./build.sh --package 打包的")
     return info
 
 

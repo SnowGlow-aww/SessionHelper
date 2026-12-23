@@ -101,9 +101,9 @@ Launch at login is off by default; turn it on in Settings › General.
 
 ### Updates
 
-Starting with 1.1.0, the app checks for updates two minutes after it starts and every six hours after that. By default, updates are installed automatically: the download’s signature and SHA-256 are verified, and once the panel and windows are closed and no process is paused, the app is replaced and restarted. If the new version doesn’t start, the previous one is restored.
+Starting with 1.1.0, the app checks for updates two minutes after it starts and every six hours after that. By default, updates are installed automatically: the download’s signature and SHA-256 are verified, and once the panel and windows are closed and no process is paused, the app is replaced and restarted. If the new version doesn’t start, or quits unexpectedly right after starting, the previous one is restored.
 
-In Settings › General you can switch to Alert Only or Off, check manually, and see what’s new. Copies you build yourself and sign with a developer certificate, and copies in a folder that can’t be changed, only alert you.
+In Settings › General you can switch to Alert Only or Off, check manually, and see what’s new. Copies you build from source, and copies in a folder that can’t be changed, only alert you.
 
 ## Windows and Linux
 

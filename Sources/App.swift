@@ -8,6 +8,7 @@ import SwiftUI
 enum Main {
     @MainActor static func main() {
         let arguments = CommandLine.arguments
+        if let done = UpdateInstaller.exchange(arguments) { exit(done ? 0 : 1) }
         if arguments.contains("--json") {
             CommandTools.printJSON()
         } else if arguments.contains("--import-cc-switch") {
@@ -121,11 +122,12 @@ final class AppModel: ObservableObject {
     static var version: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
 
     /// 更新须重新启动应用，据此判断此刻是否合适。
-    private var surroundings: UpdateModel.Surroundings {
+    var surroundings: UpdateModel.Surroundings {
         // 结束进程后，最多等待十五秒再强制结束，其间不可退出
         let ending = performance.interventions.prefix(20).contains { $0.kind == .terminate && abs($0.date.timeIntervalSinceNow) < 20 }
-        return .init(occupied: panel.visible || windows.isOpen || Windows.hasSheet() || NSApplication.shared.modalWindow != nil || phone.pairing != nil,
-                     paused: performance.paused.reduce(0) { $0 + $1.keys.count }, working: backup.working || usage.working > 0 || ending)
+        let blocked = Windows.hasSheet() || NSApplication.shared.modalWindow != nil
+        return .init(occupied: panel.visible || windows.isOpen || blocked || phone.pairing != nil, blocked: blocked,
+                     paused: performance.paused.reduce(0) { $0 + $1.keys.count }, working: backup.working || usage.working > 0 || ending, showing: windows.isShown && navigation.page == .general)
     }
 
     /// 截图与测试：固定内容，不读取本机数据，也不启动任何定时任务。

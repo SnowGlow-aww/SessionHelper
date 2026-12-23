@@ -4,7 +4,7 @@ import Foundation
 // 在临时目录中搭出各种记录，核对扫描结果。用法：./build.sh --test
 
 // 供更新测试使用的假应用
-if CommandLine.arguments[0].contains("/Sessions Helper.app/Contents/MacOS/") { await runFakeApp(CommandLine.arguments[0]) }
+if CommandLine.arguments[0].hasSuffix(".app/Contents/MacOS/SessionHelper") { await runFakeApp(CommandLine.arguments[0]) }
 // 供进程归属测试使用的下级进程
 if CommandLine.arguments.contains("--sleep") { sleep(20); exit(0) }
 if let flag = CommandLine.arguments.firstIndex(of: "--host") {

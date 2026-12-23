@@ -6,7 +6,7 @@ final class BackupModel: ObservableObject {
     @Published private(set) var items: [Backup.Item] = []
     /// 备份文件夹存在而无法读取
     @Published private(set) var unreadable = false
-    @Published private(set) var working = false
+    @Published var working = false
     @Published private(set) var lastBackup: Date?
     @Published var message: String?
     @Published private(set) var failed = false
