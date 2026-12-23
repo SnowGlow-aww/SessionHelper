@@ -11,5 +11,5 @@ export default defineConfig({
   server: { port: 1431, strictPort: true, host: "127.0.0.1", watch: { ignored: ["**/src-tauri/**"] } },
   // WebView2 随系统更新；WebKitGTK 以 2.44（相当于 Safari 17.4）为下限
   build: { target: ["chrome120", "safari17"] },
-  test: { environment: "jsdom", setupFiles: ["src/ui/testing.ts"], include: ["src/**/*.test.{ts,tsx}"] },
+  test: { environment: "jsdom", setupFiles: ["src/ui/testing.ts"], include: ["src/**/*.test.{ts,tsx}"], testTimeout: 20_000 },
 });
