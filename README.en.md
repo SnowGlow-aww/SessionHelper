@@ -100,7 +100,7 @@ Requires Windows 10 22H2 or later, or Linux with WebKitGTK 4.1 (2.44 or later) a
 ### What’s different
 
 - The tray icon shows a single number: sessions needing attention or, if there are none, running sessions. The rest is in its tooltip. GNOME needs the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/), which can also show text next to the icon
-- For now it only alerts you: it doesn’t pause processes or act on its own, though you can end a process on the Performance page. Pausing and automatic actions are written but stay off until they have been checked against real processes on both systems; they will need Windows 11 or Linux
+- By default it only alerts you. Pausing and automatic actions can be turned on in Settings and need Windows 11 or Linux; on Windows 10 it only alerts you and you can end a process yourself. This part has been checked against real processes on GitHub’s test machines, but not yet over everyday use
 - On Windows, a process can’t be asked to quit first. It ends immediately, and unsaved results are lost
 - Backups have no default location; choose a folder first
 - Phone access uses a fixed name, `sessions-xxxx.local`, unrelated to the computer’s name

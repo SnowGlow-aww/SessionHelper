@@ -27,7 +27,7 @@ We don’t recommend turning off your system’s protection for this.
 
 - The tray icon shows a single number (sessions needing attention, otherwise running sessions); the rest is in its tooltip. GNOME can show text next to the icon
 - On Windows, ending a process can’t ask it to quit first. It ends immediately, and unsaved results are lost
-- For now it only alerts you: it doesn’t pause processes or act on its own, though you can end a process yourself. Pausing and automatic actions are written but stay off until they have been checked against real processes on both systems; they will need Windows 11 or Linux, and Windows 10 will keep to alerts
+- By default it only alerts you. Pausing and automatic actions can be turned on in Settings and need Windows 11 or Linux; on Windows 10 it only alerts you and you can end a process yourself. This part has been checked against real processes on GitHub’s test machines, but not yet over everyday use
 - Backups have no default location; choose a folder first. Backups use the same format as the macOS version, so either can restore the other’s from a synced folder
 - Phone access uses a fixed name, `sessions-xxxx.local`, unrelated to the computer’s name
 - Sessions inside WSL aren’t supported yet

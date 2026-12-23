@@ -333,7 +333,7 @@ fn usage_is_measured() {
     let mut s = Stage::new("usage");
     let (busy, large, server) = (s.start("command", "spin"), s.start("command", "fill 200"), s.start("command", "listen"));
     let mut sampler = Sampler::new(&s.system);
-    assert!(within(SOON, || s.system.processes.list().iter().any(|info| info.key == large && info.committed > 190 * MB)));
+    assert!(within(SOON, || s.system.processes.list().iter().any(|info| info.key == large && info.committed.min(info.memory) > 190 * MB)));
     let first = &sampler.sample(&[s.root()])[&s.session];
     assert!(first.cpu == 0.0 && first.memory > 190 * MB, "首次采样只有内存");
     // 演示的 host 不走时，因此只在真实的系统上核对 CPU

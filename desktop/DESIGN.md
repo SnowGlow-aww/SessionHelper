@@ -571,7 +571,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 ### 5.2 真实进程的测试
 
-`cargo test --features process-tests --test processes -- --test-threads=1`，在 CI 的两个系统上运行，只操作测试自己启动的进程：归属（父子链断开、环境变量标记、另一会话嵌套）；识别命令；监听端口；暂停 → 确认停住 → 恢复；强制结束本应用后进程恢复；启动时间不符时不操作；结束。**这一组没有通过的系统不提供暂停与自动干预**：由 `sys/mod.rs` 的 `VERIFIED` 控制，现在两个系统都为假。
+`cargo test --features process-tests --test processes -- --test-threads=1`，在 CI 的两个系统上运行，只操作测试自己启动的进程：归属（父子链断开、环境变量标记、另一会话嵌套）；识别命令；监听端口；暂停 → 确认停住 → 恢复；强制结束本应用后进程恢复；启动时间不符时不操作；结束。**这一组没有通过的系统不提供暂停与自动干预**：由 `sys/mod.rs` 的 `VERIFIED` 控制；2026-12-23 起两个系统都已通过，因此开放，默认仍只提醒。
 
 ### 5.3 截图
 
@@ -748,7 +748,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 以上各部分已合入，替身与空实现都已删除。第 6.1 至 6.4 节留作各部分来历与接口的说明。发布之前依次进行：
 
 1. 推送分支，由工作流在两个系统上运行测试、打包并截图；逐张看过截图。
-2. `tests/processes.rs` 在某个系统上通过之后，把 `sys/mod.rs` 的 `VERIFIED` 在该系统上改为真，并更改四份 README 中“目前只提醒”一条。
+2. （已完成）`tests/processes.rs` 在两个系统上通过，`sys/mod.rs` 的 `VERIFIED` 已改为真。
 3. 按第 10.1 节在真机上核对。
 
 重新生成 `fixtures/` 时，`demo/` 与 `phone/` 须一并更新：两者依据同一时刻。随后运行 `UPDATE_FIXTURES=1 cargo test --lib current`。

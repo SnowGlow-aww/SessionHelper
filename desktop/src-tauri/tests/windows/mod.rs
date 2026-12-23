@@ -14,7 +14,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use ::windows::Win32::Foundation::{FILETIME, HANDLE};
 use ::windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
-use ::windows::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass, GetProcessTimes, BELOW_NORMAL_PRIORITY_CLASS};
+use ::windows::Win32::System::Threading::{GetCurrentProcess, GetPriorityClass, GetProcessTimes, BELOW_NORMAL_PRIORITY_CLASS, IDLE_PRIORITY_CLASS};
 
 const ROLE: &str = "SESSIONS_HELPER_ROLE";
 const SECOND: Duration = Duration::from_secs(1);
@@ -168,7 +168,10 @@ fn listed_figures_match_the_public_interfaces() {
     let now = chrono::Utc::now().timestamp_millis();
     assert!((0..60_000).contains(&(now - shown.started_at)), "{} {now}", shown.started_at);
     assert_eq!(shown.name, std::env::current_exe().unwrap().file_stem().unwrap().to_string_lossy());
-    assert_eq!((shown.parent, shown.orphaned, shown.paused, shown.lowered, shown.group), (Some(std::process::id()), false, false, false, None));
+    // 下级沿用本进程的优先级，而工作流的机器原本就以较低的优先级运行测试
+    // SAFETY: 本进程的伪句柄总是有效
+    let lowered = [BELOW_NORMAL_PRIORITY_CLASS.0, IDLE_PRIORITY_CLASS.0].contains(&unsafe { GetPriorityClass(GetCurrentProcess()) });
+    assert_eq!((shown.parent, shown.orphaned, shown.paused, shown.lowered, shown.group), (Some(std::process::id()), false, false, lowered, None));
     assert!(find(&system, std::process::id()).is_none(), "不列出自己");
 }
 
@@ -234,13 +237,13 @@ fn folders_follow_the_process() {
 #[test]
 fn another_process_with_the_same_number_is_left_alone() {
     let (system, mut fake) = (system(), start("wait", |_| {}));
-    let key = info(&system, &fake).key;
+    let ProcessInfo { key, lowered, .. } = info(&system, &fake);
     let other = ProcessKey { started: key.started + 1, ..key };
     assert_eq!((system.processes.arguments(other), system.processes.folder(other), system.processes.executable(other)), (Read::Missing, Read::Missing, Read::Missing));
     let control = &system.control;
     assert!(control.exists(key) && !control.exists(other) && !control.is_paused(other));
     assert!(control.pause(&[other]).keys.is_empty() && control.terminate(&[other]).is_empty() && control.lower_priority(&[other]).is_empty() && control.resume(&[other]).is_empty());
-    assert!(fake.process.try_wait().unwrap().is_none() && !info(&system, &fake).lowered);
+    assert!(fake.process.try_wait().unwrap().is_none() && info(&system, &fake).lowered == lowered);
     // 自己不可操作
     let (mut created, mut ended, mut kernel, mut user) = <(FILETIME, FILETIME, FILETIME, FILETIME)>::default();
     // SAFETY: 本进程的伪句柄总是有效；四个指针都指向可写的局部变量
@@ -383,7 +386,8 @@ fn records_match_their_process() {
     assert_eq!(matches(Some(&ticks), None), Some(true), "{ticks} {}", key.started);
 }
 
-/// Git Bash 执行的命令：环境中的标记由下级继承并可读出，即使父子链已经断开（DESIGN.md 第 10.1 节第 2 项）
+/// Git Bash 执行的原生程序：环境中的标记由下级继承并可读出，即使父子链已经断开（DESIGN.md 第 10.1 节第 2 项）。
+/// Git Bash 自带的工具（sleep 等）由它自行传递环境，系统中读不到；读不到时只是不归入会话，因此不要求
 #[test]
 fn commands_of_git_bash_keep_their_marks() {
     let bash = Path::new(&std::env::var("ProgramFiles").unwrap()).join(r"Git\bin\bash.exe");
@@ -392,21 +396,23 @@ fn commands_of_git_bash_keep_their_marks() {
         return;
     }
     let system = system();
-    let process = Command::new(bash).args(["-c", "sleep 61 & exec sleep 62"]).env("CLAUDE_CODE_SESSION_ID", "s-1").env("CLAUDE_CODE_CHILD_SESSION", "1").stdin(Stdio::null()).stdout(Stdio::null()).spawn().unwrap();
+    let own = std::env::current_exe().unwrap();
+    let script = r#"sleep 61 & "$0" windows::helper --exact --ignored --nocapture & exec "$0" windows::helper --exact --ignored --nocapture"#;
+    let process = Command::new(bash).args(["-c", script]).arg(&own).env(ROLE, "linger").env("CLAUDE_CODE_SESSION_ID", "s-1").env("CLAUDE_CODE_CHILD_SESSION", "1").stdin(Stdio::null()).stdout(Stdio::null()).spawn().unwrap();
     let fake = Fake { process, said: String::new() };
     let names = ["CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"];
-    let marked = || {
-        let list = system.processes.list();
-        let sleeping = list.into_iter().filter(|info| info.name.eq_ignore_ascii_case("sleep"));
-        sleeping.filter(|info| matches!(system.processes.environment(info.key, &names), Read::Value(found) if found.len() == 2)).collect::<Vec<_>>()
-    };
+    let mark = |info: &ProcessInfo| matches!(system.processes.environment(info.key, &names), Read::Value(found) if found.get("CLAUDE_CODE_SESSION_ID").is_some_and(|id| id == "s-1") && found.len() == 2);
+    let name = own.file_stem().unwrap().to_string_lossy().into_owned();
     let mut found = vec![];
-    eventually("没有找到两个 sleep", || {
-        found = marked();
+    eventually("没有找到两个原生程序", || {
+        found = system.processes.list().into_iter().filter(|info| info.name == name && mark(info)).collect::<Vec<_>>();
         found.len() >= 2
     });
+    for info in system.processes.list().iter().filter(|info| info.name.eq_ignore_ascii_case("sleep")) {
+        println!("sleep {} 上级 {:?} 能读出标记：{}", info.key.pid, info.parent, mark(info));
+    }
     for info in &found {
-        println!("{} 上级 {:?} 脱离 {} 参数 {:?}", info.key.pid, info.parent, info.orphaned, system.processes.arguments(info.key));
+        println!("{} 上级 {:?} 脱离 {}", info.key.pid, info.parent, info.orphaned);
         assert_eq!(system.control.terminate(&[info.key]), [info.key]);
     }
     drop(fake);

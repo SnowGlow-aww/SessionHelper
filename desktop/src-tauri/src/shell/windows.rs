@@ -38,8 +38,8 @@ pub fn create(handle: &AppHandle, label: &'static str, look: &Look, near: Option
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost") || cfg!(debug_assertions) && url.host_str() == Some("127.0.0.1"))
         .on_new_window(|_, _| NewWindowResponse::Deny);
     if look.quiet {
-        // 与正在运行的应用分开，也不留下数据
-        builder = builder.incognito(true).data_directory(std::env::temp_dir().join(format!("sessions-helper-demo-{}", std::process::id())));
+        // 与正在运行的应用分开，也不留下数据。Linux 上不用无痕模式：网页框架只为首个窗口登记页面的协议，而无痕的各窗口互不相通，第二个便打不开
+        builder = builder.incognito(!cfg!(target_os = "linux")).data_directory(std::env::temp_dir().join(format!("sessions-helper-demo-{}", std::process::id())));
         if cfg!(windows) {
             // 前半为 wry 的默认参数，另行指定时须一并写出；后者使没有显卡的机器也能以软件绘制 WebGL
             builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-unsafe-swiftshader --ignore-gpu-blocklist");

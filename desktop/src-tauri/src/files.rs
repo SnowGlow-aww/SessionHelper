@@ -19,7 +19,7 @@ pub struct Paths {
 
 impl Paths {
     pub fn demo() -> Self {
-        Paths { data: PathBuf::new(), phone: phone_pages(None), home: PathBuf::from("/home/demo") }
+        Paths { data: PathBuf::new(), phone: phone_pages(None), home: PathBuf::from(if cfg!(windows) { r"C:\Users\demo" } else { "/home/demo" }) }
     }
 }
 

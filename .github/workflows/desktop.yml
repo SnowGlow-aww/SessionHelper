@@ -54,6 +54,7 @@ jobs:
           workspaces: |
             core
             desktop/src-tauri
+          cache-on-failure: true
       - name: Linux 依赖
         if: runner.os == 'Linux'
         run: |

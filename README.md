@@ -100,7 +100,7 @@ cd SessionHelper
 ### 不同之处
 
 - 托盘图标只画一个数：等待处理的会话，没有时为运行中的会话，其余写在悬停提示中。GNOME 须安装 [AppIndicator 扩展](https://extensions.gnome.org/extension/615/appindicator-support/)，并可在图标旁显示文字
-- 目前只提醒，不暂停进程，也不自动干预，可在性能页手动结束进程。暂停与自动干预已经写成，在两个系统上以真实进程核对之前不开放；开放后需要 Windows 11 或 Linux
+- 默认只提醒；也可在设置中选用自动暂停或自动干预，需要 Windows 11 或 Linux，Windows 10 只提醒，可手动结束进程。这部分已在 GitHub 的测试机器上以真实进程核对，日常使用中的表现还有待验证
 - 在 Windows 上结束进程时不能先请求其退出，会直接结束，未保存的内容将丢失
 - 备份没有默认位置，须先选择文件夹
 - 手机访问使用固定的名称 `sessions-xxxx.local`，与电脑名称无关
