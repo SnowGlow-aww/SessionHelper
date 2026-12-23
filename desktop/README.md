@@ -23,6 +23,21 @@
 
 不建议为此关闭系统的保护。
 
+## 更新
+
+应用在启动两分钟后检查更新，此后每六小时一次。可在“设置 › 通用”中选择自动安装（默认）、仅提醒或关闭，也可手动检查，并查看更新内容。
+
+| 安装方式 | 自动安装时 |
+| --- | --- |
+| `.exe` | 在后台更新，不需要管理员权限 |
+| `.AppImage` | 在后台替换该文件；文件或其所在的文件夹不可写的，只提醒 |
+| `.msi`、`.deb` | 只提醒。点按“立即更新”后，由系统请求管理员权限 |
+| 直接运行构建出的程序，没有打包 | 无法得知安装方式，只提醒 |
+
+自动安装等到没有打开的面板与窗口、没有已暂停的进程时进行，完成后在后台重新启动。下载的内容须通过签名与 SHA-256 的核对。新版本不能启动时，以 `.exe` 安装的与 `.AppImage` 自动恢复原来的版本；同一版本三次没有成功的，不再自动尝试，改为提醒。
+
+检查更新只访问 `sakimizuki.accr.cc`，不附带任何内容。自行打包并安装的，同样会更新为下载页的版本；不需要时请改为仅提醒或关闭。
+
 ## 与 macOS 版的不同
 
 - 系统托盘的图标只画一个数（等待处理的会话，其次为运行中的），其余写在悬停提示中；GNOME 可在图标旁显示文字
@@ -48,7 +63,7 @@ Windows 上程序位于 `%LOCALAPPDATA%\Sessions Helper\sessions-helper.exe`。�
 
 ## 数据
 
-保存在 Windows 的 `%LOCALAPPDATA%\org.sessionshelper.desktop\data`，Linux 的 `~/.local/share/org.sessionshelper.desktop/data`。卸载时默认保留。各工具的记录只读取、不修改；联网与隐私的说明与 macOS 版相同。
+保存在 Windows 的 `%LOCALAPPDATA%\org.sessionshelper.desktop\data`，Linux 的 `~/.local/share/org.sessionshelper.desktop/data`。卸载时默认保留。更新期间，其中的 `update` 文件夹存放下载的安装包与原来的程序，完成后删去。各工具的记录只读取、不修改；联网与隐私的说明与 macOS 版相同。
 
 从备份恢复时，原有的数据移到其中的“恢复前 <时间>”文件夹，确认无误后可自行删除。
 
@@ -73,7 +88,7 @@ npm test && npm run check
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-`sessions-helper --demo` 使用虚构的数据，不读写任何文件。`sessions-helper --shot <文件夹>` 依次拍下 [scripts/scenes.json](scripts/scenes.json) 所列的各页，只在 Windows 与 Linux 上可用。
+`scripts/update-test.mjs` 是自动更新的端到端测试，会安装与卸载应用，只在 CI 中运行。`sessions-helper --demo` 使用虚构的数据，不读写任何文件。`sessions-helper --shot <文件夹>` 依次拍下 [scripts/scenes.json](scripts/scenes.json) 所列的各页，只在 Windows 与 Linux 上可用。
 
 模块的划分与约定见 [DESIGN.md](DESIGN.md)。
 

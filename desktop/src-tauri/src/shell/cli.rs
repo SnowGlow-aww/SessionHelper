@@ -6,6 +6,7 @@ use crate::contract::{Language, Session};
 use crate::files::{self, Paths};
 use crate::settings::Store;
 use crate::sources::Scanner;
+use crate::updates::guard;
 use crate::usage::Usage;
 use crate::t;
 use serde_json::{json, Value};
@@ -70,6 +71,9 @@ pub fn is_link(argument: &str) -> bool {
 pub fn run(arguments: &[String]) -> Option<i32> {
     let given = |name: &str| arguments.iter().skip(1).position(|argument| argument == name).map(|at| &arguments[at + 2..]);
     // 由本应用自己启动的，不向终端输出
+    if let Some(rest) = given(guard::COMMAND) {
+        return Some(guard::run(rest));
+    }
     #[cfg(target_os = "linux")]
     if let Some(rest) = given("--guard") {
         crate::sys::linux::guard::run(Path::new(rest.first()?));
@@ -84,7 +88,7 @@ pub fn run(arguments: &[String]) -> Option<i32> {
     let command: Box<dyn FnOnce() -> i32> = if given("--help").or(given("-h")).is_some() {
         Box::new(help)
     } else if given("--version").or(given("-V")).is_some() {
-        Box::new(|| say(format!("Sessions Helper {}", env!("CARGO_PKG_VERSION"))))
+        Box::new(|| say(format!("Sessions Helper {}", crate::updates::VERSION)))
     } else if given("--json").is_some() {
         Box::new(move || print_json(demo))
     } else if given("--import-cc-switch").is_some() {
@@ -246,15 +250,10 @@ fn import_cc_switch() -> i32 {
     tauri::async_runtime::block_on(work).map_or_else(|error| complain(t!("导入失败：{0}", error.message)), |()| 0)
 }
 
-/// 应用是否正在运行：能取得使用权即没有
-fn running(data: &Path) -> bool {
-    data.is_dir() && instance::acquire(data, Duration::ZERO).is_none()
-}
-
 /// `--add-phone <文件夹> [分钟]`：请正在运行的应用开启手机访问并准备添加手机，把证书、二维码与说明存入该文件夹。供不在电脑前时使用
 fn add_phone(folder: &Path, minutes: u32) -> i32 {
     let Some((paths, _)) = settings() else { return complain(t!("无法得知家目录的位置")) };
-    if !running(&paths.data) {
+    if !instance::held(&paths.data) {
         return complain(t!("Sessions Helper 没有运行，请先打开"));
     }
     let id = match request::send(&paths.data, request::Kind::AddPhone { minutes: minutes.clamp(1, 1440) }) {
@@ -298,7 +297,7 @@ fn save(folder: &Path, answer: &request::Answer) -> std::io::Result<()> {
 /// `--quit`：请正在运行的应用退出，等到确已退出。没有在运行的，视为已经完成
 fn quit() -> i32 {
     let Some((paths, _)) = settings() else { return complain(t!("无法得知家目录的位置")) };
-    if !running(&paths.data) {
+    if !instance::held(&paths.data) {
         return 0;
     }
     if let Err(error) = request::send(&paths.data, request::Kind::Quit) {
@@ -369,7 +368,7 @@ mod tests {
     #[test]
     fn data_is_kept_for_the_user() {
         let paths = paths().unwrap();
-        assert!(paths.data.is_absolute() && paths.data.ends_with("org.sessionshelper.desktop/data") && !running(Path::new("/没有/此处")));
+        assert!(paths.data.is_absolute() && paths.data.ends_with("org.sessionshelper.desktop/data") && !instance::held(Path::new("/没有/此处")));
         assert!(include_str!("../../tauri.conf.json").contains(&format!("\"identifier\": \"{IDENTIFIER}\"")));
     }
 }

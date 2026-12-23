@@ -127,6 +127,8 @@ The packages aren’t code-signed, so your system will warn about an unknown sou
 
 Download only from that page, and compare the SHA-256 listed there. We don’t recommend turning off your system’s protection for this; to verify the app yourself, build it from source.
 
+Starting with 0.2.0, updates work as in the macOS version and are installed automatically by default. Copies installed with the `.exe`, and the `.AppImage`, update in the background. The `.msi` and `.deb` need administrator rights, so the app only alerts you; click Update Now and the system asks for permission.
+
 ### Build from source
 
 You need [Rust](https://rustup.rs) 1.94 or later and Node.js 24.15 or later; also the C++ build tools for Visual Studio on Windows, or `libwebkit2gtk-4.1-dev`, `librsvg2-dev` and `patchelf` on Debian and Ubuntu.

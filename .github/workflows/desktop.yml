@@ -128,6 +128,18 @@ jobs:
           path: desktop/src-tauri/target/release/bundle/packages
           retention-days: 14
           if-no-files-found: error
+      # 放在最后：它以同一构建目录另建立一份旧版本，并安装、更新、卸载应用
+      - name: 自动更新的端到端测试
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 30
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            dbus-run-session -- xvfb-run -a -s "-screen 0 1440x1000x24" node desktop/scripts/update-test.mjs
+          else
+            node desktop/scripts/update-test.mjs
+          fi
 
   # ubuntu-latest 的系统库较新，在其上建立的包只能用于同样新的系统。发给用户的 Linux 包在 22.04 上另行建立
   linux-packages:

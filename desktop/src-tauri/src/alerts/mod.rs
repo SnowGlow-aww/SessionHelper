@@ -42,7 +42,7 @@ pub trait Relay: Send + Sync {
 /// 用户点按通知或其中按钮的含义，由 `shell` 执行
 #[derive(Clone, Debug, PartialEq)]
 pub enum Meaning {
-    /// 在对应应用中打开会话的链接
+    /// 打开会话在对应应用中的链接，或下载页
     Link(String),
     /// 打开面板的性能页
     Performance,
@@ -71,7 +71,7 @@ struct Turn {
 
 /// 通知的用途，决定点按后的动作与是否附按钮
 enum Purpose<'a> {
-    /// 附会话的链接
+    /// 附会话的链接，或下载页的
     Session(Option<&'a str>),
     Performance,
     /// 已暂停：附“继续运行”与“结束进程”
@@ -158,11 +158,20 @@ impl Alerts {
 
     /// 其他通知，如自动备份失败、已添加手机。文字已译；always 为免打扰时段内也发出，只是不出声
     pub fn plain(&self, id: &str, title: String, body: String, always: bool) {
+        self.simple(id, title, body, always, None);
+    }
+
+    /// 与 [`Alerts::plain`] 相同，点按后打开 link
+    pub fn linked(&self, id: &str, title: String, body: String, link: Option<&str>) {
+        self.simple(id, title, body, false, link);
+    }
+
+    fn simple(&self, id: &str, title: String, body: String, always: bool, link: Option<&str>) {
         let Some(live) = &self.live else { return };
         let (settings, now) = (live.settings.get(), crate::demo::now());
         let silent = always && in_quiet_hours(&settings.app.alerts, now);
         let sound = if silent { String::new() } else { settings.app.alerts.performance_sound.clone() };
-        self.send(live, &settings, Note { id: id.into(), title, body, sound, ..Note::default() }, Purpose::Other, always, now);
+        self.send(live, &settings, Note { id: id.into(), title, body, sound, ..Note::default() }, link.map_or(Purpose::Other, |link| Purpose::Session(Some(link))), always, now);
     }
 
     /// 试发一条，只在电脑上显示

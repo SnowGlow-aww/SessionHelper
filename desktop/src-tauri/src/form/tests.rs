@@ -262,7 +262,7 @@ fn the_desktop_form_has_every_slot() {
     assert_eq!(whole.sections.iter().map(|section| section.id.as_str()).collect::<Vec<_>>(), ["appearance", "menuBar", "panel", "sessions", "alerts", "watch", "usage", "backups", "phone", "general"]);
     let slots: Vec<FormSlot> = whole.sections.iter().flat_map(|section| &section.groups).flat_map(|group| &group.items).filter_map(|item| match item.kind { FormKind::Slot { slot } => Some(slot), _ => None }).collect();
     use FormSlot::*;
-    assert_eq!(slots, [ThemeActions, ThemeEditor, NotifyStatus, NotifyStatus, UsageActions, RateStatus, BackupActions, BackupItems, PhoneStatus, PhoneDevices, LoginItem, SettingsFile, DataFolder, About]);
+    assert_eq!(slots, [ThemeActions, ThemeEditor, NotifyStatus, NotifyStatus, UsageActions, RateStatus, BackupActions, BackupItems, PhoneStatus, PhoneDevices, LoginItem, Updates, SettingsFile, DataFolder, About]);
     for section in &whole.sections {
         assert_eq!(form(&app, Audience::Desktop, Some(&section.id)).sections, std::slice::from_ref(section));
     }

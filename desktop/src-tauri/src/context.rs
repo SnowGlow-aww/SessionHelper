@@ -15,6 +15,7 @@ use crate::sources::Sessions;
 use crate::sys::System;
 use crate::t;
 use crate::themes::Themes;
+use crate::updates::Updates;
 use crate::usage::Usage;
 use crate::watch::Monitor;
 use std::ops::Deref;
@@ -116,7 +117,7 @@ macro_rules! plain {
 }
 revised!(SettingsState, SessionsState, PerformanceState);
 // UsageStatus 的版本号只在须重新取数时改变，由 usage 自己维护
-plain!(UsageStatus, AppInfo, Navigation, PanelState, ThemeState, Vec<ToolIcon>, CatalogState, PhoneState, BackupState, crate::sources::Snapshot, crate::watch::Sample);
+plain!(UsageStatus, AppInfo, Navigation, PanelState, ThemeState, Vec<ToolIcon>, CatalogState, PhoneState, BackupState, UpdateState, crate::sources::Snapshot, crate::watch::Sample);
 
 #[derive(Clone)]
 pub struct App(Arc<Parts>);
@@ -140,6 +141,7 @@ pub struct Parts {
     pub sessions: Arc<Sessions>,
     pub phone: Arc<Phone>,
     pub backup: Arc<Backups>,
+    pub updates: Arc<Updates>,
     pub shell: Arc<Shell>,
 }
 
@@ -190,11 +192,13 @@ impl App {
         };
         let phone = if demo { Phone::demo() } else { Phone::open(&paths) };
         let backup = if demo { Backups::demo() } else { Backups::start(&system, &paths, settings.clone(), usage.clone(), alerts.clone()) };
+        let updates = if demo { Updates::demo() } else { Updates::open(&paths, settings.clone(), alerts.clone()) };
         let shell = Shell::new(&system, demo);
         alerts.connect(phone.clone());
-        let app = App(Arc::new(Parts { demo, paths, system, settings, ui, themes, icons, usage, alerts, monitor, sessions, phone, backup, shell }));
+        let app = App(Arc::new(Parts { demo, paths, system, settings, ui, themes, icons, usage, alerts, monitor, sessions, phone, backup, updates, shell }));
         if !demo {
             app.phone.run(app.downgrade());
+            app.updates.run(app.downgrade());
         }
         app
     }
@@ -207,6 +211,7 @@ impl App {
     pub fn stop(&self) {
         self.monitor.shutdown();
         self.phone.stop();
+        self.updates.settle();
     }
 }
 

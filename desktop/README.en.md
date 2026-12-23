@@ -23,6 +23,21 @@ The packages aren’t code-signed, so your system will warn about an unknown sou
 
 We don’t recommend turning off your system’s protection for this.
 
+## Updates
+
+The app checks for updates two minutes after it starts and every six hours after that. In Settings › General you can choose Install Automatically (the default), Alert Only, or Off, check manually, and see what’s new.
+
+| Installed with | With Install Automatically |
+| --- | --- |
+| `.exe` | Updates in the background; no administrator rights needed |
+| `.AppImage` | Replaces the file in the background. If the file or its folder can’t be written to, the app only alerts you |
+| `.msi`, `.deb` | Only alerts you. Click Update Now and the system asks for administrator permission |
+| Running the built program directly, without a package | How it was installed can’t be determined, so the app only alerts you |
+
+Automatic installation waits until the panel and windows are closed and no process is paused, then restarts the app in the background. Downloads must pass signature and SHA-256 checks. If the new version doesn’t start, the previous one is restored for the `.exe` and the `.AppImage`. A version that fails three times isn’t tried again; the app alerts you instead.
+
+Checking for updates only contacts `sakimizuki.accr.cc`, and nothing is sent along. Packages you build and install yourself are also updated to the version on the download page; switch to Alert Only or Off if you don’t want that.
+
 ## Differences from the macOS version
 
 - The tray icon shows a single number (sessions needing attention, otherwise running sessions); the rest is in its tooltip. GNOME can show text next to the icon
@@ -48,7 +63,7 @@ On Windows, the program is at `%LOCALAPPDATA%\Sessions Helper\sessions-helper.ex
 
 ## Data
 
-Kept in `%LOCALAPPDATA%\org.sessionshelper.desktop\data` on Windows and `~/.local/share/org.sessionshelper.desktop/data` on Linux. It’s kept by default when you uninstall. The tools’ records are only read, never changed; network use and privacy are the same as in the macOS version.
+Kept in `%LOCALAPPDATA%\org.sessionshelper.desktop\data` on Windows and `~/.local/share/org.sessionshelper.desktop/data` on Linux. It’s kept by default when you uninstall. During an update, its `update` folder holds the downloaded package and the previous program; both are deleted afterwards. The tools’ records are only read, never changed; network use and privacy are the same as in the macOS version.
 
 When you restore a backup, your previous data moves to a folder there whose name begins with “恢复前” (“before restore”). Delete it once you no longer need it.
 
@@ -73,7 +88,7 @@ npm test && npm run check
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-`sessions-helper --demo` uses made-up data and reads or writes no files. `sessions-helper --shot <folder>` captures each page listed in [scripts/scenes.json](scripts/scenes.json), on Windows and Linux only.
+`scripts/update-test.mjs` tests updating from end to end. It installs and removes the app, so it only runs in CI. `sessions-helper --demo` uses made-up data and reads or writes no files. `sessions-helper --shot <folder>` captures each page listed in [scripts/scenes.json](scripts/scenes.json), on Windows and Linux only.
 
 See [DESIGN.md](DESIGN.md) (in Chinese) for the structure and conventions.
 

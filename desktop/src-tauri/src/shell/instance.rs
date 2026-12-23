@@ -33,6 +33,11 @@ pub fn acquire(data: &Path, patience: Duration) -> Option<Lock> {
     }
 }
 
+/// 应用是否正在运行：能取得使用权即没有。文件系统不支持加锁时总是为假
+pub fn held(data: &Path) -> bool {
+    data.is_dir() && acquire(data, Duration::ZERO).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -41,7 +46,7 @@ mod tests {
     fn only_one_holds_the_folder() {
         let folder = std::env::temp_dir().join(format!("sessions-helper-lock-{}", uuid::Uuid::new_v4()));
         let first = acquire(&folder, Duration::ZERO).unwrap();
-        assert!(first.0.is_some() && acquire(&folder, Duration::from_millis(150)).is_none());
+        assert!(first.0.is_some() && held(&folder) && acquire(&folder, Duration::from_millis(150)).is_none());
         // 先前的进程稍后退出
         let worker = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));

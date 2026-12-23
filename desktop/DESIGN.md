@@ -21,7 +21,7 @@
 
 - 功能与原版对等：会话、提醒、性能与干预、用量与定价、手机访问、主题、备份、中英文。
 - 界面沿用同一套排版、主题色、圆角与文字，只在各平台另有习惯之处不同。
-- 数据留在本机；对各工具的记录只读；除汇率、价格目录与手机推送外不联网。
+- 数据留在本机；对各工具的记录只读；除检查更新、汇率、价格目录与手机推送外不联网。
 - 做不到的如实隐藏或说明，不假装支持。**识别命令、暂停、核对启动时间三项在某个系统上没有通过真实进程的测试之前，该系统不提供自动暂停与结束。**
 
 最低系统：Windows 10 22H2；Linux 须有 WebKitGTK 4.1（2.44 以上）与 5.3 以上的内核。首版只做 x86_64；ARM 待有机器可测时再加。
@@ -154,6 +154,7 @@ desktop/
     src/form/ themes/ icons/     设置清单、主题、工具图标         (phone；内置主题、颜色换算与 theme_state 已由 contract 完成)
     src/phone/                   access api server certificate passkeys push mdns data pages record vault   (phone)
     src/backup/                                                 (shell)
+    src/updates/                 自动更新：核对、下载、安装与守护，见 8.9   (shell)
     src/shell/                   生命周期、窗口、面板定位、托盘内容、演示与截图、命令行   (shell)
     src/commands/                每个部分一个文件                 (见 3.1 的“负责”)
   src/
@@ -283,6 +284,7 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `phoneStatus`、`phoneDevices` | 地址、防火墙；设备与添加手机 | phone |
 | `backupActions`、`backupItems` | 立即备份；已有的备份与恢复 | backups |
 | `loginItem`、`settingsFile`、`dataFolder`、`about` | 通用页各项 | general |
+| `updates` | 检查更新、立即更新与更新内容，紧随“自动更新”之后 | general |
 
 - 本机做不到的（`Abilities`）不列出：不能自动干预时，处理方式只有“不处理”与“仅提醒”；设置中已有的值原样保留，只显示实际生效的。`form` 与 `change` 会询问系统、写入磁盘，只在后台线程调用。
 - 浏览器演示所用的 `fixtures/demo/form.json` 由 Rust 的清单写出，`form/tests.rs` 核对；清单改变后以 `UPDATE_FIXTURES=1 cargo test --lib current` 重新写出。
@@ -311,7 +313,7 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `--add-phone <文件夹> [分钟]` | 开启手机访问，存入证书、两个二维码与一页说明（HTML，不引用其他文件） |
 | `--import-cc-switch`、`--json` | 与原版相同；前者须先退出应用 |
 | `--demo`、`--shot`、`--scenes`、`--language` | 演示与截图，见 5.3 |
-| `--guard <清单>`、`--firewall <端口> <端口>` | 由应用自己启动，不供用户使用 |
+| `--guard <清单>`、`--firewall <端口> <端口>`、`--after-update <数据文件夹> <程序> <秒>` | 由应用自己启动，不供用户使用 |
 
 `--quit` 与 `--add-phone` 须由正在运行的应用完成。请求与应答是数据文件夹中的小文件（`request.json`、`answer-<编号>.json`，仅本用户可读，取走即删），应用每一秒半看一次有无请求。没有采用单实例插件转交参数：它不能回传结果，且需要图形环境与 D-Bus。应用是否在运行，以能否取得 `lock` 判断。
 
@@ -445,6 +447,9 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `login_item_get` | `LoginItemState` | `LoginItemState` | 主 | shell | 是否登录时打开 |
 | `login_item_set` | `enabled: boolean → LoginItemState` | `enabled: bool → LoginItemState` | 主 | shell | 更改并返回实际结果 |
 | `data_folder_open` | `null` | `()` | 主 | shell | 打开数据文件夹 |
+| `updates_get` | `UpdateState` | `UpdateState` | 主 | shell | 检查的结果、进展与更新内容 |
+| `updates_check` | `null` | `()` | 主 | shell | 立即检查，结果见 `state/updates`；正在检查或安装时为 `busy` |
+| `updates_install` | `force: boolean → number` | `force: bool → u32` | 主 | shell | 立即更新，不等候窗口关闭。开始时返回 0；有已暂停的进程而 `force` 为假的不进行，返回其数量，由页面确认 |
 
 ### 3.2 事件
 
@@ -464,6 +469,7 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `state/catalog` | `CatalogState` | 主 | 目录载入、同步 |
 | `state/phone` | `PhoneState` | 主 | 服务、设备、二维码、防火墙改变 |
 | `state/backup` | `BackupState` | 主 | 备份开始、完成、列表改变 |
+| `state/updates` | `UpdateState` | 主 | 检查、下载的进展，有新版本或失败 |
 
 用量页以会话的 `id` 对照 `state/sessions` 标明哪些正在运行，不为此重新查询用量。
 
@@ -495,6 +501,7 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 | `interventions.jsonl` | 干预记录，格式与原版相同 | 随备份互通，只供查看 |
 | `paused.json`、`phone.json` | 暂停清单、手机记录 | 否，只在本机有意义 |
 | `backup.json`、`shell.json` | 上次备份的时刻与失败的原因；只需说明一次的事 | 否 |
+| `update.json`、`update/` | 更新的记录；下载的安装包与原来的程序，更新之后删去（8.9） | 否 |
 | `lock`、`request.json`、`answer-*.json` | 使用权与命令行的往来（2.7） | 否 |
 | `log.txt`、`log.old.txt` | 日志（`journal.rs`）：警告、错误与 panic，各至多 512 KB；同时写到标准错误 | 否 |
 | `restore-pending/`、`restore-unconfirmed`、`恢复前 <时间>/` | 恢复备份用，与原版相同 | — |
@@ -589,6 +596,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 `.github/workflows/desktop.yml`。`build` 在 Windows 与 Ubuntu 上依次进行：核心库测试 → 界面的类型检查、测试与构建 → Rust 的检查、测试与真实进程的测试 → 核对生成的文件（词典、类型、许可）→ 打包 → 截图与启动检查 → 上传截图、安装包与 SHA-256。`linux-packages` 在 Ubuntu 22.04 上另行打包：在新系统上建立的包只能用于同样新的系统，发给用户的取自此处。
 
 - 只有读取权限，不使用任何密钥；不自动发布，发布由维护者手动上传。第三方 action 只有四个，都固定到提交号，升级时连同注释一起改。Rust 用机器自带的 `rustup`，不引入 action。
+- `update-test.mjs` 是自动更新的端到端测试（8.9），在上传安装包之后进行：以刚建立的安装包为新版本，用同一构建目录另建立一份带有特性 `update-test` 的旧版本，因此只重新编译本应用。
 - `shots.sh`、`shots.ps1` 另做一次启动检查：安装（Windows 以 `/S` 静默安装）→ 不带参数启动 → 20 秒后仍在运行且没有崩溃 → 以 `--quit` 退出 → 卸载。两者会安装与卸载软件包，只应在用后即弃的机器上运行。
 - 临时目录的路径中不能有名为 `sessions` 的文件夹，核心库的测试以此判断日志位置。
 - 需要把分支推送到公开仓库才能运行，由维护者决定何时推送。
@@ -614,7 +622,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 1. 英文界面、手机推送、手机页面、手机玻璃与测试已合入 `main`。本文引用的 `Web/WebPush.swift`、`tests/push.swift` 与 `phone.notify` 都在主线。
 2. 手机页面与接口中不再写明是什么电脑。对本机的称呼由 `/strings.js` 给出（`window.DEVICE`，先于页面的脚本载入，因此首个请求失败时也能使用），页面文字中以 `{device}` 引用；证书页中为 `@device@`，由提供该页的一方替换，**桌面版填入设备名称时须转义 HTML**。英文的称呼连同冠词，可直接填入句中：macOS 版为“Mac”与“the Mac”，桌面版两种语言都填设备名称。设备名称改变时，页面的版本（`X-Page`）须随之改变。
-3. `scripts/fixtures.py` 以原版的源码写出 `fixtures/settings/`（默认值与导出文件）、`fixtures/phone/`（手机各接口的应答，中英文各一份）、`fixtures/format.json`（数字与时间的写法）、`fixtures/themes.json`（主题与强调色的推算）、`fixtures/certificate.json`（供逐字段对照的证书，不含私钥）与 `fixtures/demo/`（其中 `form.json`、`themes.json` 由 Rust 写出）。原版的规则改变后重新运行；其中的时刻为生成时的，电脑的配置是假设的。
+3. `scripts/fixtures.py` 以原版的源码写出 `fixtures/settings/`（默认值与导出文件）、`fixtures/phone/`（手机各接口的应答，中英文各一份）、`fixtures/format.json`（数字与时间的写法）、`fixtures/themes.json`（主题与强调色的推算）、`fixtures/certificate.json`（供逐字段对照的证书，不含私钥）与 `fixtures/demo/`（其中 `form.json`、`themes.json` 由 Rust 写出，`updates.json` 为手写）。原版的规则改变后重新运行；其中的时刻为生成时的，电脑的配置是假设的。
 
 ### 6.2 次序
 
@@ -976,6 +984,41 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 
 `maintain` 没有与扫描互斥，由 `usage` 保证先后。用量与会话统一只认设置中指定的目录与默认目录，暂不增加对 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 的用量统计，与原版一致。各工具日志的默认位置沿用 cc-switch 的规则，没有在装有这些工具的 Windows 或 Linux 上核对过。
 
+### 8.9 自动更新（`updates/`）
+
+规则、措辞与原版的 `Sources/Update/` 相同：启动两分钟后首次检查，此后每六小时一次，失败时半小时后再试；`updates.mode` 为 `install`（默认）、`notify`、`off`；自动安装只在没有打开的面板与主窗口（最小化的也算打开）、没有已暂停的进程、没有进行中的备份、恢复、导入、重建与添加手机时进行，不满足的每分钟再看一次。同一版本至多自动尝试三次，相隔一小时与十二小时，此后改为提醒，并给出下载页。
+
+**清单**：`https://sakimizuki.accr.cc/web/updates/desktop.json`，为 Tauri 插件的静态格式，各平台另有 `sha256`、`size`、`proof`，顶层另有 `changes`（键为界面语言）。由 `site/updates.py` 写出。
+
+| 安装方式（打包工具写入可执行文件） | 平台键 | 如何更新 |
+| --- | --- | --- |
+| `.exe`（NSIS，只为当前用户安装） | `windows-x86_64-nsis` | 自动：安装程序不显示窗口，装好后启动应用 |
+| `.AppImage` | `linux-x86_64-appimage` | 自动：替换该文件。文件或其所在的文件夹不可写的，只提醒 |
+| `.msi` | `windows-x86_64-msi` | 须管理员权限：自动安装时也只提醒，点按“立即更新”后由系统请求授权 |
+| `.deb` | `linux-x86_64-deb` | 同上，由 `pkexec` 请求授权 |
+| 得不出（由源码构建、以其他方式打包） | — | 只提醒，由下载页取得 |
+
+没有与安装方式相符的一项时，看通用的 `windows-x86_64`、`linux-x86_64`，但文件须是同一种，否则当作没有更新：以 `.exe` 更新由 `.msi` 安装的应用，会装出两份。
+
+**核对**，任何一步不符即停止：
+
+1. 只取自 `sakimizuki.accr.cc`，只用 HTTPS，跳转之后亦然；清单至多 256 KB，安装包不超过清单所写的大小与 300 MB，边收边限制。不存在的地址会转到网页，因此内容不是清单的视为出错，定时检查时不作声。
+2. 版本号为三段数字，高于现有的；实际选中的那一项的 `proof` 有效（Ed25519，公钥在 `manifest.rs`）。它把平台键、版本、SHA-256 与大小绑在一起，先于下载核对。
+3. 下载之后核对大小、SHA-256 与文件的开头，安装之前对将要安装的内容再核对一次。
+4. 插件核对 minisign 签名与其中所写的版本。因此发布时须以 `tauri signer sign --app-version <版本>` 签名，**没有写明版本的一律拒绝**。
+
+插件只用于第 4 项与安装：它的 `check` 与 `download` 不限制大小，也不核对跳转之后的地址，因此由 `fetch.rs` 取数，再以 `restore_update` 交给它。页面没有插件的任何权限，全部经由 `updates_*` 三个命令。
+
+**安装与退回**：
+
+- 应用退出之前与平常退出时相同（`Shell::end`：恢复已暂停的进程、停止手机服务）。Windows 上在安装程序启动之前执行，Linux 上在替换文件之后。
+- 安装之前把原来的程序复制到 `data/update/`，在 `update.json` 中记下 `pending`，再以该副本启动守护进程（`--after-update`，`guard.rs`）。它等原来的应用退出，Linux 上由它启动新版本，Windows 上由安装程序启动（至多等三分钟，`.msi` 为五分钟）；新版本运行十秒后清除 `pending`，守护进程随即离开。
+- 新版本两次没有起来的，换回原来的程序并启动它；`.deb` 与 `.msi` 没有权限换回，只重新启动。原来的版本启动时看到 `pending`，记下原因。应用是否在运行以数据文件夹的锁判断，文件系统不支持加锁的不更新。
+- 自动安装之后以 `--background` 启动，不打开窗口；手动更新的照常打开。传给安装程序的参数另行写明，不用插件附上的：其中可能有通知的链接。
+- 没有 FUSE 时，AppImage 解开到由内容决定的位置，退出时删去；守护进程与原来的应用内容相同，因此另设 `TMPDIR`，以免被先退出的一方删去。
+
+**测试**：核对、下载、时机、次数与守护都有单元测试，签名以没有窗口的运行时连同插件一起核对。`scripts/update-test.mjs` 在 CI 的两个系统上走完全程：`proof` 不符、内容不符、新版本不能运行时都留在原来的版本，此后换成刚建立的安装包，在后台重新启动。特性 `update-test` 使应用改用环境变量所给的本机地址与临时密钥，发布的构建不含它，脚本也核对这一点。
+
 ---
 
 ## 9. 依赖版本
@@ -998,7 +1041,7 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 - Tauri 2.13.1、React 19.3.1、TypeScript 7.1.2、Vite 8.4.5、Tailwind CSS 4.3.5（只供玻璃组件）、Vitest 5.1.2。
 - 加密一律用 `ring`；`aws-lc-rs` 在 Windows 上另需 C 与汇编工具。rustls 日后去掉 `ring` 时再换。`rcgen` 锁定 0.14.12，其下一版接口不同。
 - 类型由 `ts-rs` 12 生成；`tauri-specta` 的 2.x 仍是预发布版。
-- 联网用 `ureq` 3.6，只有几处简单请求，不需要 `reqwest`。
+- 联网用 `ureq` 3.6，只有几处简单请求。`reqwest` 由更新插件带入，不经由它联网（8.9）。
 - 不用 `tauri-plugin-notification`（桌面没有按钮）、`tauri-plugin-sql`（会带来第二份 SQLite）、`sysinfo`、`axum`、`webauthn-rs`。
 
 新增依赖的许可证为 MIT、Apache-2.0、BSD、ISC、Unlicense 或 MPL-2.0（Tauri 的间接依赖）；随附的 `LICENSES.txt` 由 `scripts/licenses.py` 汇总（含两个系统的 Rust 依赖与编入页面的 npm 包，CI 核对是否过时），玻璃组件与其中出自 Glisse 的折射另写入 `THIRD-PARTY.md`。
@@ -1019,6 +1062,7 @@ pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value,
 8. 内存压力的阈值，尤其是否早于 `systemd-oomd`。
 9. 各桌面应用的数据目录、链接协议与安装位置。
 10. 由命令打开的图形应用（Blender、GIMP、LibreOffice 等）是否认得出有窗口，GNOME、KDE 的 Wayland 与 X11 各一。
+11. 自动更新：`.msi` 与 `.deb` 的授权窗口，取消授权之后应用是否重新运行；没有签名的安装程序是否被 SmartScreen 或“智能应用控制”拦下。
 
 1、2、3、8、10 可部分在 CI 中验证，其余需要真实的电脑与手机。
 

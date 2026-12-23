@@ -1,5 +1,5 @@
 // Rust 发给页面的全部事件。内容都是完整的当前状态，不是增量；带 revision 的，较小的一律丢弃。
-import type { AppInfo, BackupState, CatalogState, Navigation, PanelState, PerformanceState, PhoneState, SessionsState, SettingsState, ThemeState, ToolIcon, UsageStatus } from "./types";
+import type { AppInfo, BackupState, CatalogState, Navigation, PanelState, PerformanceState, PhoneState, SessionsState, SettingsState, ThemeState, ToolIcon, UpdateState, UsageStatus } from "./types";
 
 export interface Events {
   /** 托盘、暂停等能力改变 */
@@ -16,8 +16,9 @@ export interface Events {
   /** 只发给面板，且仅在性能页可见时 */
   "state/performance": PerformanceState;
   "state/usage": UsageStatus;
-  /** 以下三项只发给主窗口 */
+  /** 以下各项只发给主窗口 */
   "state/catalog": CatalogState;
   "state/phone": PhoneState;
   "state/backup": BackupState;
+  "state/updates": UpdateState;
 }

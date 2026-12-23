@@ -22,9 +22,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_window_state::StateFlags;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::watch;
 
+/// 记住主窗口的大小与位置。不记住是否可见：否则窗口在页面绘制之前就会显示
+pub const REMEMBERED: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION).union(StateFlags::MAXIMIZED);
 /// 记下只需说明一次的事
 const NOTES: &str = "shell.json";
 /// 面板因失去焦点而收起后，这段时间内的点按不再打开：点按图标会先使面板失去焦点，随即又触发一次点按
@@ -107,6 +110,16 @@ impl Shell {
 
     pub fn panel(&self) -> watch::Receiver<Arc<PanelState>> {
         self.panel.watch()
+    }
+
+    /// 开着面板或主窗口；最小化的主窗口也在内
+    pub fn occupied(&self) -> bool {
+        self.panel.get().visible || self.with(|handle| handle.get_webview_window(MAIN).is_some()).unwrap_or(*self.main.borrow())
+    }
+
+    /// 尚未建立 Tauri 应用时（测试）没有
+    pub fn application(&self) -> Option<AppHandle> {
+        self.handle.get().cloned()
     }
 
     pub fn main_visible(&self) -> watch::Receiver<bool> {
@@ -477,7 +490,7 @@ impl Shell {
     // ───────────── 退出 ─────────────
 
     /// 依次停止各部分，只进行一次；另一处同时要求时，等到停止之后返回。会阻塞
-    fn end(&self, app: &App) {
+    pub fn end(&self, app: &App) {
         let mut ended = self.ended.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if !*ended {
             app.stop();
@@ -490,7 +503,7 @@ impl Shell {
         self.leave(app, |handle| handle.exit(0));
     }
 
-    /// 恢复备份之后重新启动。新的进程等到本进程释放数据文件夹后才继续
+    /// 恢复备份等之后重新启动。新的进程等到本进程释放数据文件夹后才继续
     pub fn restart(&self, app: &App) {
         self.leave(app, AppHandle::request_restart);
     }
@@ -526,7 +539,7 @@ fn info(system: &System, gpu: bool) -> AppInfo {
     let (control, host) = (system.control.abilities(), &system.host);
     let schemes = [(Tool::Claude, "claude"), (Tool::Codex, "codex"), (Tool::Antigravity, "antigravity")];
     AppInfo {
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: crate::updates::VERSION.into(),
         platform: if cfg!(windows) { Platform::Windows } else if cfg!(target_os = "linux") { Platform::Linux } else { Platform::Other },
         device: host.device(),
         cores: std::thread::available_parallelism().map_or(1, |count| count.get() as u32),

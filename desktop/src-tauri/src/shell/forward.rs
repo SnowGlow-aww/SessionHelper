@@ -23,6 +23,7 @@ pub fn start(app: &App, handle: &AppHandle) {
     send(handle, app.usage.catalog(), "state/catalog", vec![main(false)]);
     send(handle, app.phone.state(), "state/phone", vec![main(false)]);
     send(handle, app.backup.state(), "state/backup", vec![main(false)]);
+    send(handle, app.updates.state(), "state/updates", vec![main(false)]);
 
     let (target, mut settings) = (app.clone(), app.settings.watch());
     tauri::async_runtime::spawn(async move {
