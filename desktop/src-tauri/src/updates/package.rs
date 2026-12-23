@@ -304,6 +304,9 @@ mod tests {
     #[test]
     #[ignore = "须有发布的清单与安装包"]
     fn released_packages_are_accepted() {
+        // 应用在启动时设定（lib.rs）
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let (source, folder) = (Source::released(), std::env::var_os("RELEASED").map(PathBuf::from));
         let get = |url: &tauri::Url, limit: u64| match &folder {
             Some(folder) => fs::read(folder.join(url.path().strip_prefix("/web/").unwrap())).unwrap(),
