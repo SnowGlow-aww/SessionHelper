@@ -247,6 +247,9 @@ it("更新：检查、下载与失败的说明；有已暂停的进程时先确�
   expect([screen.queryByText("未能更新：下载的文件与更新信息不符") !== null, screen.queryByText("将在空闲时自动安装。"), button("打开下载页") !== null]).toEqual([true, null, true]);
   await tell({ available: notes, ready: true, way: "asks" });
   expect([screen.queryByText("0.2.1 已安装，重新启动后生效") !== null, button("重新启动") !== null, button("立即更新"), button("打开下载页")]).toEqual([true, true, null, null]);
+  // 以留下的一份运行，而用户已重新安装：不知其版本
+  await tell({ ready: true, way: "locked" });
+  expect([screen.queryByText("已重新安装，重新启动后生效") !== null, screen.queryByText("将在空闲时自动重新启动。") !== null, button("重新启动") !== null, button("打开下载页")]).toEqual([true, true, true, null]);
   await tell({ available: notes, way: "unknown" });
   expect([button("立即更新"), screen.queryByText("无法得知应用的安装方式，只提醒，不自动安装。") !== null]).toEqual([null, true]);
   await user.click(button("打开下载页")!);

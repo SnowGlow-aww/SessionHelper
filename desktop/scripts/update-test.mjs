@@ -153,7 +153,8 @@ try {
   const broken = windows ? readFileSync(join(process.env.SYSTEMROOT, "System32", "where.exe")) : Buffer.from(readFileSync("/bin/true"));
   if (!windows) broken.write("AI\x02", 8, "latin1");
   publish("0.0.3", broken);
-  await until(() => record().failure?.version === "0.0.3", 180, "已换上，又退回");
+  // Windows 上等候安装程序的时限为三分钟；它已经结束的，不等到那时
+  await until(() => record().failure?.version === "0.0.3", 120, "已换上，又退回");
   check(record().failure.problem === (windows ? "installer" : "launch") && same(), "程序与原来的相同，记下原因");
   const back = await single("旧版本重新运行");
   check(back.pid !== pid && back.command.includes("--background") && version() === `Sessions Helper ${OLD}`, "在后台运行，版本不变");

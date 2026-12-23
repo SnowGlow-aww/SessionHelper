@@ -13,7 +13,7 @@ function status({ phase, available, ready, last }: UpdateState): string {
     case "checking": return t("正在检查…");
     case "downloading": return t("正在下载…");
     case "installing": return t("正在安装…");
-    case "idle": return ready && available ? t("{0} 已安装，重新启动后生效", available.version) : available ? t("{0} 可用", available.version) : last === null ? t("尚未检查更新") : t("已是最新版本");
+    case "idle": return ready ? (available ? t("{0} 已安装，重新启动后生效", available.version) : t("已重新安装，重新启动后生效")) : available ? t("{0} 可用", available.version) : last === null ? t("尚未检查更新") : t("已是最新版本");
   }
 }
 
@@ -48,7 +48,7 @@ export function Updates() {
       )}>
         <Button busy={phase === "checking"} disabled={!idle} onClick={() => void task.run(() => call("updates_check").then(() => null))}>{t("检查更新")}</Button>
         {available && !ready && (manual || problem) && <Button onClick={() => void call("link_open", { target: "download" })}>{t("打开下载页")}</Button>}
-        {available && (ready || !manual) && <PrimaryButton disabled={!idle || task.busy} onClick={() => install(false)}>{action}</PrimaryButton>}
+        {(ready || available && !manual) && <PrimaryButton disabled={!idle || task.busy} onClick={() => install(false)}>{action}</PrimaryButton>}
       </Row>
       {changes.length > 0 && <Row title={t("更新内容")} note={<ul className="m-changes">{changes.map((line, index) => <li key={index}>{line}</li>)}</ul>} />}
       <Confirm open={paused > 0} onClose={() => setPaused(0)} title={t("更新并恢复已暂停的进程？")} action={action} onConfirm={() => install(true)}>

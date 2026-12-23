@@ -464,7 +464,12 @@ impl Shell {
         match event {
             ShellEvent::TogglePanel { near } => self.toggle_panel(app, near),
             ShellEvent::OpenMain(Some(page)) => self.open_main(app, Some(page), None),
-            ShellEvent::OpenMain(None) => self.summon(app),
+            // 以留下的一份运行而已重新安装的，随即换用安装的一份；尚不能退出的，在设置中说明
+            ShellEvent::OpenMain(None) => match app.updates.renewed(true).then(|| app.updates.install(app, false)) {
+                Some(Ok(0)) => {}
+                Some(_) => self.open_main(app, Some(MainPage::General), None),
+                None => self.summon(app),
+            },
             ShellEvent::OpenSession(id) => match app.sessions.link(&id) {
                 Some(link) => self.open_link(&link),
                 None => self.open_panel(app, None, Some(PanelPage::Sessions)),

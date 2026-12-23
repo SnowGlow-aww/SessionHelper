@@ -638,7 +638,7 @@ last: number | null,
  */
 problem: string | null, available: UpdateNotes | null, 
 /**
- * available 已经装好，重新启动后生效（.deb）
+ * available 已经装好，重新启动后生效（.deb）。以留下的一份运行而用户已重新安装的，没有 available
  */
 ready: boolean, 
 /**

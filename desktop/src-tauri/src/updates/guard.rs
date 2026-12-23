@@ -10,16 +10,20 @@ use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 pub const COMMAND: &str = "--after-update";
 /// 守护进程另用临时文件夹时，以此告知原来的 `TMPDIR`；没有写明的为空
 const TEMPORARY: &str = "SESSIONS_HELPER_TMPDIR";
+/// 启动应用时以此告知安装后的程序。以留下的一份运行的，凭它得知是否已重新安装
+const INSTALLED: &str = "SESSIONS_HELPER_INSTALLED";
 
 /// 应用启动后多久没有开始运行，即算作没有起来
 const PATIENCE: Duration = Duration::from_secs(60);
 /// 开始运行之后多久没有确认，即算作停在了途中。宜宽：更新后首次启动可能要整理数据库
 const STUCK: Duration = Duration::from_secs(300);
+/// 安装程序结束之后多久仍没有新版本在运行，即算作没有装上
+const GRACE: Duration = Duration::from_secs(5);
 const STEP: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Debug)]
@@ -32,10 +36,13 @@ pub struct Guard {
     /// 等候安装程序启动新版本的时限
     wait: Duration,
     /// 启动应用时的参数
-    arguments: Vec<String>,
+    pub(super) arguments: Vec<String>,
     patience: Duration,
     stuck: Duration,
+    grace: Duration,
     step: Duration,
+    /// 见 [`installing`]，测试时代替
+    installing: fn(&Path) -> bool,
 }
 
 /// 等候的结果
@@ -68,6 +75,36 @@ fn previous(data: &Path) -> PathBuf {
 pub fn aside(data: &Path, program: Option<PathBuf>) -> bool {
     let whole = |path: PathBuf| fs::canonicalize(path).ok();
     program.and_then(whole).is_some_and(|program| Some(program) == whole(previous(data)))
+}
+
+/// 程序文件的标记，重新安装之后随之改变。大小与修改时间取自安装包，重新安装同一版本时不变，因此 Linux 上另看 ctime
+pub type Mark = (u64, Option<SystemTime>, i64);
+
+pub fn mark(program: &Path) -> Option<Mark> {
+    let about = fs::metadata(program).ok()?;
+    #[cfg(unix)]
+    let changed = std::os::unix::fs::MetadataExt::ctime(&about);
+    #[cfg(not(unix))]
+    let changed = 0;
+    Some((about.len(), about.modified().ok(), changed))
+}
+
+/// 以留下的一份运行时，安装后的程序与它此刻的标记
+pub fn installed() -> Option<(PathBuf, Option<Mark>)> {
+    let program = PathBuf::from(std::env::var_os(INSTALLED)?);
+    let mark = mark(&program);
+    Some((program, mark))
+}
+
+/// 安装程序，或它所启动的新版本，是否正在运行。Linux 上没有安装程序
+fn installing(program: &Path) -> bool {
+    #[cfg(windows)]
+    return crate::sys::windows::processes::installing(program);
+    #[cfg(not(windows))]
+    {
+        let _ = program;
+        false
+    }
 }
 
 /// 留下的手机页面
@@ -109,7 +146,7 @@ pub fn prepare(data: &Path, program: &Path, phone: &Path, kind: Kind, wait: Dura
         log::warn!("update: {error}");
         Problem::Disk
     })?;
-    Ok(Guard { data: data.into(), previous, program: program.into(), wait, arguments, patience: PATIENCE, stuck: STUCK, step: STEP })
+    Ok(Guard::new(data, program, wait, arguments))
 }
 
 /// 删去原来的程序；whole 为连同已下载的安装包。守护进程仍在运行时，Windows 上删不掉，稍后再试
@@ -121,12 +158,16 @@ pub fn discard(data: &Path, whole: bool) {
 /// 由应用自己启动的命令：数据文件夹、安装后的程序、等候安装程序的秒数，其余为启动应用时的参数
 pub fn run(given: &[String]) -> i32 {
     let [data, program, wait, arguments @ ..] = given else { return 2 };
-    let (data, wait) = (PathBuf::from(data), Duration::from_secs(wait.parse().unwrap_or(0)));
-    let guard = Guard { previous: previous(&data), data, program: program.into(), wait, arguments: arguments.into(), patience: PATIENCE, stuck: STUCK, step: STEP };
-    i32::from(!guard.attend())
+    let wait = Duration::from_secs(wait.parse().unwrap_or(0));
+    i32::from(!Guard::new(Path::new(data), Path::new(program), wait, arguments.into()).attend())
 }
 
 impl Guard {
+    /// 以已经留下的一份守护
+    pub fn new(data: &Path, program: &Path, wait: Duration, arguments: Vec<String>) -> Self {
+        Guard { data: data.into(), previous: previous(data), program: program.into(), wait, arguments, patience: PATIENCE, stuck: STUCK, grace: GRACE, step: STEP, installing }
+    }
+
     /// 启动守护进程。须在记下 `pending` 之后
     pub fn start(&self) -> Result<(), Problem> {
         let mut command = Command::new(&self.previous);
@@ -177,8 +218,12 @@ impl Guard {
             std::thread::sleep(self.step);
             waited += self.step;
         }
-        // Windows 上由安装程序启动新版本；已知没有成功的不再等
-        let mut outcome = self.settles(self.wait, || self.pending().is_some_and(|pending| pending.problem.is_some()));
+        // Windows 上由安装程序启动新版本。已知没有成功的，以及安装程序已经结束而新版本没有随之启动的（如用户没有授权），不再等
+        let mut gone = Duration::ZERO;
+        let mut outcome = self.settles(self.wait, || {
+            gone = if (self.installing)(&self.program) { Duration::ZERO } else { gone + self.step };
+            gone > self.grace || self.pending().is_some_and(|pending| pending.problem.is_some())
+        });
         let mut child: Option<Child> = None;
         for attempt in 0..3 {
             match outcome {
@@ -198,7 +243,7 @@ impl Guard {
                 _ => self.restore(),
             };
             let mut command = Command::new(program);
-            command.args(&self.arguments);
+            command.args(&self.arguments).env(INSTALLED, &self.program);
             match std::env::var_os(TEMPORARY) {
                 Some(folder) if folder.is_empty() => drop(command.env_remove(TEMPORARY).env_remove("TMPDIR")),
                 Some(folder) => drop(command.env_remove(TEMPORARY).env("TMPDIR", folder)),
@@ -303,8 +348,8 @@ mod tests {
             write(&program, installed);
             write(&previous, former);
             Record { pending: Some(Pending { version: "0.2.1".into(), problem }), ..Record::default() }.write(&data).unwrap();
-            let guard = Guard { data, previous, program, wait: Duration::ZERO, arguments: vec!["--background".into()], patience: Duration::from_secs(5), stuck: Duration::from_secs(20), step: Duration::from_millis(20) };
-            Scene { guard }
+            let guard = Guard::new(&data, &program, Duration::ZERO, vec!["--background".into()]);
+            Scene { guard: Guard { patience: Duration::from_secs(5), stuck: Duration::from_secs(20), grace: Duration::from_secs(600), step: Duration::from_millis(20), ..guard } }
         }
 
         /// 安装后的程序启动过几次
@@ -361,12 +406,13 @@ mod tests {
     /// 没有权限换回的（deb、msi），以留下的一份运行：不可使用户没有应用可用
     #[test]
     fn the_kept_copy_runs_when_nothing_can_be_restored() {
-        let scene = Scene::new("exit 1", "mv update.json seen.json\necho '{}' > update.json", None);
+        let scene = Scene::new("exit 1", "echo \"$SESSIONS_HELPER_INSTALLED\" > installed\nmv update.json seen.json\necho '{}' > update.json", None);
         scene.allow(0o555);
         assert!(scene.guard.attend());
         assert_eq!((scene.started(), scene.count("previous"), scene.program().contains("exit 1")), (2, 1, true));
         let seen = fs::read_to_string(scene.guard.data.join("seen.json")).unwrap();
         assert!(seen.contains("stranded"), "{seen}");
+        assert_eq!(fs::read_to_string(scene.guard.data.join("installed")).unwrap().trim_end(), scene.guard.program.to_str().unwrap(), "据此得知是否已重新安装");
         assert!(aside(&scene.guard.data, Some(scene.guard.previous.clone())) && !aside(&scene.guard.data, Some(scene.guard.program.clone())) && !aside(&scene.guard.data, None));
     }
 
@@ -475,6 +521,35 @@ mod tests {
         scene.guard.wait = Duration::from_secs(600);
         assert!(scene.guard.attend());
         assert_eq!(scene.started(), 1);
+    }
+
+    /// 安装程序运行期间只是等候；它结束而新版本没有启动的（如用户没有授权），随即使原来的版本重新运行
+    #[test]
+    fn a_cancelled_installer_is_not_waited_for() {
+        let mut scene = Scene::new(CONFIRM, "exit 9", None);
+        (scene.guard.wait, scene.guard.grace, scene.guard.installing) = (Duration::from_secs(600), Duration::from_millis(100), |program: &Path| program.with_file_name("setup").exists());
+        let (setup, started) = (scene.guard.program.with_file_name("setup"), scene.guard.data.join("app.log"));
+        fs::write(&setup, "").unwrap();
+        let installer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            let early = started.exists();
+            fs::remove_file(setup).unwrap();
+            early
+        });
+        assert!(scene.guard.attend());
+        assert_eq!((installer.join().unwrap(), scene.started()), (false, 1));
+    }
+
+    #[test]
+    fn a_reinstalled_program_is_noticed() {
+        let program = std::env::temp_dir().join(format!("sessions-helper-guard-{}", uuid::Uuid::new_v4()));
+        assert_eq!(mark(&program), None);
+        fs::write(&program, "一").unwrap();
+        let before = mark(&program);
+        assert!(before.is_some() && mark(&program) == before);
+        fs::write(&program, "一二").unwrap();
+        assert_ne!(mark(&program), before);
+        fs::remove_file(program).unwrap();
     }
 
     #[test]

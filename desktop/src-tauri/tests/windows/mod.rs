@@ -374,7 +374,6 @@ fn ended_and_lowered() {
     assert!(system.control.terminate(&[key]).is_empty());
 }
 
-/// Claude Code 的记录有两种写法；其中 .NET 的一种由 PowerShell 得出，以实际的结果核对
 /// 更新后的版本没有起来时，结束以原处的程序运行的，才能换回；在别处的同名程序不触动
 #[test]
 fn programs_are_ended_by_their_place() {
@@ -391,6 +390,22 @@ fn programs_are_ended_by_their_place() {
     assert!(there.process.try_wait().unwrap().is_none());
 }
 
+/// 更新的安装程序或它装好的程序是否在运行，守护进程据此决定等不等
+#[test]
+fn installers_are_noticed() {
+    let folder = Temporary::new();
+    let [setup, program] = ["Sessions Helper-0.0.1-installer.exe", "sessions-helper-new.exe"].map(|name| folder.0.join(name));
+    assert!(!windows::processes::installing(&program));
+    for path in [&setup, &program] {
+        std::fs::copy(std::env::current_exe().unwrap(), path).unwrap();
+        let running = start_from(path, "wait", |_| {});
+        assert!(windows::processes::installing(&program), "{path:?}");
+        drop(running);
+        eventually("已经结束", || !windows::processes::installing(&program));
+    }
+}
+
+/// Claude Code 的记录有两种写法；其中 .NET 的一种由 PowerShell 得出，以实际的结果核对
 #[test]
 fn records_match_their_process() {
     let (system, fake) = (system(), start("wait", |_| {}));

@@ -15,6 +15,7 @@
  "尚未检查更新": "Not checked yet",
  "已是最新版本": "Up to date",
  "已更新到 {0}": "Updated to {0}",
+ "已重新安装，重新启动后生效": "Reinstalled; relaunch to use it",
  "打开下载页": "Open Download Page",
  "新版本未能启动，已恢复原来的版本": "the new version didn’t start, so the previous one was restored",
  "新版本未能启动，暂以原来的版本运行，请到下载页重新安装": "the new version didn’t start; the previous one is running for now. Reinstall from the download page",

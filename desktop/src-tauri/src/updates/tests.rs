@@ -347,6 +347,24 @@ impl Scene {
         self.server.seen.lock().unwrap().iter().filter(|path| path.starts_with("/setup")).count()
     }
 
+    /// 以脚本代替留下的一份，它记下守护进程的参数
+    #[cfg(unix)]
+    fn keep(&self) {
+        let kept = guard::folder(&self.paths.data).unwrap().join("previous");
+        fs::write(&kept, "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/guarded\"\n").unwrap();
+        fs::set_permissions(&kept, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+
+    /// 等到守护进程启动，返回给它的参数：数据文件夹与程序之后的
+    #[cfg(unix)]
+    async fn guarded(&self) -> String {
+        let path = self.paths.data.join("update/guarded");
+        until(|| fs::read_to_string(&path).is_ok_and(|text| text.ends_with('\n'))).await;
+        let text = fs::read_to_string(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        text.trim_end().rsplit_once("/app ").unwrap().1.to_string()
+    }
+
     /// 等到正在进行的检查或安装结束：结果写下之后才放开 turn
     async fn finished(&self) {
         drop(self.parts().turn.lock().await);
@@ -381,7 +399,7 @@ const SETUP_PATH: &str = "/setup.exe";
 #[tokio::test]
 async fn checks_follow_the_schedule() {
     let (pace, minutes) = (Pace::usual(), |minutes: u64| Duration::from_secs(minutes * 60));
-    assert_eq!((pace.first, pace.step, pace.interval, pace.wait), (minutes(2), minutes(1), 360 * MINUTE, None));
+    assert_eq!((pace.first, pace.step, pace.interval), (minutes(2), minutes(1), 360 * MINUTE));
     let scene = Scene::new();
     scene.step(0).await;
     // 服务器上还没有清单，转到了网页：定时检查时不作声，半小时后再试
@@ -639,6 +657,8 @@ async fn a_long_prompt_does_not_release_processes() {
     let (lock, program) = (shell::instance::acquire(&scene.paths.data, Duration::from_secs(5)).unwrap(), scene.paths.data.join("app"));
     fs::write(&program, "原来的").unwrap();
     *scene.guard.lock().unwrap() = Some(guard::prepare(&scene.paths.data, &program, &scene.paths.phone, Kind::Deb, Duration::ZERO, vec![]).unwrap());
+    #[cfg(unix)]
+    scene.keep();
     let mut calls = 0;
     // 点按时、下载之后都没有，授权期间才出现
     scene.surround(move || {
@@ -658,6 +678,8 @@ async fn a_long_prompt_does_not_release_processes() {
     scene.surround(Surroundings::default);
     let _ = tokio::time::timeout(Duration::from_secs(2), scene.updates.step(&scene.app)).await;
     assert_eq!((scene.record().pending.map(|pending| pending.version), scene.performed(), scene.record().updated.as_deref()), (Some(NEW.into()), 1, Some(NEW)));
+    #[cfg(unix)]
+    assert_eq!(scene.guarded().await, "0 --background", "主窗口早已关闭，不自行打开");
     drop(lock);
 }
 
@@ -754,12 +776,69 @@ async fn running_from_the_kept_copy() {
     scene.publish(NEW, data, data);
     scene.pass(0..3 * DAY, 60).await;
     assert_eq!(scene.told(), [("Sessions Helper 99.0.0 未能启动".into(), "暂以原来的版本运行。点按前往下载页，重新安装。".into(), Some(Meaning::Link(PAGE.into())))]);
+    assert_eq!(scene.notes()[0].page.as_deref(), Some(PAGE), "链接由安装后的程序转交，而它不能启动");
     assert_eq!((scene.state().way, scene.state().problem.as_deref()), (UpdateWay::Locked, Some("新版本未能启动，暂以原来的版本运行，请到下载页重新安装")));
     assert_eq!((scene.updates.install(&scene.app, true).unwrap_err().code, scene.downloads()), (ErrorCode::Unsupported, 0));
     assert!(kept.exists());
     scene.reopen();
     scene.step(3 * DAY).await;
     assert_eq!(scene.notes().len(), 2, "每次如此运行都说明");
+}
+
+/// 以留下的一份运行时，用户已重新安装的，换用安装的一份：再次打开应用的随即进行，否则等到空闲
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reinstalled_program_takes_over() {
+    let failure = record::Failure { version: NEW.into(), count: 1, at: T0, problem: Problem::Stranded };
+    let stranded = || {
+        let mut scene = Scene::of(Kind::Msi, true, Record { failure: Some(failure.clone()), ..Record::default() });
+        let program = scene.paths.data.join("app");
+        fs::write(&program, "不能运行的").unwrap();
+        Arc::get_mut(&mut scene.updates).unwrap().parts.as_mut().unwrap().installed = Some((program.clone(), guard::mark(&program)));
+        scene.keep();
+        (scene, program)
+    };
+    let (scene, program) = stranded();
+    scene.pass(0..3, 1).await;
+    assert!(!scene.updates.renewed(true) && !scene.state().ready && scene.state().problem.is_some(), "没有重新安装的，再次打开只唤出窗口");
+    let told = scene.notes().len();
+    // 先卸载，再安装；安装期间不换用
+    fs::remove_file(&program).unwrap();
+    scene.pass(3..6, 1).await;
+    fs::write(&program, "装到一半").unwrap();
+    scene.step(6).await;
+    fs::write(&program, "重新安装的程序").unwrap();
+    scene.surround(|| OPEN);
+    scene.step(7).await;
+    assert!(!scene.state().ready);
+    scene.pass(8..10, 1).await;
+    let state = scene.state();
+    assert_eq!((state.ready, state.available, state.problem, state.phase, scene.record().pending), (true, None, None, UpdatePhase::Idle, None), "窗口开着，等到空闲");
+    scene.surround(Surroundings::default);
+    let _ = tokio::time::timeout(Duration::from_secs(2), scene.updates.step(&scene.app)).await;
+    assert_eq!((scene.guarded().await.as_str(), scene.record().pending, scene.notes().len()), ("0 --background", Some(Pending { version: String::new(), problem: None }), told));
+
+    let (mut scene, program) = stranded();
+    fs::write(&program, "重新安装的程序").unwrap();
+    // 有已暂停的进程，须先确认
+    scene.surround(|| PAUSED);
+    assert_eq!((scene.updates.renewed(true), scene.updates.install(&scene.app, false), scene.state().ready), (true, Ok(2), true));
+    scene.surround(Surroundings::default);
+    assert_eq!((scene.updates.renewed(true), scene.updates.install(&scene.app, false)), (true, Ok(0)));
+    assert_eq!(scene.guarded().await, "0", "由用户打开的，照常打开窗口");
+
+    // 仍不能启动的，回到留下的一份：记录不变，另说明一次
+    scene.around = Arc::new(Mutex::new(Box::new(Surroundings::default)));
+    Record { pending: Some(Pending { version: String::new(), problem: Some(Problem::Stranded) }), ..scene.record() }.write(&scene.paths.data).unwrap();
+    scene.reopen();
+    assert_eq!((scene.record().pending, scene.record().failure, scene.state().way), (None, Some(failure.clone()), UpdateWay::Locked));
+    // 由安装的一份接替：运行片刻之后才确认。所装的仍低于没有启动的版本时，不再说暂以原来的版本运行，也不说已更新
+    let begun = Record { pending: Some(Pending { version: String::new(), problem: None }), ..scene.record() };
+    let scene = Scene::with(begun);
+    assert_eq!(scene.record().pending.unwrap().version, VERSION);
+    scene.updates.settle();
+    scene.step(0).await;
+    assert_eq!((scene.record().pending, scene.state().problem.as_deref(), scene.notes().len()), (None, Some("新版本未能启动，已恢复原来的版本"), 0));
 }
 
 #[test]

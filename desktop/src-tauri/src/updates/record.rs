@@ -71,6 +71,7 @@ impl Problem {
 /// 正在换上的版本。新版本运行片刻之后清除；其间没有清除的，由守护进程换回原来的版本
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pending {
+    /// 由留下的一份换用重新安装的程序时为空：事先不知其版本
     pub version: String,
     /// 已知没有成功的原因。写明之后，守护进程不再等待，立即使原来的版本重新运行
     #[serde(default, skip_serializing_if = "Option::is_none")]

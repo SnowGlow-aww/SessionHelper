@@ -15,7 +15,7 @@ use crate::contract::*;
 use crate::files::Paths;
 use crate::settings::{in_quiet_hours, Store};
 use crate::{shell, t};
-use guard::Guard;
+use guard::{Guard, Mark};
 use manifest::{Offer, Source};
 use package::Kind;
 use record::{Found, Installed, Pending, Problem, Record};
@@ -59,13 +59,11 @@ struct Pace {
     step: Duration,
     /// 两次检查之间
     interval: Millis,
-    /// 等候安装程序的时限；没有写明时按种类
-    wait: Option<Duration>,
 }
 
 impl Pace {
     fn usual() -> Self {
-        Pace { settle: Duration::from_secs(10), first: Duration::from_secs(120), step: Duration::from_secs(60), interval: 6 * 60 * MINUTE, wait: None }
+        Pace { settle: Duration::from_secs(10), first: Duration::from_secs(120), step: Duration::from_secs(60), interval: 6 * 60 * MINUTE }
     }
 }
 
@@ -81,7 +79,7 @@ fn origin() -> (Source, Pace) {
     let text = |key: &str| given[key].as_str().unwrap_or_default().to_string();
     let source = Source { manifest: text("manifest"), host: "127.0.0.1".into(), secure: false, key: text("key"), minisign: text("minisign") };
     let second = Duration::from_secs(1);
-    (source, Pace { settle: second, first: second * 2, step: second, interval: 2000, wait: cfg!(windows).then_some(second * 40) })
+    (source, Pace { settle: second, first: second * 2, step: second, interval: 2000 })
 }
 
 /// 应用此刻的情形
@@ -128,6 +126,8 @@ struct Parts {
     kind: Option<Kind>,
     /// 以留下的一份运行，见 [`guard::aside`]
     aside: bool,
+    /// 此时安装后的程序，与本次启动时的标记
+    installed: Option<(PathBuf, Option<Mark>)>,
     /// 以下三项在测试时代替
     clock: Box<dyn Fn() -> Millis + Send + Sync>,
     around: Box<dyn Fn(&App) -> Surroundings + Send + Sync>,
@@ -154,8 +154,10 @@ struct Core {
     record: Record,
     offer: Option<Offer>,
     problem: Option<Problem>,
-    /// 已经装好、尚待重新启动的（.deb）
+    /// 已经装好、尚待重新启动的（.deb），或用户已重新安装、待由留下的一份换用的
     ready: Option<Ready>,
+    /// 上次所见的安装后的程序，见 [`Updates::renewed`]
+    seen: Option<Mark>,
     /// 下次检查的时刻
     due: Millis,
     /// 没有连上服务器的，在此之后再试
@@ -167,7 +169,8 @@ struct Core {
 
 struct Ready {
     guard: Guard,
-    found: Found,
+    /// 由用户重新安装的没有：不知其版本
+    found: Option<Found>,
 }
 
 /// 应用退出与更新的先后。由用户退出的，不再开始安装，也不使应用重新运行
@@ -194,6 +197,12 @@ fn begin(course: &Mutex<Course>, data: &Path, mut record: Record, version: &str)
     course.handed = false;
     record.pending = Some(Pending { version: version.into(), problem: None });
     if save(data, &record) { Ok(()) } else { Err(Problem::Disk) }
+}
+
+/// 更新之后启动应用的参数：用户要求的照常打开窗口，自行进行的留在后台
+fn arguments(app: &App, asked: bool) -> Vec<String> {
+    let given: &[&str] = if asked { &[] } else if app.shell.lingers() { &["--background", "--minimized"] } else { &["--background"] };
+    given.iter().map(|argument| argument.to_string()).collect()
 }
 
 /// at 之前是否仍须等候。most 为当初所定的时长：离得更远的，是时钟曾被调快时记下的，不等
@@ -225,6 +234,16 @@ impl Updates {
             // 已经用过。磁盘将满时，腾出的空间足以写下确认
             let _ = fs::remove_file(package_path(&paths.data));
         }
+        if !aside {
+            // 由留下的一份换用的，事先不知其版本
+            if let Some(pending) = record.pending.as_mut().filter(|pending| pending.version.is_empty()) {
+                pending.version = VERSION.into();
+            }
+            // 已重新安装，不过仍低于当时没有启动的版本
+            if let Some(failure) = record.failure.as_mut().filter(|failure| failure.problem == Problem::Stranded) {
+                failure.problem = Problem::Launch;
+            }
+        }
         // 没有换上新版本：安装程序没有完成，或已由守护进程换回
         if let Some(pending) = record.pending.take_if(|pending| pending.version != VERSION).filter(|pending| newer(&pending.version)) {
             record.fail(&pending.version, pending.problem.unwrap_or(Problem::Installer), clock());
@@ -245,12 +264,13 @@ impl Updates {
             platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
             kind,
             aside,
+            installed: aside.then(guard::installed).flatten(),
             clock,
             around: Box::new(Surroundings::of),
             perform: Arc::new(Stage::perform),
             settings,
             alerts,
-            core: Mutex::new(Core { record, offer: None, problem, ready: None, due: 0, hold: 0, swept: false, told: false }),
+            core: Mutex::new(Core { record, offer: None, problem, ready: None, seen: None, due: 0, hold: 0, swept: false, told: false }),
             course: Arc::default(),
             turn: tokio::sync::Mutex::default(),
         };
@@ -343,7 +363,7 @@ impl Updates {
             let (title, body) = crate::i18n::as_application(|| (t!("已更新到 {0}", VERSION), t!("更新内容见“设置 › 通用”。")));
             return parts.alerts.leading("update", title, body, Meaning::Page(MainPage::General));
         }
-        let stranded = core.record.failure.as_ref().filter(|failure| parts.aside && failure.problem == Problem::Stranded).map(|failure| failure.version.clone());
+        let stranded = core.record.failure.as_ref().filter(|failure| parts.aside && core.ready.is_none() && failure.problem == Problem::Stranded).map(|failure| failure.version.clone());
         let Some(version) = stranded.filter(|_| !std::mem::replace(&mut core.told, true)) else { return };
         // 同一版本不必再提醒可以更新
         (core.record.announced, core.record.directed) = (Some(version.clone()), Some(version.clone()));
@@ -356,12 +376,13 @@ impl Updates {
     fn tell(&self) {
         let Some(parts) = &self.parts else { return };
         let core = parts.core.lock().unwrap();
-        let found = core.ready.as_ref().map(|ready| &ready.found).or(core.record.found.as_ref());
+        let found = core.ready.as_ref().map_or(core.record.found.as_ref(), |ready| ready.found.as_ref());
         let available = found.map(|found| UpdateNotes { version: found.version.clone(), date: found.date, changes: found.changes.clone() });
         let installed = core.record.installed.as_ref().filter(|installed| installed.version == VERSION).map(|installed| UpdateNotes { version: installed.version.clone(), date: None, changes: installed.changes.clone() });
         let (last, problem, way, ready) = (core.record.last, core.problem, parts.way(), core.ready.is_some());
         drop(core);
-        let problem = problem.map(|problem| crate::i18n::as_application(|| problem.text()));
+        // 已经重新安装，不必再请用户前往下载页
+        let problem = problem.filter(|problem| !ready || *problem != Problem::Stranded).map(|problem| crate::i18n::as_application(|| problem.text()));
         self.state.change(|state| (state.last, state.problem, state.way, state.ready, state.available, state.installed) = (last, problem, way, ready, available, installed));
     }
 
@@ -376,9 +397,10 @@ impl Updates {
         let Ok(_turn) = parts.turn.try_lock() else { return };
         self.settle();
         self.announce();
+        self.renewed(false);
         if parts.core.lock().unwrap().ready.is_some() {
             if (parts.around)(app).quiet() {
-                self.relaunch(parts, app).await;
+                self.relaunch(parts, app, false).await;
             }
             return;
         }
@@ -414,6 +436,24 @@ impl Updates {
         } else if (!automatic || late) && !in_quiet_hours(&options.app.alerts, now) {
             self.remind(parts, &offer.version, exhausted);
         }
+    }
+
+    /// 以留下的一份运行时，安装后的程序是否已重新安装；是则备好换用，与装好的 .deb 相同，重新启动后生效。
+    /// opened 为用户打开了应用，多在安装完成之后；否则须前后两次所见相同，以免安装仍在进行
+    pub fn renewed(&self, opened: bool) -> bool {
+        let Some((parts, (program, before))) = self.parts.as_ref().and_then(|parts| Some((parts, parts.installed.as_ref()?))) else { return false };
+        let now = guard::mark(program);
+        let mut core = parts.core.lock().unwrap();
+        let still = std::mem::replace(&mut core.seen, now) == now;
+        if core.ready.is_none() {
+            if now.is_none() || now == *before || !(opened || still) {
+                return false;
+            }
+            core.ready = Some(Ready { guard: Guard::new(&parts.data, program, Duration::ZERO, vec![]), found: None });
+            drop(core);
+            self.tell();
+        }
+        true
     }
 
     /// 每个版本只提醒一次；先前只说可以更新，而后改为须到下载页取得的，再提醒一次
@@ -521,7 +561,7 @@ impl Updates {
             let Some(parts) = &this.parts else { return };
             let _turn = parts.turn.lock().await;
             if parts.core.lock().unwrap().ready.is_some() {
-                return this.relaunch(parts, &app).await;
+                return this.relaunch(parts, &app, true).await;
             }
             let known = || parts.core.lock().unwrap().offer.clone();
             // 重新启动之后还没有检查过的，先取得清单
@@ -572,24 +612,25 @@ impl Updates {
             // 由新版本启动时通知
             core.record.updated = Some(offer.version.clone());
             save(&parts.data, &core.record);
-            core.ready = Some(Ready { guard, found: Found { version: offer.version.clone(), at: (parts.clock)(), date: offer.date, changes: offer.changes.clone() } });
+            core.ready = Some(Ready { guard, found: Some(Found { version: offer.version.clone(), at: (parts.clock)(), date: offer.date, changes: offer.changes.clone() }) });
         }
         let around = (parts.around)(app);
         if around.working || around.paused > 0 && !force {
             self.tell();
             return self.phase(UpdatePhase::Idle, 0);
         }
-        self.relaunch(parts, app).await;
+        self.relaunch(parts, app, true).await;
     }
 
-    /// 重新启动，换用已经装好的版本。应用即将退出，因此不返回
-    async fn relaunch(&self, parts: &Parts, app: &App) {
+    /// 重新启动，换用已经装好的版本；asked 为用户要求的。应用即将退出，因此不返回
+    async fn relaunch(&self, parts: &Parts, app: &App, asked: bool) {
         self.phase(UpdatePhase::Installing, 0);
-        let (guard, version, record) = {
+        let (mut guard, version, record) = {
             let core = parts.core.lock().unwrap();
             let Some(ready) = &core.ready else { return };
-            (ready.guard.clone(), ready.found.version.clone(), core.record.clone())
+            (ready.guard.clone(), ready.found.as_ref().map(|found| found.version.clone()).unwrap_or_default(), core.record.clone())
         };
+        guard.arguments = arguments(app, asked);
         let (data, course, app) = (parts.data.clone(), parts.course.clone(), app.clone());
         let done = blocking(move || {
             let begun = begin(&course, &data, record, &version);
@@ -620,11 +661,7 @@ impl Updates {
             return Err(if asked { Problem::Paused } else { Problem::Busy });
         }
         self.phase(UpdatePhase::Installing, 0);
-        let mut arguments = if asked { vec![] } else { vec!["--background".to_string()] };
-        if !asked && app.shell.lingers() {
-            arguments.push("--minimized".into());
-        }
-        let stage = Stage { data: parts.data.clone(), source: parts.source.clone(), wait: parts.pace.wait.unwrap_or(kind.wait()), record: parts.core.lock().unwrap().record.clone(), kind, offer: offer.clone(), arguments, course: parts.course.clone() };
+        let stage = Stage { data: parts.data.clone(), source: parts.source.clone(), record: parts.core.lock().unwrap().record.clone(), kind, offer: offer.clone(), arguments: arguments(app, asked), course: parts.course.clone() };
         let (app, perform) = (app.clone(), parts.perform.clone());
         blocking(move || perform(stage, &app)).await
     }
@@ -715,7 +752,6 @@ fn save_window(handle: &AppHandle) {
 struct Stage {
     data: PathBuf,
     source: Source,
-    wait: Duration,
     record: Record,
     kind: Kind,
     offer: Offer,
@@ -749,7 +785,7 @@ impl Stage {
             }
         };
         let update = package::prepare(&handle, &self.source, self.kind, &self.offer, &package, !self.arguments.is_empty(), leaving)?;
-        let guard = guard::prepare(&self.data, &program, &app.paths.phone, self.kind, self.wait, std::mem::take(&mut self.arguments))?;
+        let guard = guard::prepare(&self.data, &program, &app.paths.phone, self.kind, self.kind.wait(), std::mem::take(&mut self.arguments))?;
         if self.kind == Kind::Deb {
             return update.install(&package).map(|()| Some(guard)).map_err(package::problem);
         }

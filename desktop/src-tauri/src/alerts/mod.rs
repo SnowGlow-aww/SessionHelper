@@ -220,7 +220,10 @@ impl Alerts {
                 let titles = i18n::with(settings.language, || (t!("继续运行"), t!("结束进程")));
                 note.buttons = vec![(titles.0, control(ProcessAction::Resume)), (titles.1, control(ProcessAction::Terminate))];
             }
-            Purpose::Other(to) => note.open = to.map(tokens::issue),
+            Purpose::Other(to) => {
+                note.page = to.as_ref().and_then(|to| if let Meaning::Link(link) = to { Some(link.clone()) } else { None });
+                note.open = to.map(tokens::issue);
+            }
         }
         live.system.notifications.post(note);
     }
