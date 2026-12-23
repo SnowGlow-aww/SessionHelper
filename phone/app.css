@@ -18,7 +18,9 @@ body {
   min-height: 100dvh; overflow-x: clip;
 }
 /* 内容在状态栏与标签栏处淡入底色 */
-.veil { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: var(--ground); -webkit-mask-image: var(--edges); mask-image: var(--edges); --edges: linear-gradient(#000 var(--top), transparent calc(var(--top) + 16px)), linear-gradient(0deg, #000 calc(var(--foot) + 8px), rgb(0 0 0 / .6) calc(var(--foot) + 48px), transparent calc(var(--foot) + 92px)); }
+.veil::before, .veil::after { content: ""; position: fixed; left: 0; right: 0; z-index: 4; pointer-events: none; }
+.veil::before { top: 0; height: calc(var(--top) + 16px); background: linear-gradient(var(--ground) var(--top), color-mix(in srgb, var(--ground) 0%, transparent)); }
+.veil::after { bottom: 0; height: calc(var(--foot) + 92px); background: linear-gradient(0deg, var(--ground) calc(var(--foot) + 8px), color-mix(in srgb, var(--ground) 60%, transparent) calc(var(--foot) + 48px), color-mix(in srgb, var(--ground) 0%, transparent)); }
 button, input, select, textarea { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; text-align: inherit; appearance: none; -webkit-appearance: none; outline: 0; }
 button, a, label { touch-action: manipulation; }
 button { cursor: pointer; }
@@ -82,7 +84,8 @@ small, .facts, .crew, .note, table { font-size: var(--small); color: var(--secon
 .idle > .item > .fold:has(> .item) { padding: 0; }
 .item > :is(button, .line) > :not(.main) { margin-left: var(--lead, 0px); }
 .led, .item:has(> :is(button, .line) > .main > .dot) { --lead: 26px; }
-.spin { width: 16px; height: 16px; flex: none; stroke: var(--accent); animation: spin 1.1s linear infinite; } .spin circle { opacity: .22; } @keyframes spin { to { rotate: 360deg; } }
+/* 只变换位置，由显卡合成；直接转动 SVG 会使主线程逐帧重算 */
+.spin { display: block; width: 16px; height: 16px; flex: none; animation: spin 1.1s linear infinite; will-change: transform; } .spin svg { display: block; width: 16px; height: 16px; stroke: var(--accent); } .spin circle { opacity: .22; } @keyframes spin { to { transform: rotate(360deg); } }
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: var(--c); }
 .dot.now { --c: var(--waiting); }
 .mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; overflow: hidden; }

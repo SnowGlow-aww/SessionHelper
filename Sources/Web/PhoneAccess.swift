@@ -282,9 +282,10 @@ final class PhoneAccess: ObservableObject {
     }
 
     func answer(_ request: WebRequest) async -> WebResponse {
+        let began = ContinuousClock.now
         let response = await Language.$override.withValue(Self.language(request, settings.value.appearance.language)) { await handle(request) }
         // 调试级别，平时不写入磁盘；路径中没有机密
-        Self.log.debug("\(request.method, privacy: .public) \(request.path, privacy: .public) \(response.status) \(response.body.count) \((request.headers["user-agent"] ?? "").suffix(60), privacy: .public)")
+        Self.log.debug("\(request.method, privacy: .public) \(request.path, privacy: .public) \(response.status) \(response.body.count) \((ContinuousClock.now - began) / .milliseconds(1), format: .fixed(precision: 1)) ms \((request.headers["user-agent"] ?? "").suffix(60), privacy: .public)")
         return response
     }
 

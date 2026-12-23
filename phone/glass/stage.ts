@@ -26,13 +26,15 @@ export type View = {
 }
 
 /** 图上下各多画这么多（CSS 像素）：滚动这么远才需要重画一次。 */
-const SLACK = 180
+const SLACK = 420
 /** 内容变化后重画的间隔（毫秒），实际取它与单次耗时数倍中较大的。 */
 const GAP = 90
 /** 等待图形载入的上限（毫秒）。 */
 const HOLD = 250
-/** 图的密度上限：折射与模糊之后看不出更细的差别。 */
-const PAGE_DPR = 2
+/** 图的密度上限：模糊之后看不出更细的差别；而在 WebKit 中，把图交给显卡是最费时的一步，时间与像素数成正比。 */
+const PAGE_DPR = 1
+/** 滚动或过渡期间沿用原来的图，至多这么久（毫秒）更新一次；停下后随即更新。 */
+const STILL = 600
 const FAR_SCALE = 0.5
 
 /** `box` 为画布上所画的范围（文档坐标）。 */
@@ -200,7 +202,6 @@ function take(band: Band, need: Rect, tight: boolean, covers: boolean) {
     skip: skipping(host),
     onStale: () => {
       band.stale = true
-      if (band.held) band.at = 0
       wake()
     },
     pinnedIn: need,
@@ -323,14 +324,18 @@ function update(now: number) {
     const live = now < liveUntil
     const scrolled = band.sx !== scrollX || band.sy !== scrollY
     const loose = band.pinned.some((el) => meets(el.getBoundingClientRect(), need))
-    const gap = live ? 30 : Math.max(GAP, band.cost * 6)
-    if (!covers || (loose && scrolled)) take(band, need, loose || live, false)
-    else if (band.stale || live) {
-      if (now - band.at < gap) {
-        later(gap - (now - band.at))
+    // （尚有图形未载入时稍等，几个先后载入的合并为一次）
+    const gap = live || scrolling ? STILL : Math.max(band.held ? GAP * 1.6 : GAP, band.cost * 6)
+    if (live) band.stale = true
+    if (!covers || (loose && scrolled)) take(band, need, loose, false)
+    else if (band.stale) {
+      // 过渡较短时等它结束，其间不更新：恰在开始的一刻重画最容易看出停顿
+      const wait = live && liveUntil - now < STILL ? liveUntil - now + 8 : gap - (now - band.at)
+      if (wait > 0) {
+        later(wait)
         continue
       }
-      take(band, need, live, true)
+      take(band, need, false, true)
     } else if (!live && band.pic === band.tight && [...band.views].some((v) => v.fixed) && !loose && !taken) take(band, need, false, true)
     else if (speed && !taken && (speed > 0 ? box.bottom - bottom : top - box.top) < SLACK * 0.3) take(band, need, false, true)
     else continue
@@ -414,7 +419,7 @@ function frame(now: number) {
   }
   // （滚动停下后再跟几帧：帧间隔因此是连续的，过慢才判断得出）
   stats.busy += performance.now() - begun
-  if (moving || now < liveUntil || now - lastScroll.at < 60 || [...views].some((v) => v.stale)) wake()
+  if (moving || now - lastScroll.at < 60 || [...views].some((v) => v.stale)) wake()
   else if (!raf) last = 0
 }
 let asked = 0
@@ -463,9 +468,9 @@ export function refresh() {
   for (const v of views) v.stale = true
   wake()
 }
-/** 玻璃背后的内容变了。 */
+/** 玻璃背后的内容变了。底色只随样式改变（见 refresh）；有固定不动的背景元素时才须一并重取。 */
 export function touch() {
-  far.stale = true
+  if (far.items.length) far.stale = true
   for (const b of bands) b.stale = true
   wake()
 }
