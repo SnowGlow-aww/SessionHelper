@@ -48,8 +48,27 @@ pub fn all_built_in() -> Vec<ToolIcon> {
     BUILT_IN.iter().map(|(name, _)| *name).chain(["zcode"]).filter_map(built_in).collect()
 }
 
-/// 有桌面应用、可选择图标的工具，次序与设置页相同
-pub const TOOLS: [(&str, Tool); 3] = [("claude", Tool::Claude), ("codex", Tool::Codex), ("agy", Tool::Antigravity)];
+/// 可选择图标的工具，次序与设置页相同
+pub const TOOLS: [(&str, Tool); 16] = [
+    ("claude", Tool::Claude),
+    ("codex", Tool::Codex),
+    ("agy", Tool::Antigravity),
+    ("gemini", Tool::Gemini),
+    ("grokbuild", Tool::Grokbuild),
+    ("opencode", Tool::Opencode),
+    ("pi", Tool::Pi),
+    ("mcode", Tool::Mcode),
+    ("kimi", Tool::Kimi),
+    ("dsh", Tool::Dsh),
+    ("omp", Tool::Omp),
+    ("copilot", Tool::Copilot),
+    ("workbuddy", Tool::Workbuddy),
+    ("codebuddy", Tool::Codebuddy),
+    ("zcode", Tool::Zcode),
+    ("qoder", Tool::Qoder),
+];
+/// 其中图标可取自桌面应用的：前三种
+const APPLICATIONS: usize = 3;
 /// 设置中表示“内置图标”的值；没有写明为桌面应用的图标，其余为 base64 的 PNG
 pub const CHOSEN_BUILT_IN: &str = "builtin";
 /// 桌面应用的图标可能由用户更换或随应用更新
@@ -138,7 +157,7 @@ impl Icons {
     /// 读取各桌面应用的图标，有改变时更新
     fn look_for_applications(&self) {
         let mut changed = false;
-        for (key, tool) in TOOLS {
+        for (key, tool) in TOOLS.into_iter().take(APPLICATIONS) {
             let found = self.system.host.application_icon(tool);
             let mut known = held(&self.applications);
             if known.get(key).map(|(mark, _)| mark) == found.as_ref().map(|(mark, _)| mark) {

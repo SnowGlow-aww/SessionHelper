@@ -24,6 +24,10 @@ impl Table {
         Table { list, index, children }
     }
 
+    pub fn all(&self) -> &[ProcessInfo] {
+        &self.list
+    }
+
     pub fn get(&self, pid: u32) -> Option<&ProcessInfo> {
         self.index.get(&pid).map(|at| &self.list[*at])
     }

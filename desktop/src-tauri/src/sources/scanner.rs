@@ -4,6 +4,7 @@ use super::antigravity::AntigravitySource;
 use super::claude::ClaudeSource;
 use super::codex::CodexSource;
 use super::process::Table;
+use super::shared::{self, SharedSource};
 use super::{Snapshot, Source};
 use crate::contract::{Activity, AppSettings, Millis, Session, SessionOrder, ToolOptions};
 use crate::sys::System;
@@ -45,6 +46,9 @@ fn sources(system: &System, tools: &ToolOptions) -> Vec<Box<dyn Source>> {
     }
     if tools.antigravity {
         sources.push(Box::new(AntigravitySource::new(system)));
+    }
+    if let Some(off) = shared::off(tools) {
+        sources.push(Box::new(SharedSource::new(system, std::env::home_dir().unwrap_or_default(), off)));
     }
     sources
 }

@@ -68,6 +68,7 @@ pub fn is_desktop_app(tool: Tool, id: &str) -> bool {
         Tool::Claude => ["claude_", "anthropicpbc.claude_"].iter().any(|start| id.starts_with(start) && id.contains('!')) || id == "com.squirrel.anthropicclaude.claude" || desktop_tool(&id) == Some(tool),
         Tool::Codex => id.starts_with("openai.codex_") || desktop_tool(&id) == Some(tool),
         Tool::Antigravity => id == "google.antigravity" || desktop_tool(&id) == Some(tool),
+        _ => false,
     }
 }
 

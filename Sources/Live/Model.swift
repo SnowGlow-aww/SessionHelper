@@ -51,17 +51,14 @@ enum SessionState: Hashable {
     var isRunning: Bool { self != .idle && self != .waiting }
 }
 
-/// 产生会话的工具。
-enum Tool: String, CaseIterable {
+/// 产生会话的工具。除 Antigravity 在用量统计中为 agy 以外，标识与 UsageApp 一致。
+enum Tool: String, CaseIterable, Codable {
     case claude, codex, antigravity
+    case gemini, grokbuild, opencode, pi, mcode, kimi, dsh, omp, copilot, workbuddy, codebuddy, zcode, qoder
 
-    var name: String {
-        switch self {
-        case .claude: return "Claude Code"
-        case .codex: return "Codex"
-        case .antigravity: return "Antigravity"
-        }
-    }
+    var name: String { UsageApp(rawValue: self == .antigravity ? "agy" : rawValue)?.name ?? rawValue }
+    /// 由核心库读取的，见 CoreSource
+    static let shared = allCases.filter { ![.claude, .codex, .antigravity].contains($0) }
 }
 
 struct SessionInfo: Identifiable, Hashable {

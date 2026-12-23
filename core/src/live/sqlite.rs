@@ -4,7 +4,7 @@
 //! 共享内存文件同样以只读方式打开，因此不改动任何文件，也不会触发检查点。
 
 use super::transcript::{read, Stamp};
-use crate::contract::Millis;
+use super::Millis;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{ffi, Connection, OpenFlags};
 use std::collections::HashSet;

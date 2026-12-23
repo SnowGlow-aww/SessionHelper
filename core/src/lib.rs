@@ -1,11 +1,12 @@
 //! SessionHelper 的用量统计核心库，移植自 cc-switch（MIT）。
 //!
-//! 对外为 `include/usage_core.h` 声明的四个 C 函数，见 [`ffi`]，供 macOS 版使用；Rust 直接调用
+//! 对外为 `include/usage_core.h` 声明的 C 函数，见 [`ffi`]，供 macOS 版使用；Rust 直接调用
 //! [`open`]、[`call`] 与 [`set_language`]，两者相同。命令的名称、参数和返回值与 cc-switch 的
 //! Tauri 命令一致，见 [`commands`]。模块划分沿用上游的目录结构。
 
 pub mod commands;
 pub mod ffi;
+pub mod live;
 
 mod agy_config;
 mod app_config;

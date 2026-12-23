@@ -3,7 +3,7 @@
 //! 每次打开、读完即关闭；标准库在 Windows 上打开文件时允许对方读、写与删除。有无新内容以大小判断：
 //! 在 Windows 上，写入方关闭文件之前，修改时间可能没有更新。
 
-use crate::contract::Millis;
+use super::Millis;
 use chrono::{DateTime, NaiveDateTime};
 use serde_json::{Map, Value};
 use std::fs::File;
@@ -32,7 +32,7 @@ impl Stamp {
     pub fn of(path: &Path) -> Option<Self> {
         let (identity, size, exact, created) = stat(path)?;
         let stamp = Stamp { identity, size, modified: millis(exact), created: created.map(millis), exact };
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         let stamp = testing::adjusted(path, stamp);
         Some(stamp)
     }
@@ -51,12 +51,14 @@ fn stat(path: &Path) -> Option<Stat> {
 #[cfg(windows)]
 fn stat(path: &Path) -> Option<Stat> {
     use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES};
-    let file = std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES.0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).ok()?;
-    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES};
+    let file = std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(path).ok()?;
+    // SAFETY: 全部为整数，全零有效
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     // SAFETY: 句柄在 file 存续期间有效，info 为本函数所有
-    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.ok()?;
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle().cast(), &mut info) } == 0 {
+        return None;
+    }
     let found = file.metadata().ok()?;
     let number = u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow);
     Some(((info.dwVolumeSerialNumber.into(), number), found.len(), found.modified().ok()?, found.created().ok()))
@@ -86,7 +88,7 @@ pub fn read(path: &Path, from: u64, to: u64) -> Option<Vec<u8>> {
     }
     let mut bytes = Vec::with_capacity(to.saturating_sub(from) as usize);
     file.take(to.saturating_sub(from)).read_to_end(&mut bytes).ok()?;
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     testing::count(bytes.len());
     Some(bytes)
 }
@@ -211,7 +213,7 @@ impl Follower {
 }
 
 /// 测试中核对读取的字节数，以及代替无法设定的创建时间
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 pub mod testing {
     use super::*;
     use std::cell::{Cell, RefCell};

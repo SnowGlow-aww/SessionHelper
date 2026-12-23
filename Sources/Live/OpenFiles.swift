@@ -7,6 +7,7 @@ struct RunningProcess: Hashable {
     /// 可执行文件名，系统只保留前 16 个字节。
     var name: String
     var started: Date
+    var parent: Int32 = 0
 }
 
 /// 查询进程打开的文件。只读取内核记录，不打开也不锁定相应文件，因此不影响对方。
@@ -27,7 +28,7 @@ enum OpenFiles {
             guard matches(name) else { return nil }
             let t = info.kp_proc.p_starttime
             return RunningProcess(pid: info.kp_proc.p_pid, name: name,
-                                  started: Date(timeIntervalSince1970: Double(t.tv_sec) + Double(t.tv_usec) / 1e6))
+                                  started: Date(timeIntervalSince1970: Double(t.tv_sec) + Double(t.tv_usec) / 1e6), parent: info.kp_eproc.e_ppid)
         }
     }
 

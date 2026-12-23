@@ -3,7 +3,8 @@
 //! 只读文件；与进程有关的一律经由 [`crate::sys::Processes`]，不直接调用系统接口（只有 Windows 上取文件编号除外，标准库没有提供）。
 //!
 //! 各来源：`claude`（对话记录与 journal 在 `claude/records`，云端会话在 `desktop_cache`）、`codex`（记录在 `codex/rollout`）、
-//! `antigravity`（对话数据库在 `antigravity/conversation`）；共用 `transcript`（文件与 jsonl）、`sqlite`、`protobuf`、`leveldb`、`process`（一次扫描所见的进程）。
+//! `antigravity`（对话数据库在 `antigravity/conversation`）；其余工具由核心库读取（`shared`），与 macOS 版共用。
+//! 共用 `transcript`（文件与 jsonl）与 `sqlite`，两者在核心库中；另有 `protobuf`、`leveldb`、`process`（一次扫描所见的进程）。
 
 pub mod antigravity;
 pub mod claude;
@@ -14,8 +15,7 @@ pub mod names;
 pub mod process;
 mod protobuf;
 pub mod scanner;
-mod sqlite;
-mod transcript;
+pub mod shared;
 
 pub use names::{NameEntry, SessionNames};
 pub use scanner::Scanner;
@@ -26,6 +26,8 @@ use crate::settings::Store;
 use crate::sys::System;
 use crate::t;
 use process::Table;
+// 与核心库共用
+use usage_core::live::{sqlite, transcript};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -230,7 +232,11 @@ fn last_component(path: &str) -> Option<String> {
 
 /// 工具的名称
 pub fn tool_name(tool: Tool) -> &'static str {
-    ["Claude Code", "Codex", "Antigravity"][tool as usize]
+    const NAMES: [&str; 16] = [
+        "Claude Code", "Codex", "Antigravity", "Gemini CLI", "Grok Build", "OpenCode", "Pi", "MiniMax Code", "Kimi Code", "DeepSeek Harness", "Oh My Pi",
+        "GitHub Copilot CLI", "WorkBuddy", "CodeBuddy", "ZCode", "Qoder CLI",
+    ];
+    NAMES[tool as usize]
 }
 
 /// 区分模型的颜色序号：按首次出现的次序分配，运行期间不变。各来源与手机共用

@@ -103,17 +103,34 @@ enum Processes {
 
     /// 进程的命令行参数；无权读取或进程已退出时返回 nil。
     static func arguments(of pid: Int32) -> [String]? {
+        launch(of: pid) { count, strings in strings.split(separator: 0, maxSplits: count, omittingEmptySubsequences: false).prefix(count).map { String(decoding: $0, as: UTF8.self) } }
+    }
+
+    /// 进程启动时的环境变量，只取列明的
+    static func environment(of pid: Int32, _ names: [String]) -> [String: String]? {
+        launch(of: pid) { count, strings in
+            var found: [String: String] = [:]
+            for entry in strings.split(separator: 0, omittingEmptySubsequences: false).dropFirst(count) {
+                guard let at = entry.firstIndex(of: 0x3D) else { continue }
+                let name = String(decoding: entry[..<at], as: UTF8.self)
+                if names.contains(name) { found[name] = String(decoding: entry[entry.index(after: at)...], as: UTF8.self) }
+            }
+            return found
+        }
+    }
+
+    /// 内核记录的启动参数与环境变量，各项以零结尾，参数在前。
+    private static func launch<Value>(of pid: Int32, _ read: (Int, ArraySlice<UInt8>) -> Value) -> Value? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var size = 0
         guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 4 else { return nil }
         var buffer = [UInt8](repeating: 0, count: size)
         guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0, size > 4 else { return nil }
-        // 布局：参数个数（Int32）、可执行文件路径、若干补齐的零、各参数。
+        // 布局：参数个数（Int32）、可执行文件路径、若干补齐的零、各参数、各环境变量。
         let count = buffer.withUnsafeBytes { Int($0.loadUnaligned(as: Int32.self)) }
         var at = 4
         while at < size, buffer[at] != 0 { at += 1 }
         while at < size, buffer[at] == 0 { at += 1 }
-        return buffer[at..<size].split(separator: 0, maxSplits: count, omittingEmptySubsequences: false)
-            .prefix(count).map { String(decoding: $0, as: UTF8.self) }
+        return read(count, buffer[at..<size])
     }
 }

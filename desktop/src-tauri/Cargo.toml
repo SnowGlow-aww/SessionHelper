@@ -63,6 +63,10 @@ qrcode = { version = "0.15.0", default-features = false }
 # 汇率、价格目录与推送。win-system-proxy：没有环境变量时采用 Windows 的系统代理，与原版随系统的做法一致
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "win-system-proxy"] }
 
+[dev-dependencies]
+# 测试中核对读取的字节数，以及代替无法设定的创建时间
+usage-core = { path = "../../core", features = ["test-hooks"] }
+
 [target.'cfg(windows)'.dependencies]
 # 只在 Windows 上开启 tauri 的 tray-icon，原因见其中的 Cargo.toml
 sessions-helper-tray = { path = "tray" }

@@ -148,6 +148,8 @@ fn names(tool: Tool) -> (&'static str, &'static [&'static str]) {
         Tool::Claude => ("claude", &["claude-desktop", "claude"]),
         Tool::Codex => ("codex", &["codex-desktop", "codex"]),
         Tool::Antigravity => ("antigravity", &["antigravity"]),
+        // 不读取其图标，也没有可打开会话的链接
+        _ => ("", &[]),
     }
 }
 

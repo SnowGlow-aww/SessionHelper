@@ -189,13 +189,25 @@ fn orders() {
     assert_eq!(order(SessionOrder::Recent), ["b9", "b10", "a", "c"]);
 }
 
+/// 只开启 Claude Code，或全部关闭
+fn tools(claude: bool, folder: &Path) -> ToolOptions {
+    let mut all = serde_json::to_value(&crate::settings::defaults().tools).unwrap();
+    for (_, on) in all.as_object_mut().unwrap() {
+        if on.is_boolean() {
+            *on = false.into();
+        }
+    }
+    (all["claude"], all["claudeFolder"]) = (claude.into(), folder.to_string_lossy().into());
+    serde_json::from_value(all).unwrap()
+}
+
 #[test]
 fn sources_follow_the_settings() {
     let system = Machine::new().system();
     let mut scanner = Scanner::new(&system);
     let mut settings = crate::settings::defaults();
     let place = Place::new();
-    settings.tools = ToolOptions { claude: false, codex: false, antigravity: false, claude_folder: place.to_string_lossy().into() };
+    settings.tools = tools(false, &place);
     assert_eq!(scanner.scan(&settings, now()), Snapshot::default());
     // 指定数据文件夹后，从该处读取；进程不存在的会话不列出
     settings.tools.claude = true;
@@ -213,7 +225,7 @@ fn sources_follow_the_settings() {
 fn scans_repeatedly_and_after_changes() {
     let (place, machine) = (Place::new(), Machine::new());
     let mut app = crate::settings::defaults();
-    app.tools = ToolOptions { claude: true, codex: false, antigravity: false, claude_folder: place.to_string_lossy().into() };
+    app.tools = tools(true, &place);
     app.panel.refresh_seconds = 60;
     let store = Arc::new(Store::memory(app, crate::settings::usage_defaults()));
     let (sender, received) = std::sync::mpsc::channel();

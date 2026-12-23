@@ -259,6 +259,7 @@ struct PanelSettings: View {
 struct SessionSettings: View {
     @ObservedObject var settings: SettingsStore
     @State private var folder: String?
+    @State private var found = CoreSource.found()
 
     var body: some View {
         let sessions = $settings.value.sessions, tools = $settings.value.tools
@@ -298,7 +299,11 @@ struct SessionSettings: View {
                 .disabled(!settings.value.tools.claude)
                 Toggle(Tool.codex.name, isOn: tools.codex)
                 Toggle(Tool.antigravity.name, isOn: tools.antigravity)
-            } header: { Text(L("工具")) } footer: { Note(L("目录留空时使用默认位置；Codex 与 Antigravity 的目录自动识别。只读取，不修改其中任何内容。")) }
+                ForEach(found, id: \.self) { tool in Toggle(tool.name, isOn: tools[dynamicMember: AppSettings.Tools.isOn(tool)]) }
+            } header: { Text(L("工具")) } footer: {
+                let others = Tool.shared.filter { !found.contains($0) }.map(\.name)
+                Note(L("目录留空时使用默认位置，其他工具的目录自动识别。只读取，不修改其中任何内容。") + (others.isEmpty ? "" : (Language.current == .english ? " " : "") + L("用过后自动列出：\(others.joined(separator: L("、")))。")))
+            }
         }
     }
 }

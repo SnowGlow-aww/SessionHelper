@@ -72,7 +72,7 @@ struct PhoneForm {
                 Item(path: "appearance.theme", title: L("主题"), kind: .theme, value: look.selected.id),
                 Item(path: "appearance.accent", title: L("强调色"), kind: .color(fallback: look.selected.light.accent), value: look.accent as Any? ?? NSNull()),
             ]),
-            Group(title: L("工具图标"), items: Tool.allCases.map { tool in
+            Group(title: L("工具图标"), items: CoreSource.listed().map { tool in
                 let key = ToolIcons.key(tool.rawValue), current = look.icons[key]
                 return Item(path: "appearance.icons.\(key)", title: tool.name, kind: .icon(key), value: current == nil ? "app" : current == ToolIcons.builtIn ? ToolIcons.builtIn : "custom") { setIcon(key, $0) }
             }),
@@ -123,7 +123,7 @@ struct PhoneForm {
                 toggle("sessions.showTags", L("Ultracode 与工具标签")), toggle("sessions.showCommands", L("后台命令数")), toggle("sessions.showCloud", L("派出的云端会话")),
             ]),
             Group(items: [names("sessions.hidden", L("隐藏的会话"), L("每行一个。名称包含所填文字的会话不显示、不计数，也不提醒。"))]),
-            Group(title: L("工具"), items: [toggle("tools.claude", Tool.claude.name), toggle("tools.codex", Tool.codex.name), toggle("tools.antigravity", Tool.antigravity.name)]),
+            Group(title: L("工具"), items: [toggle("tools.claude", Tool.claude.name), toggle("tools.codex", Tool.codex.name), toggle("tools.antigravity", Tool.antigravity.name)] + CoreSource.found().map { toggle("tools.\($0.rawValue)", $0.name) }),
         ])
 
         let kinds = [(alerts.question, L("提问")), (alerts.permission, L("授权")), (alerts.finished, L("运行结束")), (alerts.workflowFinished, L("workflow 结束")), (alerts.limited, L("受限")), (alerts.quiet, L("无输出"))].filter(\.0).map(\.1)

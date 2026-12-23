@@ -36,7 +36,7 @@ struct Recorded: Codable, Hashable {
         // 更名之前保存的
         if text.hasPrefix("SessionHelper ") { return translate("Sessions Helper " + text.dropFirst("SessionHelper ".count), language) }
         var key = "", values: [String] = [], rest = text[...]
-        while let found = rest.range(of: "[0-9]+|" + Tool.allCases.map(\.name).joined(separator: "|"), options: .regularExpression) {
+        while let found = rest.range(of: "[0-9]+|" + Tool.allCases.map { "\\b\($0.name)\\b" }.joined(separator: "|"), options: .regularExpression) {
             key += rest[..<found.lowerBound] + "{\(values.count)}"
             values.append(String(rest[found]))
             rest = rest[found.upperBound...]

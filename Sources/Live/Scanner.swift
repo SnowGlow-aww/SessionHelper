@@ -32,6 +32,8 @@ final class Scanner {
         if tools.claude { result.append(ClaudeSource(folder: folder(tools.claudeFolder))) }
         if tools.codex { result.append(CodexSource()) }
         if tools.antigravity { result.append(AntigravitySource()) }
+        let off = Tool.shared.filter { !tools[keyPath: AppSettings.Tools.isOn($0)] }
+        if off.count < Tool.shared.count { result.append(CoreSource(off: off)) }
         return result
     }
 

@@ -130,7 +130,8 @@ extension English {
         "每行一个。名称包含所填文字的会话不显示、不计数，也不提醒。": "One per line. Sessions whose names contain any of these aren’t shown or counted, and never send alerts.",
         "工具": "Tools",
         "Claude Code 数据目录": "Claude Code data folder",
-        "目录留空时使用默认位置；Codex 与 Antigravity 的目录自动识别。只读取，不修改其中任何内容。": "Leave this empty to use the default location. Codex and Antigravity folders are detected automatically. Their contents are only read, never changed.",
+        "目录留空时使用默认位置，其他工具的目录自动识别。只读取，不修改其中任何内容。": "Leave the folder empty to use the default location. Other tools’ folders are detected automatically. Their contents are only read, never changed.",
+        "用过后自动列出：{0}。": "Listed here once you’ve used them: {0}.",
 
         // MARK: 提醒
         "提醒": "Alerts",

@@ -1,6 +1,6 @@
 /** 面板的会话页：代理、会话与等待处理的数量，各模型与 effort 的代理数，以及各会话。版式与措辞同原版 Views.swift。 */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { call, type Activity, type Agent, type CloudTask, type Session, type SessionOptions, type SessionsSummary, type ToolIcon as Picture, type Workflow } from "@/api";
+import { call, type Activity, type Agent, type CloudTask, type Session, type SessionOptions, type SessionsSummary, type Tool, type ToolIcon as Picture, type Workflow } from "@/api";
 import { useClock, useSessions, useSettings } from "@/app";
 import { language, t } from "@/i18n";
 import { elapsed } from "@/lib/format";
@@ -9,7 +9,10 @@ import { List } from "./list";
 
 const active = (state: Activity) => state !== "idle";
 const dot = (state: Activity) => (state === "busy" || state === "other" ? "running" : state);
-const toolName = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" } as const;
+const toolName: Record<Tool, string> = {
+  claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", gemini: "Gemini CLI", grokbuild: "Grok Build", opencode: "OpenCode", pi: "Pi", mcode: "MiniMax Code",
+  kimi: "Kimi Code", dsh: "DeepSeek Harness", omp: "Oh My Pi", copilot: "GitHub Copilot CLI", workbuddy: "WorkBuddy", codebuddy: "CodeBuddy", zcode: "ZCode", qoder: "Qoder CLI",
+};
 
 export function SessionsPage() {
   const { sessions, summary, loaded } = useSessions(), { app: settings } = useSettings(), options = settings.sessions;

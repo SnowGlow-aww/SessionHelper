@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// 主题：选择、改强调色，或复制后逐项修改。
 struct ThemeSettings: View {
     @ObservedObject var settings: SettingsStore
+    @State private var tools = CoreSource.listed()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tones) private var tones
     @State private var side = Side.light
@@ -57,7 +58,7 @@ struct ThemeSettings: View {
                 Text(L("图表、选中底色与强调文字随强调色推算，并按底色调整深浅以保证清晰。")).font(Layout.font(11)).foregroundStyle(.muted).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
-                ForEach(Tool.allCases, id: \.self) { IconRow(tool: $0, icons: $settings.value.appearance.icons) }
+                ForEach(tools, id: \.self) { IconRow(tool: $0, icons: $settings.value.appearance.icons) }
             } header: { Text(L("工具图标")) } footer: {
                 Text(L("桌面应用未安装时使用内置图标。自选的图片随设置一同备份与导出，手机页面也使用同样的图标。")).font(Layout.font(11)).foregroundStyle(.muted).frame(maxWidth: .infinity, alignment: .leading)
             }

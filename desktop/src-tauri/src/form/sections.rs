@@ -266,7 +266,9 @@ impl List<'_> {
         let selected = themes::selected(look);
         let accent = item("appearance.accent", t!("强调色"), look.accent.as_deref().map_or(FormValue::Empty(()), FormValue::from), FormKind::Color { fallback: themes::safe(&selected.light.accent) });
         let theme = item("appearance.theme", t!("主题"), selected.id.as_str(), FormKind::Theme { options });
-        let icons = icons::TOOLS.iter().map(|(key, tool)| {
+        let found = sources::shared::found();
+        let listed = |tool: &Tool| matches!(tool, Tool::Claude | Tool::Codex | Tool::Antigravity) || found.iter().any(|(_, each)| each == tool);
+        let icons = icons::TOOLS.iter().filter(|(_, tool)| listed(tool)).map(|(key, tool)| {
             let value = match look.icons.get(*key).map(String::as_str) {
                 None => "app",
                 Some(icons::CHOSEN_BUILT_IN) => icons::CHOSEN_BUILT_IN,
@@ -394,10 +396,16 @@ impl List<'_> {
         }
         let tool = |path: &str, tool| self.toggle(path, sources::tool_name(tool).into());
         let mut tools = group(t!("工具"), vec![tool("tools.claude", Tool::Claude), tool("tools.codex", Tool::Codex), tool("tools.antigravity", Tool::Antigravity)]);
+        let found = sources::shared::found();
+        tools.items.extend(found.iter().map(|(id, each)| tool(&format!("tools.{id}"), *each)));
         if self.desktop {
             let folder = item("tools.claudeFolder", t!("Claude Code 数据目录"), self.at("tools.claudeFolder"), FormKind::Folder { placeholder: "~/.claude".into() });
             tools.items.insert(1, folder.when(self.now.app.tools.claude));
-            let note = t!("目录留空时使用默认位置；Codex 与 Antigravity 的目录自动识别。只读取，不修改其中任何内容。");
+            let mut note = t!("目录留空时使用默认位置，其他工具的目录自动识别。只读取，不修改其中任何内容。");
+            let others: Vec<&str> = sources::shared::TOOLS.iter().filter(|each| !found.contains(each)).map(|(_, each)| sources::tool_name(*each)).collect();
+            if !others.is_empty() {
+                note = sentences([note, t!("用过后自动列出：{0}。", others.join(&t!("、")))]);
+            }
             tools = tools.note(if self.info.platform == Platform::Windows { sentences([note, t!("暂不支持 WSL 中的会话。")]) } else { note });
         }
         let by = order(&sessions.order);

@@ -14,7 +14,7 @@ crate-type = ["staticlib", "rlib"]
 doctest = false
 
 [features]
-# 供 tests/ 触发 panic 的命令，发布构建不含
+# 只供测试：tests/ 触发 panic 的命令，以及读取记录时的计数。发布构建不含
 test-hooks = []
 
 [dependencies]

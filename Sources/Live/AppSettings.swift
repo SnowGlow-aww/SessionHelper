@@ -197,8 +197,43 @@ struct AppSettings: Codable, Equatable {
         var claude = true
         var codex = true
         var antigravity = true
+        var gemini = true
+        var grokbuild = true
+        var opencode = true
+        var pi = true
+        var mcode = true
+        var kimi = true
+        var dsh = true
+        var omp = true
+        var copilot = true
+        var workbuddy = true
+        var codebuddy = true
+        var zcode = true
+        var qoder = true
         /// Claude Code 的数据目录；为空时使用默认位置。其他工具的目录由正在运行的进程得出，无需设置。
         var claudeFolder = ""
+
+        /// 各工具的开关
+        static func isOn(_ tool: Tool) -> WritableKeyPath<Tools, Bool> {
+            switch tool {
+            case .claude: return \.claude
+            case .codex: return \.codex
+            case .antigravity: return \.antigravity
+            case .gemini: return \.gemini
+            case .grokbuild: return \.grokbuild
+            case .opencode: return \.opencode
+            case .pi: return \.pi
+            case .mcode: return \.mcode
+            case .kimi: return \.kimi
+            case .dsh: return \.dsh
+            case .omp: return \.omp
+            case .copilot: return \.copilot
+            case .workbuddy: return \.workbuddy
+            case .codebuddy: return \.codebuddy
+            case .zcode: return \.zcode
+            case .qoder: return \.qoder
+            }
+        }
     }
 
     // MARK: 提醒
