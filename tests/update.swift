@@ -57,6 +57,26 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
     static let source = UpdateSource(feed: { try await UpdateTransfer.feed(handlers: [FakeServer.self]) }, package: { try await UpdateTransfer.package($0, to: $1, handlers: [FakeServer.self], progress: $2) })
 }
 
+/// 以应用本身的代码读取清单、取得安装包、解开并核对，不安装。
+func checkReleased(_ folder: String?) async -> Never {
+    var status: Int32 = 1
+    do {
+        let feed = if let folder { try Data(contentsOf: URL(fileURLWithPath: folder + "/updates/mac.json")) } else { try await UpdateTransfer.feed() }
+        let release = try UpdateFeed.read(feed), installer = UpdateInstaller(app: "/Applications/Sessions Helper.app", team: { _ in nil }), scratch = try installer.makeFolder()
+        defer { installer.discard(scratch) }
+        var archive = scratch + "/package.zip"
+        if let folder {
+            archive = folder + "/files/" + release.url.lastPathComponent
+            guard let data = FileManager.default.contents(atPath: archive), data.count == release.size, SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == release.sha256 else { throw UpdateProblem.digest }
+        } else { try await UpdateTransfer.package(release, to: archive) }
+        let app = try installer.unpack(archive, in: installer.makeFolder(in: scratch), version: release.version)
+        guard release.suits("1.0.0"), (NSDictionary(contentsOfFile: app + "/Contents/Info.plist")?[UpdateInstaller.published] as? Bool) == true else { throw UpdateProblem.system }
+        print("mac \(release.version)：\(release.size) 字节，\(release.notes)")
+        status = 0
+    } catch { print("未通过：\(error)") }
+    exit(status)
+}
+
 @MainActor func updateFeedTests() async {
     // 版本号
     let order = ["1.0", "1.0.1", "1.2", "1.10", "2"].map { AppVersion($0)! }

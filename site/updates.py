@@ -6,6 +6,7 @@
 
 密钥文件夹中有 update.key（Ed25519 私钥，base64 的 32 字节）与 update.pub，tauri.key 与 tauri.key.pub（由 tauri signer generate 建立）；
 后者设有密码的，以环境变量 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 给出。公钥须与两版源码中的一致，--any-key 不作此项核对，供试用。
+写出之后、上传前后各以应用本身的代码核对一次，见 tests/main.swift 的 --released 与 desktop/src-tauri/src/updates/package.rs 的 released_packages_are_accepted。
 须在 macOS 上运行，并已在 desktop/ 中执行 npm ci：签名以 Swift 的 CryptoKit 计算，minisign 签名由其中的 Tauri 命令行工具写出。
 """
 import base64, datetime, hashlib, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tempfile, zipfile

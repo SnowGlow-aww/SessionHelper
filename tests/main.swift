@@ -5,6 +5,8 @@ import Foundation
 
 // 供更新测试使用的假应用
 if CommandLine.arguments[0].hasSuffix(".app/Contents/MacOS/SessionHelper") { await runFakeApp(CommandLine.arguments[0]) }
+// 发布时以实际的清单与安装包核对：tests --released [网页的输出文件夹]；没有给出文件夹的从公开的地址取得
+if let flag = CommandLine.arguments.firstIndex(of: "--released") { await checkReleased(CommandLine.arguments.dropFirst(flag + 1).first) }
 // 供进程归属测试使用的下级进程
 if CommandLine.arguments.contains("--sleep") { sleep(20); exit(0) }
 if let flag = CommandLine.arguments.firstIndex(of: "--host") {

@@ -252,6 +252,7 @@ pub fn sweep(kind: Option<Kind>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::{fetch, manifest};
 
     #[test]
     fn installers_start_the_app_again() {
@@ -297,6 +298,31 @@ mod tests {
         assert_eq!(check(&source, &Offer { version: "99.0.1".into(), ..offer.clone() }, b"MZ setup"), Err(Problem::Signature), "旧的安装包冒充新版本");
         assert_eq!(check(&source, &Offer { signature: UNBOUND.into(), ..offer.clone() }, b"MZ setup"), Err(Problem::Signature), "没有写明版本");
         assert_eq!(check(&source, &Offer { version: "0.0.1".into(), ..offer }, b"MZ setup"), Err(Problem::Contents), "插件同样只接受更高的版本");
+    }
+
+    /// 发布时以实际的清单与安装包运行：`RELEASED=<网页的输出文件夹> cargo test --lib released_packages -- --ignored`；没有给出文件夹的从公开的地址取得
+    #[test]
+    #[ignore = "须有发布的清单与安装包"]
+    fn released_packages_are_accepted() {
+        let (source, folder) = (Source::released(), std::env::var_os("RELEASED").map(PathBuf::from));
+        let get = |url: &tauri::Url, limit: u64| match &folder {
+            Some(folder) => fs::read(folder.join(url.path().strip_prefix("/web/").unwrap())).unwrap(),
+            None => {
+                let mut data = Vec::new();
+                fetch::get(&source, url, limit, Duration::from_secs(1800), &mut data, |_| true).unwrap();
+                data
+            }
+        };
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        let feed = get(&source.manifest.parse().unwrap(), manifest::MAXIMUM_MANIFEST);
+        for kind in Kind::ALL {
+            let platform = if matches!(kind, Kind::Nsis | Kind::Msi) { "windows-x86_64" } else { "linux-x86_64" };
+            let offer = manifest::read(&feed, &source, "0.1.0", platform, Some(kind)).unwrap().unwrap();
+            let data = get(&offer.url, offer.size);
+            assert_eq!((offer.key.as_str(), manifest::verify(&offer, kind, &data)), (format!("{platform}-{}", kind.name()).as_str(), Ok(())));
+            assert_eq!(prepare(app.handle(), &source, kind, &offer, &data, true, || ()).map(|update| update.version), Ok(offer.version.clone()));
+            println!("{} {}：{} 字节，{:?}", offer.key, offer.version, data.len(), offer.changes);
+        }
     }
 
     fn folder() -> PathBuf {
