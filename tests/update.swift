@@ -142,7 +142,7 @@ private let base = root + "/update"
 private func makeApp(_ path: String, _ version: String, mode: String? = nil, identifier: String = "com.amia.sessionhelper", signed: Bool = true, published: Bool = true, minimum: String = "15.0") {
     try! fm.createDirectory(atPath: path + "/Contents/MacOS", withIntermediateDirectories: true)
     try! fm.createDirectory(atPath: path + "/Contents/Resources", withIntermediateDirectories: true)
-    let info: [String: Any] = ["CFBundleIdentifier": identifier, "CFBundleShortVersionString": version, "CFBundleExecutable": "SessionHelper", "CFBundlePackageType": "APPL", "LSUIElement": true, "TestMode": mode ?? "", "LSMinimumSystemVersion": minimum, "SessionHelperPackage": published]
+    let info: [String: Any] = ["CFBundleIdentifier": identifier, "CFBundleShortVersionString": version, "CFBundleExecutable": "SessionHelper", "CFBundlePackageType": "APPL", "LSUIElement": true, "TestMode": mode ?? "", "TestKey": key, "LSMinimumSystemVersion": minimum, "SessionHelperPackage": published]
     try! PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: URL(fileURLWithPath: path + "/Contents/Info.plist"))
     try! fm.copyItem(atPath: mode == nil ? "/usr/bin/true" : CommandLine.arguments[0], toPath: path + "/Contents/MacOS/SessionHelper")
     write(path + "/Contents/Resources/内容.txt", version)
@@ -169,10 +169,10 @@ private func version(_ app: String) -> String? { (NSDictionary(contentsOfFile: a
 
 /// 假应用的可执行文件即本测试程序的副本，在 main.swift 开头转到这里，因此不可使用其中的全局变量。确认所需的时间为正式的百分之一。
 /// good 与应用一样启动更新的部分；broken 立即退出；early 启动片刻后意外退出；migrate 改变数据库的结构后退出；silent 一直没有动静；
-/// slow 启动缓慢；sealed 不能写下记录；stiff 与 good 相同，但不会互换。
+/// slow 启动缓慢；sealed 不能写下记录；full 有一段时间不能写入，如同磁盘已满；brief 启动片刻后正常退出；stiff 与 good 相同，但不会互换。
 @MainActor func runFakeApp(_ executable: String) async -> Never {
     let app = String(executable[..<executable.range(of: "/Contents/MacOS/")!.lowerBound]), parent = (app as NSString).deletingLastPathComponent
-    let mode = (NSDictionary(contentsOfFile: app + "/Contents/Info.plist"))?["TestMode"] as? String, current = version(app)!
+    let info = NSDictionary(contentsOfFile: app + "/Contents/Info.plist"), mode = info?["TestMode"] as? String, current = version(app)!
     func log(_ line: String, in folder: String = parent) {
         let file = open(folder + "/log", O_WRONLY | O_CREAT | O_APPEND, 0o600)
         _ = Data((line + "\n").utf8).withUnsafeBytes { Darwin.write(file, $0.baseAddress, $0.count) }
@@ -188,14 +188,23 @@ private func version(_ app: String) -> String? { (NSDictionary(contentsOfFile: a
     let data = parent + "/data"
     if mode == "silent" { try? await Task.sleep(for: .seconds(30)) }
     if mode == "slow" { sleep(5) }
-    if mode == "sealed" { chmod(data, 0o555) }
+    if mode == "sealed" || mode == "full" { chmod(data, 0o555) }
+    if mode == "full" { chmod(parent, 0o555) }
     if mode == "broken" { sqlite(data, "INSERT INTO t VALUES ('新增')") }
     if mode == "migrate" { sqlite(data, "PRAGMA user_version = 99; DROP TABLE t; CREATE TABLE u (a)") }
-    let model = UpdateModel(settings: SettingsStore(defaults: nil), current: current, installer: UpdateInstaller(app: app, scratch: parent + "/scratch"), source: UpdateSource(feed: { throw UpdateProblem.network }), path: data + "/update.json")
+    let model = UpdateModel(settings: SettingsStore(defaults: nil), current: current, installer: UpdateInstaller(app: app, scratch: parent + "/scratch"), source: UpdateSource(feed: { throw UpdateProblem.network }), key: info?["TestKey"] as! String, path: data + "/update.json")
     model.notify = { log("通知 \($0)"); return true }
     if mode == "broken" || mode == "migrate" { model.resume(); exit(1) }
     model.start(settling: UpdateModel.settling / 100)
+    // 此时尚未检查，设置页显示的即为这些
+    if model.available != nil || model.problem != nil { log("可用 \(model.available?.version ?? "") \(model.problem?.rawValue ?? "")") }
     if mode == "early" { try? await Task.sleep(for: .milliseconds(300)); exit(1) }
+    if mode == "brief" { try? await Task.sleep(for: .milliseconds(300)); model.leave(); exit(0) }
+    if mode == "full" {
+        try? await Task.sleep(for: .seconds(6))
+        chmod(data, 0o755); chmod(parent, 0o755)
+        await model.tick()
+    }
     try? await Task.sleep(for: .seconds(2.5))
     exit(0)
 }
@@ -472,7 +481,9 @@ private func testPackages() {
     for minutes in stride(from: 2.0, to: 2 * 24 * 60, by: 30) { await at(minutes, old) }
     let quietly = old.problem
     await old.check()
-    check(unfit.packages == 1 && old.available == nil && quietly == nil && old.problem == nil && notices.isEmpty && version(app) == "1.1.0", "不能在本机运行的版本当作没有更新，不反复下载 \(unfit.packages)")
+    let (reborn, _) = make("unfit", unfit)
+    reborn.resume()
+    check(unfit.packages == 1 && old.available == nil && quietly == nil && old.problem == nil && notices.isEmpty && version(app) == "1.1.0" && reborn.available == nil, "不能在本机运行的版本当作没有更新，不反复下载 \(unfit.packages)")
 
     // 看护的脚本已不在（例如随关机而结束）时，由应用自己删除原来的版本
     let former = folder + "/.SessionHelper-update-x"
@@ -488,7 +499,7 @@ private func testPackages() {
     write(folder + "/odd.json", "{\"pending\":{\"from\":\"1.1.0\",\"to\":\"1.1.1\",\"folder\":\"/没有\"},\"failure\":{\"version\":\"1.1.1\",\"count\":1,\"last\":0,\"reason\":\"以后才有的\"},\"notes\":7,\"feed\":\"e30=\"}")
     let (odd, _) = make("odd", Counter())
     use(odd); odd.resume()
-    check(odd.record.pending == nil && odd.record.failure?.reason == .launch && odd.available == nil, "记录中有无法识别的项时，其余的仍然处理")
+    check(odd.record.pending == nil && odd.record.failure?.reason == .launch && odd.available == nil && odd.problem == .launch, "记录中有无法识别的项时，其余的仍然处理")
 }
 
 /// 下载期间情形改变，以及不能退出时。安装包有效，假应用不会运行。
@@ -553,6 +564,14 @@ private func testPackages() {
     try? await Task.sleep(for: .milliseconds(300))
     check(untouched(refused, quits: 1) && refused.model.problem == .blocked && refused.model.record.failure == nil && old.isRunning && !Processes.any(under: folder), "应用没有退出时，换回原来的版本并结束等候的脚本 \(String(describing: refused.model.problem))")
 
+    // 旧进程迟迟不退出。查看之间不停顿，五秒内即多于通常数分钟的次数
+    var waiting = UpdateInstaller(app: app)
+    (waiting.process, waiting.opener, waiting.pace) = (old.processIdentifier, ["/usr/bin/true"], 0)
+    let helper = try! waiting.relaunch(folder + "/没有", record: folder + "/没有")
+    try? await Task.sleep(for: .seconds(5))
+    check(helper.isRunning, "旧进程不论多久才退出，脚本都一直等候")
+    helper.terminate()
+
     // 记录不能写下
     chmod(folder + "/data", 0o555)
     let sealed = await attempt(asked: true) { _, _ in }
@@ -576,13 +595,14 @@ private func testPackages() {
 /// 从检查到换入、重新启动与确认，以及新版本不能启动时换回。
 @MainActor private func testReplacement() async {
     typealias Outcome = (version: String?, log: [String], record: UpdateModel.Record?, left: [String], database: String)
-    /// 依次为：最后的版本、运行的记录、存下的记录、残留的文件夹、数据库的内容。until 为运行记录应有的行数
-    func update(_ name: String, app title: String = "Sessions Helper", from: String = "good", to mode: String, silent: Int = 1200, asked: Bool = false, until: Int) async -> Outcome {
+    /// 依次为：最后的版本、运行的记录、存下的记录、残留的文件夹、数据库的内容。failed 为此前失败的次数，until 为运行记录应有的行数
+    func update(_ name: String, app title: String = "Sessions Helper", from: String = "good", to mode: String, silent: Int = 1200, asked: Bool = false, failed: Int = 0, until: Int) async -> Outcome {
         let folder = "\(base)/\(name)", data = folder + "/data", app = "\(folder)/\(title).app", package = "\(folder)-new/Sessions Helper.app"
         makeApp(app, "1.1.0", mode: from)
         makeApp(package, "1.1.1", mode: mode)
         for name in ["scratch", "data"] { try! fm.createDirectory(atPath: "\(folder)/\(name)", withIntermediateDirectories: true) }
         sqlite(data, "PRAGMA journal_mode = WAL; PRAGMA user_version = 7; CREATE TABLE t (a); INSERT INTO t VALUES ('原有')")
+        if failed > 0 { write(data + "/update.json", "{\"failure\":{\"version\":\"1.1.1\",\"count\":\(failed),\"last\":0,\"reason\":\"interrupted\"}}") }
         let archive = pack(package, "\(folder)-new.zip"), release = try! UpdateFeed.read(manifest("1.1.1", archive), key: key)
         FakeServer.answers = [UpdateFeed.address.absoluteString: .init(body: manifest("1.1.1", archive)), release.url.absoluteString: .init(body: archive, pieces: 30)]
         let old = Process()
@@ -608,33 +628,38 @@ private func testPackages() {
         func lines() -> [String] { (try? String(contentsOfFile: folder + "/log", encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [] }
         // 等到假应用与看护的脚本都已结束
         for _ in 0..<150 where lines().count < until || Processes.any(under: folder + "/") { try? await Task.sleep(for: .milliseconds(200)) }
-        chmod(data, 0o755)
+        chmod(data, 0o755); chmod(folder, 0o755)
         let left = Files.names(in: folder).filter { $0.hasPrefix(".") } + Files.names(in: folder + "/scratch")
         return (version(app), lines(), fm.contents(atPath: data + "/update.json").flatMap { try? JSONDecoder().decode(UpdateModel.Record.self, from: $0) }, left, sqlite(data, "PRAGMA user_version; SELECT a FROM t"))
     }
-    /// 换回之后，必定记下失败，不留下未确认的更新
-    func isRestored(_ result: Outcome, _ log: [String] = ["启动 1.1.1", "互换", "启动 1.1.0"], database: String = "7 原有") -> Bool {
-        result.version == "1.1.0" && result.log == log && result.record?.failure.map { [$0.version, String($0.count), $0.reason.rawValue] } == ["1.1.1", "1", "launch"]
+    /// 换回之后，必定记下失败，不留下未确认的更新；不必再次检查，即说明原因并仍提供该版本
+    func isRestored(_ result: Outcome, swapped: Bool = true, count: Int = 1, database: String = "7 原有") -> Bool {
+        result.version == "1.1.0" && result.log == ["启动 1.1.1"] + (swapped ? ["互换"] : []) + ["启动 1.1.0", "可用 1.1.1 launch"]
+            && result.record?.failure.map { [$0.version, String($0.count), $0.reason.rawValue] } == ["1.1.1", String(count), "launch"]
             && result.record?.pending == nil && result.record?.updated == nil && result.left.isEmpty && result.database == database
     }
     let done = ["启动 1.1.1", "通知 updated(\"1.1.1\")"]
     let good = await update("good", to: "good", until: 2)
     check(good.version == "1.1.1" && good.log == done && good.record?.pending == nil && good.record?.updated == nil && good.record?.notes["1.1.1"]?["en"] == ["Fixes"] && good.left.isEmpty && good.database == "7 原有", "新版本启动后确认并通知，原来的版本随即删除 \(good)")
-    let broken = await update("broken", to: "broken", asked: true, until: 3)
+    let broken = await update("broken", to: "broken", asked: true, until: 4)
     check(isRestored(broken, database: "7 原有 新增"), "新版本启动后随即退出时，换回并打开原来的版本；数据库结构未变的不动 \(broken)")
-    let early = await update("early", to: "early", until: 3)
-    check(isRestored(early), "新版本启动片刻后意外退出时，同样换回 \(early)")
-    let migrate = await update("migrate", to: "migrate", until: 3)
+    let early = await update("early", to: "early", failed: 1, until: 4)
+    check(isRestored(early, count: 2), "新版本启动片刻后意外退出时，同样换回，失败的次数接着先前的计算 \(early)")
+    let migrate = await update("migrate", to: "migrate", until: 4)
     check(isRestored(migrate), "新版本改变了数据库的结构而未能运行时，数据库一并换回 \(migrate)")
-    let stiff = await update("stiff", from: "stiff", to: "broken", until: 2)
-    check(isRestored(stiff, ["启动 1.1.1", "启动 1.1.0"], database: "7 原有 新增"), "不能一步互换时，改为依次移动 \(stiff)")
-    let silent = await update("silent", to: "silent", silent: 6, until: 3)
+    let stiff = await update("stiff", from: "stiff", to: "broken", until: 3)
+    check(isRestored(stiff, swapped: false, database: "7 原有 新增"), "不能一步互换时，改为依次移动 \(stiff)")
+    let silent = await update("silent", to: "silent", silent: 6, until: 4)
     check(isRestored(silent), "新版本一直没有动静时结束它并换回 \(silent)")
     // ps 须能认出这样的路径，否则会当作新版本没有运行
     let slow = await update("slow", app: "会话助手 が é", to: "slow", until: 2)
     check(slow.version == "1.1.1" && slow.log == done && slow.record?.failure == nil, "应用的路径含有汉字等字符时，启动缓慢的新版本不会被换回 \(slow)")
     let sealed = await update("sealed", to: "sealed", until: 2)
     check(sealed.version == "1.1.1" && sealed.log == done && sealed.left.isEmpty, "新版本不能写下记录时，仍视为就绪，不会被换回 \(sealed)")
+    let full = await update("full", to: "full", silent: 6, until: 2)
+    check(full.version == "1.1.1" && full.log == done && full.record?.pending == nil && full.record?.failure == nil && full.left.isEmpty, "磁盘已满时，正在运行的新版本不会被结束，可以写入后再确认 \(full)")
+    let brief = await update("brief", to: "brief", until: 1)
+    check(brief.version == "1.1.1" && brief.log == ["启动 1.1.1"] && brief.record?.pending == nil && brief.record?.failure == nil && brief.left.isEmpty, "新版本启动不久即正常退出的，不会被换回，也不再打开 \(brief)")
 }
 
 private extension Processes {

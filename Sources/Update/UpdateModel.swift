@@ -37,7 +37,7 @@ final class UpdateModel: ObservableObject {
         struct Pending: Codable, Equatable { var from: String, to: String, folder: String }
         struct Announcement: Codable, Equatable { var version: String, manual: Bool }
         var checked: Date?
-        /// 可用版本的清单原文，重新启动后重新核对再用
+        /// 最近取得的清单原文，重新启动后重新核对再用
         var feed: Data?
         var failure: Failure?
         var pending: Pending?
@@ -127,6 +127,8 @@ final class UpdateModel: ObservableObject {
     private var standing: UpdateProblem? { (available.map(failures) ?? 0) > 0 ? record.failure?.reason : nil }
     /// 多次失败或本机不能安装的，只提醒
     var givesUp: Bool { obstacle != nil || (available.map(failures) ?? 0) > Self.failureDelays.count }
+    /// 可作为更新提供
+    private func fits(_ release: Release) -> Bool { release.suits(current) && release.sha256 != record.unfit }
     /// 会在适当的时候自行安装
     var installsItself: Bool { mode == .install && available != nil && !givesUp }
     /// 可用版本的更新内容；没有时为现有版本的
@@ -168,21 +170,25 @@ final class UpdateModel: ObservableObject {
     }
 
     /// 启动时处理上次的更新：已换成新版本的待确认，被换回的记为失败。
+    /// 新版本在确认之前仍可能被换回，因此不清除原来的版本所需的内容：清单、失败的次数与存放它的文件夹。
     func resume() {
         obstacle = installer.obstacle
+        let restored = record.pending.map { $0.to != current } ?? false
         if let pending = record.pending {
-            if pending.to == current { record.updated = current } else {
+            if !restored { record.updated = current } else {
                 record.pending = nil
                 fail(pending.to, .launch)
             }
         }
         // 新版本启动后才失败的，已记下更新完成
         if record.updated != current { record.updated = nil }
-        // 尚未确认时，其中有原来的版本
-        if record.pending == nil { installer.sweep() }
-        if let failure = record.failure, !AppVersion.isHigher(failure.version, than: current) { record.failure = nil }
-        if let feed = record.feed, let release = try? UpdateFeed.read(feed, key: key), release.suits(current) { available = release } else { record.feed = nil }
-        problem = standing
+        if record.pending == nil {
+            installer.sweep()
+            if let failure = record.failure, !AppVersion.isHigher(failure.version, than: current) { record.failure = nil }
+        }
+        available = record.feed.flatMap { try? UpdateFeed.read($0, key: key) }.flatMap { fits($0) ? $0 : nil }
+        // 刚被换回的，即使没有可用的清单也须说明
+        problem = restored ? record.failure?.reason : standing
     }
 
     /// 新版本已正常运行：清除 pending 并删除原来的版本，脚本看到其中任一项，即视为就绪而结束。
@@ -240,8 +246,8 @@ final class UpdateModel: ObservableObject {
         obstacle = installer.obstacle
         do {
             let data = try await source.feed(), release = try UpdateFeed.read(data, key: key)
-            available = release.suits(current) && release.sha256 != record.unfit ? release : nil
-            (record.feed, record.checked, reached) = (available == nil ? nil : data, now(), true)
+            available = fits(release) ? release : nil
+            (record.feed, record.checked, reached) = (data, now(), true)
             record.notes = record.notes.filter { $0.key == current }
             if available != nil || release.version == current { record.notes[release.version] = release.notes }
             problem = standing
@@ -337,7 +343,7 @@ final class UpdateModel: ObservableObject {
 
     /// 不能在本机的系统上运行的，当作没有更新。
     private func dismiss(_ release: Release, asked: Bool) {
-        (record.unfit, record.feed, available, prepared) = (release.sha256, nil, nil, nil)
+        (record.unfit, available, prepared) = (release.sha256, nil, nil)
         if asked { problem = .system }
     }
 

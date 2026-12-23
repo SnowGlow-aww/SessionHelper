@@ -13,6 +13,8 @@ struct UpdateInstaller: Sendable {
     var process = getpid()
     /// 新版本不在运行达多少次（每次半秒），或虽在运行而多少次之后仍未就绪，即换回
     var patience = (absent: 20, silent: 1200)
+    /// 每隔多少秒查看一次旧进程是否已经退出
+    var pace = 0.2
     var team: @Sendable (String) -> String? = { UpdateInstaller.team(of: $0) }
 
     static let identifier = "com.amia.sessionhelper"
@@ -167,7 +169,7 @@ struct UpdateInstaller: Sendable {
     @discardableResult func relaunch(_ folder: String, record: String) throws -> Process {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
-        helper.arguments = ["-c", Self.script, "sh", String(process), app, folder, record, String(patience.absent), String(patience.silent)] + opener
+        helper.arguments = ["-c", Self.script, "sh", String(process), app, folder, record, String(patience.absent), String(patience.silent), String(pace)] + opener
         // 没有写明语言时，ps 会把路径中的汉字改写为转义符号
         helper.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "en_US.UTF-8"]
         helper.currentDirectoryURL = URL(fileURLWithPath: "/")
@@ -182,23 +184,26 @@ struct UpdateInstaller: Sendable {
         return renamex_np(arguments[flag + 1], arguments[flag + 2], UInt32(RENAME_SWAP)) == 0
     }
 
-    /// 参数：旧进程、应用、存放旧版本的文件夹、记录、等待的次数（两项），其后为打开应用的命令。
+    /// 参数：旧进程、应用、存放旧版本的文件夹、记录、等待的次数（两项）、查看旧进程的间隔，其后为打开应用的命令。
     /// 旧进程不论多久才退出都等候：此时新版本已经换入，须由此脚本看护。它刚退出时系统可能尚未登记，打开会失败，因此重试数次。
     /// 就绪与否只看记录中是否还有该文件夹。换回时它必定还在，原来的版本据此记下失败，不会反复安装。
+    /// 磁盘已满时，新版本无从表明就绪，换回也不会成功，因此等候期间不时试写，不能写入的重新计次。
     /// 数据库在新版本启动之前留存一份：新版本改变了结构的，原来的版本不能读取，换回时一并恢复。
     private static let script = """
-    pid=$1 app=$2 folder=$3 record=$4 absent=$5 silent=$6; shift 6
+    pid=$1 app=$2 folder=$3 record=$4 absent=$5 silent=$6 pace=$7; shift 7
     old=$folder/${app##*/} data=${record%/*} kept=$folder/data
-    while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    while kill -0 "$pid" 2>/dev/null; do sleep "$pace"; done
     mkdir "$kept" && cp -cp "$data"/usage.db* "$kept" || rm -rf "$kept"
     start() { turn=0; until "$@" "$app"; do turn=$((turn + 1)); [ $turn -lt 10 ] || return 1; sleep 0.5; done; }
     ready() { [ ! -d "$folder" ] || { [ -r "$record" ] && ! grep -qF "${folder##*/}" "$record"; }; }
     running() { ps -axww -o pid=,comm= | while read -r id path; do case $path in */Contents/MacOS/*) [ "$path" -ef "$app/Contents/MacOS/${path##*/}" ] && echo "$id";; esac; done; }
+    writable() { mkdir -p "$folder-try" && rmdir "$folder-try"; }
     edition() { sqlite3 "$1/usage.db" 'PRAGMA user_version'; }
     start "$@"
     gone=0 turn=0 left= stopped=
     until ready || [ $gone -ge "$absent" ] || [ $turn -ge "$silent" ]; do
       sleep 0.5; turn=$((turn + 1))
+      [ $((turn % ((silent + 9) / 10))) -ne 0 ] || writable || turn=0
       [ -n "$left" ] && kill -0 $left || left=$(running)
       if [ -n "$left" ]; then gone=0; else gone=$((gone + 1)); fi
     done
