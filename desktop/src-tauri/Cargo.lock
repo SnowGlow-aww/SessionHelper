@@ -3996,6 +3996,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sessions-helper-tray",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -4016,6 +4017,13 @@ dependencies = [
  "windows",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "sessions-helper-tray"
+version = "0.0.0"
+dependencies = [
+ "tauri",
 ]
 
 [[package]]

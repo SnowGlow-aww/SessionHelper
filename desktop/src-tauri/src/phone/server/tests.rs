@@ -147,9 +147,21 @@ async fn abandoned_requests_free_their_place() {
 #[tokio::test]
 async fn floods_are_limited() {
     let (_server, port) = echo().await;
-    let answer = ask(port, &GET.repeat(400)).await;
-    let served = answer.matches("200 OK").count();
-    assert!((100..260).contains(&served) && answer.contains("429"), "{served}");
+    // 收到应答后再发下一个：一次发出的话，服务断开时尚未读取的请求会使对方收不全应答
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.unwrap();
+    let (mut served, mut refused, mut chunk) = (0, false, vec![0; 65_536]);
+    while served < 400 && !refused {
+        stream.write_all(GET.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        while !answer.contains("GET /a 0|") && !refused {
+            let count = timeout(Duration::from_secs(5), stream.read(&mut chunk)).await.expect("须有应答").unwrap();
+            assert!(count > 0, "{answer}");
+            answer.push_str(&String::from_utf8_lossy(&chunk[..count]));
+            refused = answer.starts_with("HTTP/1.1 429 ");
+        }
+        served += usize::from(!refused);
+    }
+    assert!((100..260).contains(&served) && refused, "{served}");
 }
 
 #[tokio::test]

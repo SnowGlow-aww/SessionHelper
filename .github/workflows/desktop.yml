@@ -61,39 +61,49 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils xvfb dbus-x11 imagemagick fonts-noto-cjk
       - name: 用量核心的测试
         working-directory: core
-        run: cargo test --locked --features test-hooks
+        run: cargo test --locked --no-fail-fast --features test-hooks
+      # 前一步失败时其余各步照样进行，一次运行即可看到全部问题
       - name: 界面
+        if: ${{ !cancelled() }}
         working-directory: desktop
         run: |
           npm ci --ignore-scripts
           npm test
           npm run build
       # 页面编入可执行文件，因此须先建立界面
-      - name: Rust 的检查与测试
+      - name: Rust 的检查
+        if: ${{ !cancelled() }}
         working-directory: desktop/src-tauri
-        run: |
-          cargo clippy --locked --all-targets --features process-tests -- -D warnings
-          cargo test --locked
-          cargo test --locked --features process-tests --test processes -- --test-threads=1
+        run: cargo clippy --locked --all-targets --features process-tests -- -D warnings
+      - name: Rust 的测试
+        if: ${{ !cancelled() }}
+        working-directory: desktop/src-tauri
+        run: cargo test --locked --no-fail-fast
+      - name: 真实进程的测试
+        if: ${{ !cancelled() }}
+        working-directory: desktop/src-tauri
+        run: cargo test --locked --no-fail-fast --features process-tests --test processes -- --test-threads=1
       - name: 生成的文件与源码一致
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           python3 desktop/scripts/locales.py
           python3 desktop/scripts/locales.py --check
           python3 desktop/scripts/licenses.py --check
           git diff --exit-code -- desktop/src/api/types.ts desktop/locales
       - name: 打包
+        id: package
+        if: ${{ !cancelled() }}
         working-directory: desktop
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: npm run tauri -- build --ci -- --locked
       - name: 截图与启动检查（Linux）
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && runner.os == 'Linux' }}
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x1000x24" bash desktop/scripts/shots.sh shots
       - name: 截图与启动检查（Windows）
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && runner.os == 'Windows' }}
         shell: pwsh
         run: desktop/scripts/shots.ps1 shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -104,12 +114,14 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
       - name: 安装包的摘要
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         working-directory: desktop/src-tauri/target/release/bundle
         run: |
           mkdir -p packages
           cp nsis/*.exe msi/*.msi deb/*.deb appimage/*.AppImage packages/ 2>/dev/null || true
           cd packages && sha256sum * | tee "SHA256-${{ runner.os }}.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
           name: packages-${{ runner.os }}
           path: desktop/src-tauri/target/release/bundle/packages

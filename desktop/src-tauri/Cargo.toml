@@ -64,8 +64,8 @@ qrcode = { version = "0.15.0", default-features = false }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "win-system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
-# Linux 的托盘由 ksni 直接实现，因此只在 Windows 上开启
-tauri = { version = "2.13.1", features = ["tray-icon"] }
+# 只在 Windows 上开启 tauri 的 tray-icon，原因见其中的 Cargo.toml
+sessions-helper-tray = { path = "tray" }
 # 与 Tauri 所用的版本一致，窗口句柄与 COM 对象才能互相传递
 windows = { version = "0.62.2", features = [
   "Data_Xml_Dom", "UI_Notifications", "UI_ViewManagement", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_NetworkManagement_IpHelper",
