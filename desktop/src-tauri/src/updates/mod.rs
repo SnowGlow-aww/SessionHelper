@@ -248,14 +248,17 @@ impl Updates {
         if let Some(pending) = record.pending.take_if(|pending| pending.version != VERSION).filter(|pending| newer(&pending.version)) {
             record.fail(&pending.version, pending.problem.unwrap_or(Problem::Installer), clock());
         }
-        record.failure = record.failure.filter(|failure| newer(&failure.version));
-        record.found = record.found.filter(|found| newer(&found.version));
+        // 本版尚未确认时，关于它的记录留待换回之后使用：否则启动后又崩溃的版本每次都只算失败一次，会不停地重新安装
+        let trial = record.pending.is_some();
+        let kept = |version: &str| newer(version) || trial && version == VERSION;
+        record.failure = record.failure.filter(|failure| kept(&failure.version));
+        record.found = record.found.filter(|found| kept(&found.version));
         // 新版本启动之后才失败的，已记下更新完成
         record.updated = record.updated.filter(|version| version == VERSION);
         if record != before {
             save(&paths.data, &record);
         }
-        let problem = record.failure.as_ref().map(|failure| failure.problem);
+        let problem = record.failure.as_ref().filter(|failure| failure.version != VERSION).map(|failure| failure.problem);
         let state = UpdateState { version: VERSION.into(), way: UpdateWay::Unknown, phase: UpdatePhase::Idle, progress: 0, last: None, problem: None, available: None, ready: false, installed: None };
         let parts = Parts {
             data: paths.data.clone(),
@@ -330,7 +333,9 @@ impl Updates {
         let Some(parts) = &self.parts else { return };
         let mut core = parts.core.lock().unwrap();
         if core.record.pending.as_ref().is_some_and(|pending| pending.version == VERSION) {
-            let next = Record { pending: None, ..core.record.clone() };
+            let mut next = Record { pending: None, ..core.record.clone() };
+            next.failure = next.failure.filter(|failure| failure.version != VERSION);
+            next.found = next.found.filter(|found| found.version != VERSION);
             // 没有写下的，稍后再试：守护进程只看文件
             if save(&parts.data, &next) {
                 core.record = next;
@@ -376,7 +381,7 @@ impl Updates {
     fn tell(&self) {
         let Some(parts) = &self.parts else { return };
         let core = parts.core.lock().unwrap();
-        let found = core.ready.as_ref().map_or(core.record.found.as_ref(), |ready| ready.found.as_ref());
+        let found = core.ready.as_ref().map_or(core.record.found.as_ref(), |ready| ready.found.as_ref()).filter(|found| found.version != VERSION);
         let available = found.map(|found| UpdateNotes { version: found.version.clone(), date: found.date, changes: found.changes.clone() });
         let installed = core.record.installed.as_ref().filter(|installed| installed.version == VERSION).map(|installed| UpdateNotes { version: installed.version.clone(), date: None, changes: installed.changes.clone() });
         let (last, problem, way, ready) = (core.record.last, core.problem, parts.way(), core.ready.is_some());

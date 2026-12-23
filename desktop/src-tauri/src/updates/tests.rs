@@ -765,6 +765,17 @@ async fn the_outcome_is_known_after_starting_again() {
     }
 }
 
+/// 本版启动后又崩溃的，由原来的版本接着计次；确认之后才清除关于它的记录
+#[tokio::test]
+async fn failures_are_kept_until_the_version_is_confirmed() {
+    let (failure, found) = (record::Failure { version: VERSION.into(), count: 1, at: T0, problem: Problem::Launch }, record::Found { version: VERSION.into(), at: T0, date: None, changes: Changes::default() });
+    let scene = Scene::with(Record { pending: Some(Pending { version: VERSION.into(), problem: None }), failure: Some(failure.clone()), found: Some(found.clone()), ..Record::default() });
+    assert_eq!((scene.record().failure, scene.record().found), (Some(failure), Some(found)));
+    assert_eq!((scene.state().problem, scene.state().available), (None, None), "不在本版中显示");
+    scene.updates.settle();
+    assert_eq!((scene.record().pending, scene.record().failure, scene.record().found), (None, None, None));
+}
+
 /// 不能换回原处，以留下的一份运行：说明一次，不删去它，也不由它更新
 #[tokio::test]
 async fn running_from_the_kept_copy() {
