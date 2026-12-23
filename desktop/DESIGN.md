@@ -11,7 +11,7 @@
 | `src-tauri/src/sys/mod.rs` | 与操作系统打交道的接口（trait） |
 | `src-tauri/src/*/mod.rs` | 各部分对内公开的函数，签名与说明以代码中的为准；`cargo doc --no-deps` 可查看 |
 
-标记：**〔测〕** 为依据文档或源码得出、须在真机上核对的；没有标记的平台细节取自官方文档或公开源码。目前没有在 Windows 或 Linux 上运行过任何代码；契约阶段已在 macOS 上编译、测试并以演示模式启动，另以两个系统为目标通过了类型检查（C 依赖以空的编译器代替）。“原版”指仓库中的 macOS 版，路径从仓库根目录算起。
+标记：**〔测〕** 为依据文档或源码得出、须在真机上核对的；没有标记的平台细节取自官方文档或公开源码。各部分已经合入，见第 6.5 节；目前没有在 Windows 或 Linux 上运行过任何代码，只在 macOS 上编译与测试，另以两个系统为目标通过了类型检查（C 依赖以空的编译器代替）。“原版”指仓库中的 macOS 版，路径从仓库根目录算起。
 
 ---
 
@@ -142,7 +142,7 @@ desktop/
     src/context.rs               各部分的实例与状态通道           (contract)
     src/i18n.rs                  词典与 t!、tc!、recorded!        (contract)
     src/files.rs                 数据文件夹的位置、原子替换       (contract)
-    src/demo.rs                  读取 fixtures/demo/，各模块的空实现与 --demo 都由此取得内容   (contract)
+    src/demo.rs                  读取 fixtures/demo/，--demo 与测试由此取得内容   (contract)
     src/settings/                读写、合并、限制、界面记忆       (contract)
     src/sys/mod.rs sys/demo.rs   接口与演示实现                   (contract)
     src/sys/linux/                                              (linux)
@@ -203,7 +203,7 @@ desktop/
 - **启动次序不可变**：单实例 → 取得数据文件夹的使用权（文件锁 `lock`）→ 换入待恢复的备份 → 读设置 → 打开用量数据库 → 恢复上次留下的暂停清单 → 托盘 → 扫描与采样 → 手机服务。
 - **退出次序**：停止看护 → 恢复全部已暂停的进程 → 停止手机服务 → 退出。`ShellEvent::Ending`（关机、注销、SIGTERM）同样如此，且须在返回系统之前完成：发出者随即以 `Ending::wait` 等待，时限短于系统给出的时间。所有窗口都关闭不等于退出（在 `ExitRequested` 中阻止）。
 
-各部分对 Rust 内部公开的接口已写成空实现，返回演示数据，因此从契约阶段起应用即可启动、界面即可取数。实现时保留签名，把函数体换掉即可；需要更改签名的，按 6.2 的办法处理。主要的几处：
+各部分对 Rust 内部公开的接口，主要的几处：
 
 ```rust
 // settings（已完成）：唯一可以改动设置的入口；保存前限制取值，写入为原子替换
@@ -275,7 +275,8 @@ impl Backups { fn start(system, paths, settings, usage, alerts);   fn state(&sel
 
 | slot | 内容 | 所在 |
 | --- | --- | --- |
-| `themeEditor` | 复制、删除、自定义主题的各色 | appearance |
+| `themeActions` | 复制、删除，紧随主题之后 | appearance |
+| `themeEditor` | 自定义主题的名称、圆角与各色；选用内置主题时没有内容 | appearance |
 | `notifyStatus` | 系统未允许通知的提示、试发 | alerts、watch |
 | `usageActions` | 同步、重建、从 CC Switch 导入 | usage |
 | `rateStatus` | 汇率的时间、来源署名、立即更新 | usage |
@@ -564,7 +565,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 ### 5.2 真实进程的测试
 
-`cargo test --features process-tests --test processes -- --test-threads=1`，在 CI 的两个系统上运行，只操作测试自己启动的进程：归属（父子链断开、环境变量标记、另一会话嵌套）；识别命令；监听端口；暂停 → 确认停住 → 恢复；强制结束本应用后进程恢复；启动时间不符时不操作；结束。**这一组没有通过的系统，`ControlAbilities` 相应项固定为假。**
+`cargo test --features process-tests --test processes -- --test-threads=1`，在 CI 的两个系统上运行，只操作测试自己启动的进程：归属（父子链断开、环境变量标记、另一会话嵌套）；识别命令；监听端口；暂停 → 确认停住 → 恢复；强制结束本应用后进程恢复；启动时间不符时不操作；结束。**这一组没有通过的系统不提供暂停与自动干预**：由 `sys/mod.rs` 的 `VERIFIED` 控制，现在两个系统都为假。
 
 ### 5.3 截图
 
@@ -588,7 +589,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 ### 5.5 没有签名时用户会看到的警告
 
-已写入 `desktop/README.md` 与 `README.en.md`，发布时另写入根目录的说明与发布说明，不建议用户关闭系统的保护：
+已写入 `desktop/` 与根目录的两种说明，发布时另写入发布说明，不建议用户关闭系统的保护：
 
 > 安装包没有代码签名，系统会提示来源未知：
 >
@@ -635,14 +636,13 @@ contract ──┬─ usage ─────┐
   - 可启动的应用：全部 73 个命令已登记并返回演示数据，权限按窗口区分，状态改变时发出事件。`sys/demo.rs` 用于 Windows、Linux 以外的系统与 `--demo`；演示时窗口建立而不显示，页面就绪后在标准错误中写明。
   - 已完成而不只是空实现的：`settings/`、`i18n.rs`、`files.rs`、`sys/demo.rs`、`themes/` 的内置主题与颜色换算、`usage/format.rs`、`sources` 的 `summary`、`tally`、`model_name`、`icons/` 的内置图标、`src/i18n/`、`src/lib/format.ts`、`src/api/demo.ts`。
   - `src/app/store.ts` 的各状态、`useNow`、`useReport`、`useUi` 可直接使用。`src/ui/index.tsx` 有 6.4 的全部部件与 `src/app/index.tsx` 的 `FormView`，为没有样式的朴素实现，使 `ui-main` 不必等待；由 `ui-base` 整个替换，签名保留。
-  - `src/main/`、`src/panel/` 现为占位（`src/lib/placeholder.tsx`），`src/usage/PanelUsage.tsx` 只列出合计；两个窗口的界面完成后删除占位。
 - `fixtures/demo/` 中的时刻以 `clock.json` 的 `now` 为准整体平移到现在；用量的时段按整天平移，其日期文字不随之改变。英文时按 `en.json` 逐条替换。
 
 **2. usage：用量核心与用量**
 
 - 文件：`core/**`；`src-tauri/src/usage/`、`src/commands/{usage,pricing}.rs`；`locales/usage.en.json`。
 - 输入：第 8.8 节；原版 `Sources/Usage/`；`contract` 的类型。
-- 输出：核心库在三个系统上编译并通过测试，增加 `open`、`call` 两个 Rust 函数（C 接口与原版行为不变）；`Usage` 的全部方法；汇率、目录、价格、CC Switch 导入。演示时的 `Usage::demo` 目前只按查询条件取现成的结果，可改为移植 `DemoBackend`。
+- 输出：核心库在三个系统上编译并通过测试，增加 `open`、`call` 两个 Rust 函数（C 接口与原版行为不变）；`Usage` 的全部方法；汇率、目录、价格、CC Switch 导入。演示时由移植的 `DemoBackend` 得出。
 - 要点：`UsageReport` 是 `UsageModel` 与 `UsageBuckets`、`UsageAxis` 的移植，手机的 `/api/usage` 也由它得出；联网只有原版所列的几处，15 秒没有进展即放弃，总计 60 秒，至多 32 MB。
 - 验收：原版 `buckets.swift`、`usage/main.swift` 的各项全部移植并通过；重跑原版的 `core/build.sh` 与核心库测试；以同一份数据库，`UsageReport` 与原版手机接口的数值一致。
 - 依赖：contract。
@@ -725,17 +725,27 @@ GlassButton({ icon?, label, children?, busy?, disabled?, onClick })            /
 Button({ small?, danger?, busy?, … })   PrimaryButton({ … })   QuietButton({ label, … })
 Switch({ checked, onChange, label, disabled? })   Select<T extends string>({ label, value, options: Choice[], onChange, width?, disabled? })
 NumberField({ label, value, min, max, step, unit, zero?, onChange, disabled? })   SearchField({ prompt, value, onChange, onSubmit?, floating? })
-Popover({ trigger, label, look?, width?, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert? })
+Popover({ trigger, label, look?, width?, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert?, width?, tall? })
 Page({ title, bar?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
 DataTable<R>({ columns: { id; title; width; help?; sorts?; cell: (row: R) => ReactNode }[], rows, rowKey, order, onOrder, isChild?, onOpen?, onDelete?, menu?, below? })
 Pager({ total, unit, page, size, sizes, onPage, onSize })   ToolIcon({ app, size })
-FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>> })
+FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>>, lead?, tail? })
 Menu({ trigger, label, items: MenuItem[] })   TextField({ … })   StateDot({ state, label })   Toast({ children })
 useApp() useSettings() useTheme() useIcons() useSessions() useUsageStatus() useNavigation() usePhone() useBackup() useCatalog()        // 面板另有 usePanel() usePerformance()
 useReport(query): { report, problem, loading }   useNow()   useClock(write: (now) => string)   useUi(): [UiState, (patch: UiPatch) => void]
 ```
 
 另有：`Icon({ name, size? })`（全部界面图标）、`Group({ title?, note?, children })` 与 `Row({ title, icon?, note?, pinned?, disabled?, wide?, children })`（设置的一节与一行，`slot` 的内容以 `Row` 写成，直接成为卡片的行）、`Notice Empty Loading Spinner Labeled TimeField ColorField DecimalField NamesField useSettled useToast`、`Ambient`（窗口的底，放在窗口内容之前）与 `Glass`（宿主加 `data-glass-host` 与 `ui-float`，侧栏用 `<Glass still />`）。在 `Page` 的 `bar` 中，分段、搜索与弹出按钮默认为玻璃，不必写 `floating`。`npm run dev` 后打开 `/src/ui/gallery/index.html` 可查看全部部件，`?section=alerts` 等为一节设置；网址加 `glass=full|calm|off` 固定玻璃的档并跳过测量。
+
+### 6.5 汇总之后
+
+以上各部分已合入，替身与空实现都已删除。第 6.1 至 6.4 节留作各部分来历与接口的说明。发布之前依次进行：
+
+1. 推送分支，由工作流在两个系统上运行测试、打包并截图；逐张看过截图。
+2. `tests/processes.rs` 在某个系统上通过之后，把 `sys/mod.rs` 的 `VERIFIED` 在该系统上改为真，并更改四份 README 中“目前只提醒”一条。
+3. 按第 10.1 节在真机上核对。
+
+重新生成 `fixtures/` 时，`demo/` 与 `phone/` 须一并更新：两者依据同一时刻。随后运行 `UPDATE_FIXTURES=1 cargo test --lib current`。
 
 ---
 
@@ -924,11 +934,11 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 - **Linux**：以 `zbus` 调用 `org.freedesktop.Notifications`，连接须一直保持，否则 GNOME 会收回通知。动作 `default` 为点按正文；收到 `ActivationToken` 后用它激活窗口；以 `replaces_id` 取代，`CloseNotification` 撤回。先查 `GetCapabilities`，不支持按钮时点按通知打开性能页。提示音用 `sound-name`，由服务播放。
 - **锁定与空闲**：Windows 用 `WTSRegisterSessionNotification`（启动时查 `WTSINFOEX`）与 `GetLastInputInfo`。Linux 锁定看 logind 的 `LockedHint`，KDE 另看 `org.freedesktop.ScreenSaver.GetActive`；空闲在 GNOME 用 `org.gnome.Mutter.IdleMonitor.GetIdletime`，KDE 的 X11 用 `GetSessionIdleTime`，其他 Wayland 环境首版视为无法得知。
 - **降低透明度与高对比度**：Windows 看 `UISettings.AdvancedEffectsEnabled` 与高对比度设置；Linux 看门户的 `contrast`，没有降低透明度这一项。WebKit 没有 `prefers-reduced-transparency`，因此一律由 Rust 判断。
-- **桌面应用的图标**：Windows 用 `IShellItemImageFactory`（商店应用用 `AppListEntry.DisplayInfo.GetLogo`）；Linux 解析 `.desktop` 的 `Icon=` 后以 `freedesktop-icons` 查找，另加 Flatpak 与 Snap 的导出目录，SVG 以 `resvg` 转为 PNG。裁去透明边、缩至 160 像素见方由 `icons/` 统一处理。
+- **桌面应用的图标**：Windows 用 `IShellItemImageFactory`（商店应用用 `AppListEntry.DisplayInfo.GetLogo`）；Linux 解析 `.desktop` 的 `Icon=` 后在 `hicolor` 中查找（不随用户的图标主题），另加 Flatpak 与 Snap 的导出目录，SVG 以 `resvg` 转为 PNG。裁去透明边、缩至 160 像素见方由 `icons/` 统一处理。
 
 ### 8.8 用量核心的改动（`core/`）
 
-以下四项不改则 Windows 无法编译、Linux 无法链接，已在契约阶段改好（macOS 上的测试照常通过），由 `usage` 在两个系统上核对：
+以下四项不改则 Windows 无法编译、Linux 无法链接，已在契约阶段改好（macOS 上的测试照常通过）；在两个系统上的核对由工作流进行：
 
 | 位置 | 改法 |
 | --- | --- |
@@ -937,20 +947,20 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 | `database/mod.rs` 的 `sqlite_uri` | 先换成正斜杠，再处理前缀：`\\?\C:\x.db` → `file:///C:/x.db`；`\\?\UNC\主机\…` → `file:////主机/…`（四个斜杠）。冒号不转义。涉及 CC Switch、OpenCode、ZCode、MiniMax Code、Antigravity 五处 |
 | `services/session_usage_codex.rs` | `Cargo.toml` 补 `[target.'cfg(windows)'.dependencies] windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading"] }` |
 
-能编译但结果不对：
+能编译但结果不对的，也已改好：
 
-- `session_manager/providers/agy.rs` 把 Orca 的目录写死为 `Library/Application Support`；应为 `%APPDATA%`、`$XDG_CONFIG_HOME`（或 `~/.config`）。
-- `omp_config.rs`：Windows 不看 `XDG_DATA_HOME`。`pi_config`：接受以 `~\` 开头的路径。
-- `config.rs` 的替换文件遇 `PermissionDenied` 时稍候重试三次。
+- `session_manager/providers/agy.rs` 原先把 Orca 的目录写死为 `Library/Application Support`，现按系统取 `%APPDATA%`、`$XDG_CONFIG_HOME`（或 `~/.config`）。
+- `omp_config.rs`：Windows 上不看 `XDG_DATA_HOME`。`pi_config`：接受以 `~\` 开头的路径。
+- `config.rs`：替换文件遇 `PermissionDenied` 时稍候重试三次。
 
-供 Rust 直接调用的函数，`ffi.rs` 改为调用它们，`catch_unwind` 移到这一层（`set_language` 已加入）：
+供 Rust 直接调用的函数，`ffi.rs` 也调用它们，`catch_unwind` 在这一层：
 
 ```rust
 pub fn open(db_path: &Path) -> Result<(), String>;
 pub fn call(command: &str, args: serde_json::Value) -> Result<serde_json::Value, String>;
 ```
 
-另有三处容易遗漏，骨架中已写好：`.cargo/config.toml` 的 `LIBSQLITE3_FLAGS`（缺少时扫描与查询争用全局锁，只变慢、不报错）；`panic = "unwind"`（profile 只认最外层工程）；`rusqlite` 与核心库同为 0.31（两份 `libsqlite3-sys` 不能共存）。
+另有三处容易遗漏：`.cargo/config.toml` 的 `LIBSQLITE3_FLAGS`（缺少时扫描与查询争用全局锁，只变慢、不报错）；`panic = "unwind"`（profile 只认最外层工程）；`rusqlite` 与核心库同为 0.31（两份 `libsqlite3-sys` 不能共存）。
 
 `maintain` 没有与扫描互斥，由 `usage` 保证先后。用量与会话统一只认设置中指定的目录与默认目录，暂不增加对 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 的用量统计，与原版一致。各工具日志的默认位置沿用 cc-switch 的规则，没有在装有这些工具的 Windows 或 Linux 上核对过。
 

@@ -17,7 +17,7 @@ Download from this repository’s Releases: `.exe` (installs for the current use
 The packages aren’t code-signed, so your system will warn about an unknown source:
 
 - **Windows**: The browser may say the file isn’t commonly downloaded. On first launch, SmartScreen shows “Windows protected your PC”; Run anyway appears after you click More info. With the `.msi`, the administrator prompt shows “Unknown publisher”. Computers with Smart App Control turned on block the app outright, with no way to allow it individually, so the app can’t be used there
-- The app reads information about other processes and can pause them, so security software may flag it. Download only from this repository’s Releases, and compare the SHA-256 listed there
+- The app reads information about other processes, so security software may flag it. Download only from this repository’s Releases, and compare the SHA-256 listed there
 - **Linux**: Make the `.AppImage` executable first (`chmod +x`); some systems also need FUSE 2. Installing the `.deb` from a graphical software center shows a third-party notice
 - To verify the app yourself, build it from source as described below
 
@@ -27,7 +27,7 @@ We don’t recommend turning off your system’s protection for this.
 
 - The tray icon shows a single number (sessions needing attention, otherwise running sessions); the rest is in its tooltip. GNOME can show text next to the icon
 - On Windows, ending a process can’t ask it to quit first. It ends immediately, and unsaved results are lost
-- Pausing processes and automatic actions require Windows 11 or Linux. Windows 10 offers alerts and manual ending only
+- For now it only alerts you: it doesn’t pause processes or act on its own, though you can end a process yourself. Pausing and automatic actions are written but stay off until they have been checked against real processes on both systems; they will need Windows 11 or Linux, and Windows 10 will keep to alerts
 - Backups have no default location; choose a folder first. Backups use the same format as the macOS version, so either can restore the other’s from a synced folder
 - Phone access uses a fixed name, `sessions-xxxx.local`, unrelated to the computer’s name
 - Sessions inside WSL aren’t supported yet
@@ -54,7 +54,7 @@ When you restore a backup, your previous data moves to a folder there whose name
 
 ## Build from source
 
-You need [Rust](https://rustup.rs) 1.94 and Node.js 24.15 or later; also the C++ build tools for Visual Studio on Windows, or `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, and `patchelf` on Linux.
+You need [Rust](https://rustup.rs) 1.94 or later and Node.js 24.15 or later; also the C++ build tools for Visual Studio on Windows, or `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, and `patchelf` on Linux.
 
 ```sh
 cd desktop

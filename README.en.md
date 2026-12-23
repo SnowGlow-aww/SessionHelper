@@ -1,6 +1,6 @@
 # Sessions Helper
 
-A dashboard for your coding agents, in the macOS menu bar: how many sessions are open, how many agents are running, which model and effort each one uses, how much memory they take, and what it all costs.
+A dashboard for your coding agents, in the macOS menu bar: how many sessions are open, how many agents are running, which model and effort each one uses, how much memory they take, and what it all costs. A [Windows and Linux version](#windows-and-linux) lives in the system tray.
 
 [简体中文](README.md)
 
@@ -90,6 +90,42 @@ cd SessionHelper
 `build.sh` compiles and signs the app, installs it to `/Applications/Sessions Helper.app` and opens it. `./build.sh --test` runs the tests; `./build.sh --package` only creates the package.
 
 Launch at login is off by default; turn it on in Settings › General.
+
+## Windows and Linux
+
+The features and interface match the macOS version: sessions, alerts, performance, usage and pricing, phone access, themes, backup, and both languages. Settings and backups work in both directions. The source is in [desktop/](desktop/); see [its README](desktop/README.en.md) for the command line, where data is kept, and more.
+
+Requires Windows 10 22H2 or later, or Linux with WebKitGTK 4.1 (2.44 or later) and kernel 5.3 or later. x86_64 only.
+
+### What’s different
+
+- The tray icon shows a single number: sessions needing attention or, if there are none, running sessions. The rest is in its tooltip. GNOME needs the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/), which can also show text next to the icon
+- For now it only alerts you: it doesn’t pause processes or act on its own, though you can end a process on the Performance page. Pausing and automatic actions are written but stay off until they have been checked against real processes on both systems; they will need Windows 11 or Linux
+- On Windows, a process can’t be asked to quit first. It ends immediately, and unsaved results are lost
+- Backups have no default location; choose a folder first
+- Phone access uses a fixed name, `sessions-xxxx.local`, unrelated to the computer’s name
+- Sessions inside WSL aren’t supported yet
+
+### Install
+
+Download from [Releases](https://github.com/SnowGlow-aww/SessionHelper/releases): `.exe` (installs for the current user, no administrator rights needed) or `.msi` for Windows, `.deb` for Debian and Ubuntu, and `.AppImage` for other distributions (`chmod +x` first; some systems also need FUSE 2).
+
+The packages aren’t code-signed, so your system will warn about an unknown source:
+
+- On first launch, SmartScreen shows “Windows protected your PC”; Run anyway appears after you click More info. With the `.msi`, the administrator prompt shows “Unknown publisher”. Computers with Smart App Control turned on block the app outright, with no way to allow it individually, so it can’t be used there
+- The app reads information about other processes, so security software may flag it
+
+Download only from this repository, and compare the SHA-256 listed there. We don’t recommend turning off your system’s protection for this; to verify the app yourself, build it from source.
+
+### Build from source
+
+You need [Rust](https://rustup.rs) 1.94 or later and Node.js 24.15 or later; also the C++ build tools for Visual Studio on Windows, or `libwebkit2gtk-4.1-dev`, `librsvg2-dev` and `patchelf` on Debian and Ubuntu.
+
+```sh
+cd desktop
+npm ci --ignore-scripts
+npm run tauri -- build        # packages are in src-tauri/target/release/bundle/
+```
 
 ## Data and privacy
 

@@ -488,7 +488,7 @@ impl List<'_> {
             })
         } else {
             let only = item("watch.preset", t!("自动干预"), Preset::Notify.key(), FormKind::Choice { options: presets.drain(..1).collect() });
-            group(None, vec![only.when(false).pinned(t!("本系统不能可靠地暂停进程，因此只提醒，不自动干预。可在性能页手动结束进程。"))])
+            group(None, vec![only.when(false).pinned(t!("目前不能在本系统上可靠地暂停进程，因此只提醒，不自动干预。可在性能页手动结束进程。"))])
         });
 
         let mut leak = vec![

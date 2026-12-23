@@ -77,18 +77,21 @@ try {
   assert.equal(now.state.justAdded.name, "iPhone");
 
   await page.getByText("修复分页边界").first().waitFor();
-  assert.match(await heading(page), /1 个会话等你处理/);
+  assert.deepEqual([await heading(page), await page.locator("[data-id=waiting] h2 .num").innerText()], ["会话", "1"]);
   await shot(page, "sessions");
   await tab(page, "性能");
-  await page.getByText("运行正常").or(page.getByText("进程已暂停")).first().waitFor();
-  await page.locator(".tubes").click();
-  await page.getByText("32.0 GB").waitFor();
+  await page.getByText("本机 32.0 GB").waitFor();
+  await page.getByText("各会话").waitFor();
   await shot(page, "performance");
   await tab(page, "用量");
-  await page.locator("main.usage .paper").first().waitFor();
+  await page.locator("[data-id=trend]").waitFor();
   await page.locator("button.range").click();
   await page.getByRole("menuitemradio", { name: "近 7 天" }).click();
-  await page.getByText("$236.32").first().waitFor();
+  // 与原版的应答相同：六项指标、Token 的构成与各模型的占比
+  const week = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../fixtures/phone/usage-week-tokens.json"), "utf8"));
+  await page.locator('[data-key="metric/cost"]').getByText(week.tiles[1].value).waitFor();
+  assert.deepEqual(await page.locator("dl.parts dd").allInnerTexts(), week.parts.map(([, value]) => value));
+  assert.deepEqual((await page.locator(".models .money").allInnerTexts()).length, week.models.length);
   await shot(page, "usage");
 
   // 设置：由清单绘制，更改随即写入
@@ -138,7 +141,7 @@ try {
   await shot(page, "settings-push");
   // 点按通知后打开对应的会话
   await page.goto(notice.notification.navigate);
-  await page.locator('[data-session="3"].open').waitFor();
+  await page.locator('[data-session="3"].flash').waitFor();
 
   // 不允许更改时，页面只能查看
   await order("lock");

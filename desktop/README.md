@@ -17,7 +17,7 @@
 安装包没有代码签名，系统会提示来源未知：
 
 - **Windows**：浏览器可能提示“不常下载”。首次运行时 SmartScreen 显示“Windows 已保护你的电脑”，点按“更多信息”后才有“仍要运行”。使用 `.msi` 时，管理员授权窗口显示“未知发布者”。开启了“智能应用控制”的电脑会直接阻止，且不能单独放行，此时无法使用本应用
-- 本应用会读取其他进程的信息并可暂停进程，安全软件可能误报。请只从本仓库的 Releases 下载，并核对页面所列的 SHA-256
+- 本应用会读取其他进程的信息，安全软件可能误报。请只从本仓库的 Releases 下载，并核对页面所列的 SHA-256
 - **Linux**：`.AppImage` 须先设为可执行（`chmod +x`）；部分系统另需 FUSE 2。以图形界面安装 `.deb` 时，软件中心会提示来自第三方
 - 需要自行核实的，可按下文从源码构建
 
@@ -27,7 +27,7 @@
 
 - 系统托盘的图标只画一个数（等待处理的会话，其次为运行中的），其余写在悬停提示中；GNOME 可在图标旁显示文字
 - 结束进程在 Windows 上没有“先请求退出”的做法，会直接结束，未保存的内容将丢失
-- 暂停进程与自动干预需要 Windows 11 或 Linux；Windows 10 只提供提醒与手动结束
+- 目前只提醒，不暂停进程，也不自动干预，可手动结束进程。暂停与自动干预已经写成，在两个系统上以真实进程核对之前不开放；开放后需要 Windows 11 或 Linux，Windows 10 仍只提醒
 - 备份没有默认位置，须先选择文件夹。选用同步盘中的文件夹时，备份与 macOS 版的格式相同，可以互相恢复
 - 手机访问使用固定的名称 `sessions-xxxx.local`，与电脑名称无关
 - 暂不支持 WSL 中的会话
@@ -54,7 +54,7 @@ Windows 上程序位于 `%LOCALAPPDATA%\Sessions Helper\sessions-helper.exe`。�
 
 ## 从源码构建
 
-需要 [Rust](https://rustup.rs) 1.94 与 Node.js 24.15 及以上；Windows 另需 Visual Studio 的 C++ 生成工具，Linux 另需 `libwebkit2gtk-4.1-dev`、`librsvg2-dev` 与 `patchelf`。
+需要 [Rust](https://rustup.rs) 1.94 及以上与 Node.js 24.15 及以上；Windows 另需 Visual Studio 的 C++ 生成工具，Linux 另需 `libwebkit2gtk-4.1-dev`、`librsvg2-dev` 与 `patchelf`。
 
 ```sh
 cd desktop
