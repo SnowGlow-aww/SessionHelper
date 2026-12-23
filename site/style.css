@@ -1,0 +1,44 @@
+/* 下载页。颜色与应用默认主题一致 */
+:root { --ground: #edf0f4; --surface: #fff; --text: #14181f; --secondary: #525c69; --line: #1b2a421f; --accent: #a04e89; --pale: #fde2f3; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --ground: #141119; --surface: #26202d; --text: #f1edf7; --secondary: #b9b1c7; --line: #e2d6ff24; --accent: #e3abd1; --pale: #533b4b; color-scheme: dark; } }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--ground); color: var(--text); font: 17px/1.55 -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 1080px; margin: 0 auto; padding: clamp(28px, 6vw, 72px) clamp(18px, 4vw, 40px) 64px; display: grid; gap: clamp(28px, 4.5vw, 52px); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+header { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 20px; align-items: center; }
+header img { width: 72px; height: 72px; border-radius: 17px; grid-row: span 2; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; letter-spacing: -.02em; }
+header p { grid-column: 2 / -1; color: var(--secondary); }
+nav { display: flex; gap: 18px; font-size: 15px; color: var(--secondary); }
+nav a { text-decoration: none; } nav a:hover { color: var(--text); }
+
+/* 三个系统并列；当前所用的排在最前，以底色标出 */
+.systems { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.system { background: var(--surface); border-radius: 24px; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; }
+.system.mine { order: -1; }
+.system h2 { font-size: 22px; line-height: 1.3; display: flex; justify-content: space-between; align-items: baseline; }
+.system h2 small { font-weight: 400; font-size: 15px; color: var(--secondary); }
+.system p { color: var(--secondary); font-size: 15px; }
+.get { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 0 20px; min-height: 50px; border-radius: 25px; background: var(--ground); text-decoration: none; font-weight: 600; transition: background-color .15s; }
+.get small { font-weight: 400; font-size: 14px; color: var(--secondary); white-space: nowrap; }
+.mine .get { background: var(--pale); } .get:hover { background: var(--pale); }
+.other { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 4px 20px; font-size: 15px; color: var(--secondary); text-decoration: none; }
+.other span { text-decoration: underline; text-underline-offset: 3px; } .other small { font-size: 14px; white-space: nowrap; }
+
+/* 画面随所用系统而定：Windows 与 Linux 为桌面版，其余为 Mac 版 */
+.shots { display: grid; gap: 16px; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 24px; }
+.shots .mac { background: linear-gradient(105deg, #a0c4f0, #ecc5da 60%, #b9e0c8); padding: clamp(10px, 3.2vw, 36px); border-radius: 24px; }
+.shots .mac img { border-radius: clamp(6px, 1.2vw, 14px); box-shadow: 0 12px 40px #1b2a4233; }
+.shots .desktop, .pc .shots .mac { display: none; } .pc .shots .desktop { display: block; }
+
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(24px, 5vw, 64px); }
+.notes h2, .sums h2 { font-size: 20px; margin-bottom: 8px; }
+.notes p { color: var(--secondary); } .notes p + p { margin-top: 8px; }
+.notes b { color: var(--text); font-weight: 600; }
+.sums ul { list-style: none; padding: 0; font-size: 14px; color: var(--secondary); }
+.sums li { display: grid; grid-template-columns: minmax(0, 22em) minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.sums code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+@media (max-width: 820px) { .systems, .notes, .sums li { grid-template-columns: minmax(0, 1fr); } header { grid-template-columns: auto 1fr; } header img { width: 58px; height: 58px; border-radius: 14px; } header img { grid-row: auto; } header p, nav { grid-column: 1 / -1; } nav { order: 1; } .system { padding: 20px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

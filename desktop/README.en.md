@@ -12,12 +12,12 @@ The Windows and Linux version of [Sessions Helper](../README.en.md), a macOS men
 
 ## Install
 
-Download from this repository’s Releases: `.exe` (installs for the current user, no administrator rights needed) or `.msi` for Windows, `.deb` for Debian and Ubuntu, and `.AppImage` for other distributions.
+Get it from the [download page](https://sakimizuki.accr.cc/web/en.html): `.exe` (installs for the current user, no administrator rights needed) or `.msi` for Windows, `.deb` for Debian and Ubuntu, and `.AppImage` for other distributions.
 
 The packages aren’t code-signed, so your system will warn about an unknown source:
 
 - **Windows**: The browser may say the file isn’t commonly downloaded. On first launch, SmartScreen shows “Windows protected your PC”; Run anyway appears after you click More info. With the `.msi`, the administrator prompt shows “Unknown publisher”. Computers with Smart App Control turned on block the app outright, with no way to allow it individually, so the app can’t be used there
-- The app reads information about other processes, so security software may flag it. Download only from this repository’s Releases, and compare the SHA-256 listed there
+- The app reads information about other processes, so security software may flag it. Download only from the download page, and compare the SHA-256 listed there
 - **Linux**: Make the `.AppImage` executable first (`chmod +x`); some systems also need FUSE 2. Installing the `.deb` from a graphical software center shows a third-party notice
 - To verify the app yourself, build it from source as described below
 

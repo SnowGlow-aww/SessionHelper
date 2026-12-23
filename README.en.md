@@ -79,7 +79,9 @@ Turn it on in Settings › Phone Access, and a phone on the same local network c
 
 ## Installation
 
-Requires macOS 15 or later, Xcode, and [Rust](https://rustup.rs) 1.89 or later.
+Get the app from the [download page](https://sakimizuki.accr.cc/web/en.html), unzip it, and drag it to Applications. It requires macOS 15 or later and Apple silicon. The app isn’t notarized by Apple, so the first launch is blocked; choose Open Anyway in System Settings › Privacy & Security.
+
+To build it from source instead, you need Xcode and [Rust](https://rustup.rs) 1.89 or later:
 
 ```sh
 git clone https://github.com/SnowGlow-aww/SessionHelper.git
@@ -110,14 +112,14 @@ Requires Windows 10 22H2 or later, or Linux with WebKitGTK 4.1 (2.44 or later) a
 
 ### Install
 
-Download from [Releases](https://github.com/SnowGlow-aww/SessionHelper/releases): `.exe` (installs for the current user, no administrator rights needed) or `.msi` for Windows, `.deb` for Debian and Ubuntu, and `.AppImage` for other distributions (`chmod +x` first; some systems also need FUSE 2).
+Get it from the [download page](https://sakimizuki.accr.cc/web/en.html): `.exe` (installs for the current user, no administrator rights needed) or `.msi` for Windows, `.deb` for Debian and Ubuntu, and `.AppImage` for other distributions (`chmod +x` first; some systems also need FUSE 2).
 
 The packages aren’t code-signed, so your system will warn about an unknown source:
 
 - On first launch, SmartScreen shows “Windows protected your PC”; Run anyway appears after you click More info. With the `.msi`, the administrator prompt shows “Unknown publisher”. Computers with Smart App Control turned on block the app outright, with no way to allow it individually, so it can’t be used there
 - The app reads information about other processes, so security software may flag it
 
-Download only from this repository, and compare the SHA-256 listed there. We don’t recommend turning off your system’s protection for this; to verify the app yourself, build it from source.
+Download only from that page, and compare the SHA-256 listed there. We don’t recommend turning off your system’s protection for this; to verify the app yourself, build it from source.
 
 ### Build from source
 
