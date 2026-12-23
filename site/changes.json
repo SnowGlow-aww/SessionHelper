@@ -5,12 +5,16 @@
         "列出 workflow 的全部代理，已结束的标明完成、失败或受限。",
         "支持 OpenCode、Pi、DeepSeek Harness 与 Grok Build 的会话。",
         "支持自动更新，可在“设置 › 通用”中改为仅提醒或关闭。",
+        "手机页面的会话与性能每秒刷新一次。",
+        "更换应用图标。",
         "修正下拉菜单关闭时显示空白行的问题。"
       ],
       "en": [
         "Workflows list all of their agents; finished ones are marked as completed, failed, or rate limited.",
         "Sessions from OpenCode, Pi, DeepSeek Harness, and Grok Build are supported.",
         "Updates are installed automatically. Choose alerts only, or turn them off, in Settings › General.",
+        "Sessions and performance on the phone page refresh every second.",
+        "New app icon.",
         "Fixed drop-down menus showing blank rows while closing."
       ]
     }
@@ -21,12 +25,16 @@
         "列出 workflow 的全部代理，已结束的标明完成、失败或受限。",
         "支持 OpenCode、Pi、DeepSeek Harness 与 Grok Build 的会话。",
         "支持自动更新，可在“设置 › 通用”中改为仅提醒或关闭。",
+        "手机页面的会话与性能每秒刷新一次。",
+        "更换应用图标。",
         "修正下拉菜单关闭时显示空白行的问题。"
       ],
       "en": [
         "Workflows list all of their agents; finished ones are marked as completed, failed, or rate limited.",
         "Sessions from OpenCode, Pi, DeepSeek Harness, and Grok Build are supported.",
         "Updates are installed automatically. Choose alerts only, or turn them off, in Settings › General.",
+        "Sessions and performance on the phone page refresh every second.",
+        "New app icon.",
         "Fixed drop-down menus showing blank rows while closing."
       ]
     }
