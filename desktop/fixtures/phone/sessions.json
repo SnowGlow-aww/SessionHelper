@@ -1,0 +1,316 @@
+{
+  "agents" : 8,
+  "open" : 5,
+  "running" : 3,
+  "sessions" : [
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "commands" : 0,
+      "effort" : "xhigh",
+      "id" : "1",
+      "label" : "运行中",
+      "look" : "color",
+      "model" : "Opus 5.6",
+      "name" : "重构登录流程",
+      "since" : 1797979821.4870629,
+      "state" : "busy",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : true,
+      "workflows" : [
+        {
+          "agents" : [
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "审查：会话续期",
+              "model" : "Opus 5.6",
+              "phase" : "审查",
+              "since" : 1797981981.4870629,
+              "title" : "审查：会话续期"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "审查：权限边界",
+              "model" : "Opus 5.6",
+              "phase" : "审查",
+              "since" : 1797981981.4870629,
+              "title" : "审查：权限边界"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "核实：令牌过期",
+              "model" : "Haiku 5.5",
+              "phase" : "核实",
+              "since" : 1797982521.4870629,
+              "title" : "核实：令牌过期"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "核实：并发登录",
+              "model" : "Haiku 5.5",
+              "phase" : "核实",
+              "since" : 1797982581.4870629,
+              "title" : "核实：并发登录"
+            }
+          ],
+          "failed" : 0,
+          "finished" : 6,
+          "id" : "w1",
+          "limited" : 0,
+          "name" : "auth-review",
+          "running" : 4,
+          "since" : 1797981441.4870629,
+          "uses" : [
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "count" : 2,
+              "effort" : "high",
+              "model" : "Haiku 5.5"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "count" : 2,
+              "effort" : "xhigh",
+              "model" : "Opus 5.6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "agents" : [
+        {
+          "color" : [
+            "#ce8cb9",
+            "#d69cc3"
+          ],
+          "depth" : 0,
+          "effort" : "high",
+          "id" : "整理旧版链接",
+          "model" : "Haiku 5.5",
+          "since" : 1797981861.4870629,
+          "title" : "整理旧版链接"
+        },
+        {
+          "color" : [
+            "#ce8cb9",
+            "#d69cc3"
+          ],
+          "depth" : 1,
+          "effort" : "high",
+          "id" : "核对重定向表",
+          "model" : "Haiku 5.5",
+          "since" : 1797982341.4870629,
+          "title" : "核对重定向表"
+        },
+        {
+          "color" : [
+            "#a497ea",
+            "#b0a3f8"
+          ],
+          "depth" : 0,
+          "effort" : "xhigh",
+          "id" : "检查示例代码",
+          "model" : "Opus 5.6",
+          "quiet" : "13 分",
+          "since" : 1797981141.4870629,
+          "title" : "检查示例代码"
+        }
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "commands" : 1,
+      "effort" : "medium",
+      "id" : "2",
+      "label" : "后台",
+      "look" : "color",
+      "model" : "Sonnet 5.6",
+      "name" : "文档站改版",
+      "since" : 1797982161.4870629,
+      "state" : "background",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "3",
+      "label" : "等待处理",
+      "look" : "mono",
+      "model" : "GPT-5 Codex",
+      "name" : "修复分页边界",
+      "reason" : "请求授权",
+      "since" : 1797982581.4870629,
+      "state" : "waiting",
+      "tool" : "codex",
+      "toolName" : "Codex",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+        {
+          "color" : [
+            "#5fb7a4",
+            "#6cc4b1"
+          ],
+          "depth" : 0,
+          "effort" : "high",
+          "id" : "收集对比度数据",
+          "model" : "Gemini 4 Neon",
+          "since" : 1797982521.4870629,
+          "title" : "收集对比度数据"
+        }
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "4",
+      "label" : "运行中",
+      "look" : "color",
+      "model" : "Gemini 4 Neon",
+      "name" : "图表配色方案",
+      "since" : 1797982461.4870629,
+      "state" : "busy",
+      "tool" : "agy",
+      "toolName" : "Antigravity",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+        {
+          "label" : "运行中",
+          "link" : "https://claude.ai/code/session_demo1",
+          "state" : "busy",
+          "title" : "依赖升级 Cloud 01"
+        },
+        {
+          "label" : "空闲",
+          "link" : "https://claude.ai/code/session_demo2",
+          "state" : "idle",
+          "title" : "依赖升级 Cloud 02"
+        }
+      ],
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "5",
+      "label" : "空闲",
+      "look" : "color",
+      "model" : "Opus 5.6",
+      "name" : "依赖升级",
+      "since" : 1797978201.4870629,
+      "state" : "idle",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    }
+  ],
+  "uses" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "count" : 4,
+      "effort" : "high",
+      "model" : "Haiku 5.5"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "count" : 3,
+      "effort" : "xhigh",
+      "model" : "Opus 5.6"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "count" : 1,
+      "effort" : "high",
+      "model" : "Gemini 4 Neon"
+    }
+  ],
+  "waiting" : [
+    "修复分页边界"
+  ],
+  "workflows" : 1
+}

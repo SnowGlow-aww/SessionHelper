@@ -63,12 +63,12 @@ fn resolve_pi_agent_dir(
     Ok(path)
 }
 
-/// 展开开头的 `~`
+/// 展开开头的 `~`；Windows 上也写作 `~\`，与 `sessionDir` 的规则相同
 fn resolve_home(raw: &str) -> PathBuf {
     if raw == "~" {
         return get_home_dir();
     }
-    match raw.strip_prefix("~/") {
+    match raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
         Some(rest) => get_home_dir().join(rest),
         None => PathBuf::from(raw),
     }
@@ -181,6 +181,17 @@ pub(crate) mod test_support {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[serial_test::serial]
+    fn home_is_expanded_with_either_separator() {
+        let home = crate::test_support::TestHome::new();
+        for raw in ["~/pi/agent", "~\\pi/agent"] {
+            assert_eq!(resolve_home(raw), home.path().join("pi/agent"), "{raw}");
+        }
+        assert_eq!(resolve_home("~"), home.path());
+        assert_eq!(resolve_home("~pi"), PathBuf::from("~pi"));
+    }
 
     #[test]
     fn relative_agent_directory_is_rejected() {

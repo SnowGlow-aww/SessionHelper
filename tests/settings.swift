@@ -16,6 +16,31 @@ func testSettings() {
     check(older?.panel.fonts == AppSettings.TextSize.large.fonts && older?.panel.width == 560 && AppSettings.merge(Data("{\"panel\":{\"width\":500,\"textSize\":\"small\"}}".utf8))?.panel.width == 500, "沿用早先版本的文字大小")
     var wild = AppSettings(); wild.watch.cpuPercent = 9000; wild.panel.width = 1; wild.panel.pages = []; wild.menuBar.items = [.cpu, .cpu]; wild.clamp()
     check(wild.watch.cpuPercent == 100 && wild.panel.width == 420 && wild.panel.pages == [.sessions] && wild.menuBar.items == [.cpu], "超出范围的数值予以修正")
+    // 桌面版（Windows 与 Linux）的设置文件与本应用的导出文件格式相同，可直接相互导入
+    let samples = (#filePath as NSString).deletingLastPathComponent + "/../desktop/fixtures/settings/"
+    let traveled = ["desktop", "macos"].map { name -> Bool in
+        guard let file = Files.json(samples + name + ".json"), let app = file["app"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) }), let usage = file["usage"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) }),
+              let settings = AppSettings.merge(app), let stats = try? JSONDecoder().decode(UsageSettings.self, from: usage), let first = (try? JSONEncoder().encode(settings)).flatMap(Files.json), let second = (try? JSONEncoder().encode(stats)).flatMap(Files.json) else { return false }
+        return NSDictionary(dictionary: file).isEqual(to: ["app": first, "usage": second, "version": 1])
+    }
+    check(traveled == [true, true], "桌面版的设置文件导入再导出后内容相同 \(traveled)")
+    // 其中的文件夹未必在本机
+    let place = NSTemporaryDirectory() + "sessionhelper-tests-\(getpid())/folders"
+    try! FileManager.default.createDirectory(atPath: place, withIntermediateDirectories: true)
+    var present = AppSettings(); present.backups.folder = "/Volumes/没有接上/备份"
+    func adapted(_ claude: String, _ backups: String) -> [String] {
+        var given = AppSettings(); given.tools.claudeFolder = claude; given.backups.folder = backups
+        let notes = given.adapt(replacing: present)
+        return [given.tools.claudeFolder, given.backups.folder, String(notes.count)]
+    }
+    check(adapted("C:\\Users\\x\\claude", "D:\\Backups") == ["", present.backups.folder, "2"] && adapted("/home/x/没有", "") == ["", "", "1"], "导入的设置中，本机没有的文件夹不照搬")
+    check(adapted(place, place) == [place, place, "0"] && adapted("", present.backups.folder) == ["", present.backups.folder, "0"], "存在的，以及与现在相同的照常采用")
+    MainActor.assumeIsolated {
+        let store = SettingsStore(defaults: nil), usage = UsageStore(client: UsageClient(backend: DemoBackend()))
+        let notes = store.load(Data("{\"app\":{\"tools\":{\"claudeFolder\":\"C:\\\\x\"},\"backups\":{\"folder\":\"\(place)\"}}}".utf8), usage: usage)
+        check(notes?.count == 1 && notes![0].contains("C:\\x") && store.value.tools.claudeFolder.isEmpty && store.value.backups.folder == place, "导入后告知没有照搬的各项 \(notes ?? [])")
+        check(store.load(Data("{}".utf8), usage: usage) == nil && store.value.backups.folder == place, "不是设置文件时不作更改")
+    }
     var watch = AppSettings.Watch(); AppSettings.Preset.full.apply(to: &watch)
     check(AppSettings.Preset.current(watch) == .full && AppSettings.Preset.current(AppSettings.Watch()) == .notify, "识别快捷设置")
     watch.leftover = .pause

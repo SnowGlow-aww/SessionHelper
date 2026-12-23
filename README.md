@@ -1,6 +1,6 @@
 # Sessions Helper
 
-macOS 菜单栏上的编程代理看板：现在开着几个会话，跑着多少个代理，各自用的是什么模型和 effort，占用多少内存，一共用了多少。
+macOS 菜单栏上的编程代理看板：现在开着几个会话，跑着多少个代理，各自用的是什么模型和 effort，占用多少内存，一共用了多少。另有 [Windows 与 Linux 版](#windows-与-linux)，常驻系统托盘。
 
 [English](README.en.md)
 
@@ -90,6 +90,44 @@ cd SessionHelper
 `build.sh` 编译、签名，安装到 `/Applications/Sessions Helper.app` 并打开。`./build.sh --test` 运行测试，`./build.sh --package` 只打包、不安装。
 
 登录时自动启动默认关闭，可在“设置 › 通用”中开启。
+
+## Windows 与 Linux
+
+![Windows 版](docs/desktop.png)
+
+功能与界面同 macOS 版：会话、提醒、性能、用量与定价、手机访问、主题、备份，以及中英文。设置与备份可在两边互通。源码在 [desktop/](desktop/)，命令行、数据位置等见[其中的说明](desktop/README.md)。
+
+需要 Windows 10 22H2 及以上，或装有 WebKitGTK 4.1（2.44 及以上）、内核 5.3 及以上的 Linux；均为 x86_64。
+
+### 不同之处
+
+- 托盘图标只画一个数：等待处理的会话，没有时为运行中的会话，其余写在悬停提示中。GNOME 须安装 [AppIndicator 扩展](https://extensions.gnome.org/extension/615/appindicator-support/)，并可在图标旁显示文字
+- 默认只提醒；也可在设置中选用自动暂停或自动干预，需要 Windows 11 或 Linux，Windows 10 只提醒，可手动结束进程。这部分已在 GitHub 的测试机器上以真实进程核对，日常使用中的表现还有待验证
+- 在 Windows 上结束进程时不能先请求其退出，会直接结束，未保存的内容将丢失
+- 备份没有默认位置，须先选择文件夹
+- 手机访问使用固定的名称 `sessions-xxxx.local`，与电脑名称无关
+- 暂不支持 WSL 中的会话
+
+### 安装
+
+在 [Releases](https://github.com/SnowGlow-aww/SessionHelper/releases) 下载：Windows 用 `.exe`（只为当前用户安装，不需要管理员权限）或 `.msi`，Debian 与 Ubuntu 用 `.deb`，其他发行版用 `.AppImage`（先 `chmod +x`，部分系统另需 FUSE 2）。
+
+安装包没有代码签名，系统会提示来源未知：
+
+- 首次运行时，SmartScreen 显示“Windows 已保护你的电脑”，点按“更多信息”后才有“仍要运行”；使用 `.msi` 时，管理员授权窗口显示“未知发布者”。开启了“智能应用控制”的电脑会直接阻止，且不能单独放行，此时无法使用
+- 本应用会读取其他进程的信息，安全软件可能误报
+
+请只从本仓库下载，并核对页面所列的 SHA-256。不建议为此关闭系统的保护；需要自行核实的，可从源码构建。
+
+### 从源码构建
+
+需要 [Rust](https://rustup.rs) 1.94 及以上与 Node.js 24.15 及以上；Windows 另需 Visual Studio 的 C++ 生成工具，Debian 与 Ubuntu 另需 `libwebkit2gtk-4.1-dev`、`librsvg2-dev` 与 `patchelf`。
+
+```sh
+cd desktop
+npm ci --ignore-scripts
+npm run tauri -- build        # 安装包在 src-tauri/target/release/bundle/
+```
 
 ## 数据与隐私
 

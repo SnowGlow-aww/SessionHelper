@@ -107,7 +107,7 @@ final class BackupModel: ObservableObject {
                 try backup.keepSettings(present)
                 return data
             }.value
-            if let data, !settings.load(data, usage: usage) {
+            if let data, settings.load(data, usage: usage) == nil {
                 backup.cancelRestore()
                 throw BackupError(message: L("备份中的设置无法读取"))
             }

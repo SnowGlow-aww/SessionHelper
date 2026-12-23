@@ -1,0 +1,412 @@
+{
+  "bars" : [
+    {
+      "label" : "12/16",
+      "texts" : [
+        "28.2M",
+        "8.77M",
+        "2.65M",
+        "2.08M",
+        "3.92M"
+      ],
+      "title" : "12 月 16 日 周三",
+      "total" : "45,634,699",
+      "values" : [
+        28220982,
+        8769551,
+        2648292,
+        2075438,
+        3920436
+      ]
+    },
+    {
+      "label" : "12/17",
+      "texts" : [
+        "35.5M",
+        "12.4M",
+        "3.92M",
+        "3.18M",
+        "1.72M"
+      ],
+      "title" : "12 月 17 日 周四",
+      "total" : "56,721,759",
+      "values" : [
+        35489360,
+        12408687,
+        3919281,
+        3182106,
+        1722325
+      ]
+    },
+    {
+      "label" : "12/18",
+      "texts" : [
+        "55M",
+        "14M",
+        "7.34M",
+        "2.45M",
+        "1.13M"
+      ],
+      "title" : "12 月 18 日 周五",
+      "total" : "79,947,888",
+      "values" : [
+        55008194,
+        14010360,
+        7342477,
+        2453854,
+        1133003
+      ]
+    },
+    {
+      "label" : "12/19",
+      "texts" : [
+        "39.4M",
+        "14.1M",
+        "3.33M",
+        "2.12M",
+        "1.79M"
+      ],
+      "title" : "12 月 19 日 周六",
+      "total" : "60,643,042",
+      "values" : [
+        39354984,
+        14051224,
+        3326622,
+        2119205,
+        1791007
+      ]
+    },
+    {
+      "label" : "12/20",
+      "texts" : [
+        "39.8M",
+        "9.32M",
+        "812K",
+        "3.78M",
+        "3.55M"
+      ],
+      "title" : "12 月 20 日 周日",
+      "total" : "57,310,822",
+      "values" : [
+        39849635,
+        9318198,
+        812470,
+        3778835,
+        3551684
+      ]
+    },
+    {
+      "label" : "12/21",
+      "texts" : [
+        "32.5M",
+        "14.8M",
+        "2.58M",
+        "5.17M",
+        "4.34M"
+      ],
+      "title" : "12 月 21 日 周一",
+      "total" : "59,413,533",
+      "values" : [
+        32518865,
+        14811269,
+        2581223,
+        5166573,
+        4335603
+      ]
+    },
+    {
+      "label" : "今天",
+      "texts" : [
+        "22.3M",
+        "13.4M",
+        "1.3M",
+        "1.61M",
+        "3.25M"
+      ],
+      "title" : "12 月 22 日 周二",
+      "total" : "41,944,390",
+      "values" : [
+        22341680,
+        13442412,
+        1299491,
+        1611482,
+        3249325
+      ]
+    }
+  ],
+  "empty" : false,
+  "groups" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "name" : "Opus 5.6"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "name" : "Haiku 5.5"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "name" : "GPT-5 Codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "name" : "Sonnet 5.6"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "name" : "Gemini 4 Neon"
+    }
+  ],
+  "layered" : true,
+  "models" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "cost" : "$199.90",
+      "efforts" : [
+        {
+          "cost" : "$166.99",
+          "first" : "≈2.1s",
+          "hitRate" : "97.6%",
+          "known" : true,
+          "name" : "xhigh",
+          "requests" : "2,073",
+          "share" : "52.6%",
+          "speed" : "≈63",
+          "tokens" : "211M"
+        },
+        {
+          "cost" : "$32.91",
+          "first" : "≈1.4s",
+          "hitRate" : "97.6%",
+          "known" : true,
+          "name" : "high",
+          "requests" : "408",
+          "share" : "10.3%",
+          "speed" : "≈67",
+          "tokens" : "41.5M"
+        }
+      ],
+      "first" : "≈2.0s",
+      "hitRate" : "97.6%",
+      "id" : "claude|claude-opus-5-6",
+      "look" : "color",
+      "name" : "Opus 5.6",
+      "requests" : "2,481",
+      "share" : "62.9%",
+      "speed" : "≈63",
+      "tokens" : "253M",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "cost" : "$14.05",
+      "efforts" : [
+        {
+          "cost" : "$14.05",
+          "first" : "≈1.4s",
+          "hitRate" : "97.4%",
+          "known" : true,
+          "name" : "high",
+          "requests" : "898",
+          "share" : "21.6%",
+          "speed" : "≈59",
+          "tokens" : "86.8M"
+        }
+      ],
+      "first" : "≈1.4s",
+      "hitRate" : "97.4%",
+      "id" : "claude|claude-haiku-5-5",
+      "look" : "color",
+      "name" : "Haiku 5.5",
+      "requests" : "898",
+      "share" : "21.6%",
+      "speed" : "≈59",
+      "tokens" : "86.8M",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "cost" : "$4.88",
+      "efforts" : [
+        {
+          "cost" : "$4.88",
+          "first" : "≈1.6s",
+          "hitRate" : "97.6%",
+          "known" : true,
+          "name" : "high",
+          "requests" : "216",
+          "share" : "5.5%",
+          "speed" : "≈91",
+          "tokens" : "21.9M"
+        }
+      ],
+      "first" : "≈1.6s",
+      "hitRate" : "97.6%",
+      "id" : "codex|gpt-5-codex",
+      "look" : "mono",
+      "name" : "GPT-5 Codex",
+      "requests" : "216",
+      "share" : "5.5%",
+      "speed" : "≈91",
+      "tokens" : "21.9M",
+      "tool" : "codex"
+    },
+    {
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "cost" : "$9.80",
+      "efforts" : [
+        {
+          "cost" : "$9.80",
+          "first" : "≈1.6s",
+          "hitRate" : "97.6%",
+          "known" : true,
+          "name" : "medium",
+          "requests" : "201",
+          "share" : "5.1%",
+          "speed" : "≈67",
+          "tokens" : "20.4M"
+        }
+      ],
+      "first" : "≈1.6s",
+      "hitRate" : "97.6%",
+      "id" : "claude|claude-sonnet-5-6",
+      "look" : "color",
+      "name" : "Sonnet 5.6",
+      "requests" : "201",
+      "share" : "5.1%",
+      "speed" : "≈67",
+      "tokens" : "20.4M",
+      "tool" : "claude"
+    },
+    {
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "cost" : "$6.32",
+      "efforts" : [
+        {
+          "cost" : "$6.32",
+          "first" : "≈2.3s",
+          "hitRate" : "97.7%",
+          "known" : true,
+          "name" : "high",
+          "requests" : "180",
+          "share" : "4.9%",
+          "speed" : "≈63",
+          "tokens" : "19.7M"
+        }
+      ],
+      "first" : "≈2.3s",
+      "hitRate" : "97.7%",
+      "id" : "agy|gemini-4-neon",
+      "look" : "color",
+      "name" : "Gemini 4 Neon",
+      "requests" : "180",
+      "share" : "4.9%",
+      "speed" : "≈63",
+      "tokens" : "19.7M",
+      "tool" : "agy"
+    }
+  ],
+  "parts" : [
+    [
+      "新增输入",
+      "239K"
+    ],
+    [
+      "输出",
+      "2.55M"
+    ],
+    [
+      "缓存写入",
+      "9.54M"
+    ],
+    [
+      "缓存命中",
+      "389M"
+    ],
+    [
+      "单次费用",
+      "$0.059"
+    ],
+    [
+      "单次耗时",
+      "≈11 秒"
+    ]
+  ],
+  "ticks" : [
+    {
+      "label" : "0",
+      "value" : 0
+    },
+    {
+      "label" : "40M",
+      "value" : 40000000
+    },
+    {
+      "label" : "80M",
+      "value" : 80000000
+    }
+  ],
+  "tiles" : [
+    {
+      "detail" : "输出 2.55M",
+      "title" : "Tokens",
+      "value" : "402M"
+    },
+    {
+      "detail" : "每次 $0.059",
+      "title" : "费用",
+      "value" : "$234.94"
+    },
+    {
+      "detail" : "每次 ≈11 秒",
+      "title" : "请求",
+      "value" : "3,976"
+    },
+    {
+      "detail" : "命中 389M",
+      "title" : "缓存命中率",
+      "value" : "97.5%"
+    },
+    {
+      "detail" : "输出速度",
+      "title" : "TPS",
+      "value" : "≈63 tok/s"
+    },
+    {
+      "detail" : "首字延迟",
+      "title" : "TTFT",
+      "value" : "≈1.8 秒"
+    }
+  ],
+  "unit" : "按天"
+}

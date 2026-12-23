@@ -356,6 +356,7 @@ pub(crate) fn import_cc_switch(
 
     // cc-switch 的自定义价格除了价格表，还记在同目录的 model-pricing.json
     let keep_pricing = crate::services::model_pricing::overridden_model_ids()?;
+    crate::database::refresh_time_zone();
     let result = {
         let mut conn = lock_conn!(db.conn);
         conn.execute(
@@ -938,7 +939,8 @@ mod tests {
     #[serial]
     fn a_later_scan_continues_from_the_imported_cursor() {
         let f = Fixture::new();
-        let project = f._home.path().join(".claude/projects/p");
+        // 逐段拼接，与扫描得出的路径写法一致；Windows 上斜杠的方向须相同
+        let project = f._home.path().join(".claude").join("projects").join("p");
         std::fs::create_dir_all(&project).unwrap();
         let file = project.join("s.jsonl");
         let line = |id: &str| {

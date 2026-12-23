@@ -232,13 +232,18 @@ fn normalize_file(mut file: ModelPricingFile) -> Result<ModelPricingFile, AppErr
     Ok(file)
 }
 
+/// 用户会以记事本等修改这份文件，保存时可能在开头加上字节顺序标记
+fn parse(content: &str) -> serde_json::Result<ModelPricingFile> {
+    serde_json::from_str(content.trim_start_matches('\u{feff}'))
+}
+
 fn read_file_unlocked() -> Result<Option<ModelPricingFile>, AppError> {
     let path = model_pricing_file_path();
     if !path.exists() {
         return Ok(None);
     }
     let content = fs::read_to_string(&path).map_err(|error| AppError::io(&path, error))?;
-    let file = serde_json::from_str(&content).map_err(|error| AppError::json(&path, error))?;
+    let file = parse(&content).map_err(|error| AppError::json(&path, error))?;
     normalize_file(file).map(Some)
 }
 
@@ -364,8 +369,7 @@ pub(crate) fn overridden_model_ids() -> Result<Vec<String>, AppError> {
 pub(crate) fn merge_pricing_file(source: &std::path::Path) {
     let merge = || -> Result<(), AppError> {
         let content = fs::read_to_string(source).map_err(|error| AppError::io(source, error))?;
-        let other: ModelPricingFile =
-            serde_json::from_str(&content).map_err(|error| AppError::json(source, error))?;
+        let other = parse(&content).map_err(|error| AppError::json(source, error))?;
         let other = normalize_file(other)?;
         let _file_guard = crate::sync_utils::lock_file_operation(file_lock());
         let mut file = load_or_create_file_unlocked()?;
@@ -676,6 +680,9 @@ mod tests {
             let content = fs::read_to_string(path).expect("read pricing file");
             let file: ModelPricingFile = serde_json::from_str(&content).expect("parse file");
             assert!(file.models.is_empty());
+
+            fs::write(path, format!("\u{feff}{content}")).unwrap();
+            assert!(read_file_unlocked().unwrap().is_some(), "带有字节顺序标记");
         });
     }
 

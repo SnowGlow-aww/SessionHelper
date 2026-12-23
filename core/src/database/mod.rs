@@ -36,6 +36,20 @@ macro_rules! lock_conn {
 // 导出宏供子模块使用
 pub(crate) use lock_conn;
 
+/// SQLite 的 'localtime' 由 C 库换算，而 Linux 与 Windows 的 C 库只在首次使用时读取系统时区。
+/// 运行期间更改时区后，会与 chrono 得出的起止不一致，因此以 'localtime' 分段之前先重新读取；macOS 的 C 库自行更新。
+pub(crate) fn refresh_time_zone() {
+    #[cfg(not(target_os = "macos"))]
+    {
+        extern "C" {
+            #[cfg_attr(windows, link_name = "_tzset")]
+            fn tzset();
+        }
+        // SAFETY: 没有参数，C 库在内部加锁；与 SQLite 链接的是同一个 C 库。
+        unsafe { tzset() }
+    }
+}
+
 /// 持锁的任务 panic 后 `Mutex` 会中毒，之后每次 `lock()` 都失败，只能重启进程。
 /// 这里取回锁内的值，清理成功后清除中毒标记照常返回；清理失败则保持中毒并报错。
 pub(crate) fn lock_recovering<T: RecoverPoisoned>(
@@ -146,7 +160,8 @@ impl Database {
         }
 
         let conn = Connection::open(db_path)?;
-        // 用量数据属于个人信息，只允许本人读写。
+        // 用量数据属于个人信息，只允许本人读写。Windows 上由所在的用户目录限制
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             if let Err(e) =
@@ -230,6 +245,7 @@ impl Database {
 
     /// 取一条空闲的只读连接；都在用时轮流等待。
     pub(crate) fn read_conn(&self) -> Result<ReadConn<'_>, AppError> {
+        refresh_time_zone();
         if self.readers.is_empty() {
             return Ok(ReadConn {
                 conn: lock_recovering(&self.conn)?,
@@ -357,7 +373,7 @@ pub(crate) fn open_foreign(path: &Path) -> rusqlite::Result<Connection> {
     };
     let closed = is_wal(path)
         && sibling("-shm").is_none()
-        && sibling("-wal").map_or(true, |meta| meta.len() == 0);
+        && sibling("-wal").is_none_or(|meta| meta.len() == 0);
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     if closed {
         Connection::open_with_flags(
@@ -382,10 +398,19 @@ fn is_wal(path: &Path) -> bool {
 
 /// SQLite 的 `file:` URI。路径里的空格、`?`、`#` 等都要转义，否则会被当作参数。
 pub(crate) fn sqlite_uri(path: &Path, query: &str) -> String {
-    use std::os::unix::ffi::OsStrExt;
+    #[cfg(unix)]
+    let (bytes, plain) = {
+        use std::os::unix::ffi::OsStrExt;
+        (path.as_os_str().as_bytes(), b"/-_.~".as_slice())
+    };
+    #[cfg(windows)]
+    let text = windows_uri_path(&path.to_string_lossy());
+    // 盘符后的冒号须原样保留
+    #[cfg(windows)]
+    let (bytes, plain) = (text.as_bytes(), b"/-_.~:".as_slice());
     let mut uri = String::from("file:");
-    for &byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-_.~".contains(&byte) {
+    for &byte in bytes {
+        if byte.is_ascii_alphanumeric() || plain.contains(&byte) {
             uri.push(byte as char);
         } else {
             uri.push_str(&format!("%{byte:02X}"));
@@ -394,4 +419,20 @@ pub(crate) fn sqlite_uri(path: &Path, query: &str) -> String {
     uri.push('?');
     uri.push_str(query);
     uri
+}
+
+/// Windows 路径在 URI 中的写法：先去掉 `\\?\` 前缀，盘符之前为三个斜杠，网络路径之前为四个。
+#[cfg(any(windows, test))]
+pub(crate) fn windows_uri_path(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let path = match path.strip_prefix("//?/UNC/") {
+        Some(rest) => format!("//{rest}"),
+        None => path.strip_prefix("//?/").unwrap_or(&path).to_string(),
+    };
+    let drive = path.as_bytes().get(1) == Some(&b':');
+    match (drive, path.starts_with("//")) {
+        (true, _) => format!("///{path}"),
+        (_, true) => format!("//{path}"),
+        _ => path,
+    }
 }

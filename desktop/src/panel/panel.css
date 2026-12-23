@@ -1,0 +1,135 @@
+/* 面板。尺寸同原版 Views.swift 与 Performance.swift：边距 12，卡片内再缩进 14，列宽随字号。 */
+
+.panel { --model: calc(94px * var(--scale)); --effort: calc(52px * var(--scale)); --time: calc(70px * var(--scale)); --column: round(72px * var(--scale), 1px); display: flex; flex-direction: column; width: 100%; padding: 12px; overflow: hidden auto; scrollbar-width: none; }
+/* 英文的时长较短（23h 59m），余出的宽度留给名称 */
+:lang(en) .panel, .panel:lang(en) { --time: calc(56px * var(--scale)); }
+.panel > * { flex: none; }
+
+.panel > header { display: flex; align-items: center; gap: 10px; padding: 0 0 10px 6px; min-width: 0; }
+.panel h1 { font-size: var(--f14); font-weight: 600; white-space: nowrap; }
+.panel-today { display: flex; min-width: 0; font-size: var(--f12); color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.panel-today > span { margin-left: 0.6em; }
+.panel-today > span + span::before { content: "·"; margin-right: 0.6em; }
+.panel nav { display: flex; gap: 8px; margin-left: auto; }
+
+.panel > .ui-segments .ui-icon { width: 1.28em; height: 1.28em; }
+
+.panel-page { padding-top: 10px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.panel-page > *, .load > * { flex: none; }
+/* 只有列表所在的卡片可以缩短 */
+.panel-page:has(.panel-list), .panel-page > :has(.panel-list), .load > :has(.panel-list) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.panel-list { flex: 0 1 auto; max-height: var(--list); overflow: hidden auto; overscroll-behavior: contain; border-radius: inherit; min-height: 0; }
+.panel-list[data-tall] { min-height: 120px; }
+.panel-list:focus-visible { outline-offset: -2px; border-radius: var(--card); }
+
+.panel-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+
+/* 各模型与 effort 的代理数 */
+.uses { padding: 12px 14px; display: grid; gap: 7px; font-size: var(--f12); font-variant-numeric: tabular-nums; }
+.uses > div { display: flex; align-items: center; white-space: nowrap; }
+.uses span { overflow: hidden; text-overflow: ellipsis; flex: none; }
+.uses span:nth-of-type(1) { width: var(--model); padding-right: 6px; }
+.uses span:nth-of-type(2) { width: var(--effort); color: var(--secondary); }
+.uses span:nth-of-type(3) { width: calc(34px * var(--scale)); text-align: right; }
+.uses i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.uses b { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.3s var(--ease); }
+
+/* ───── 会话 ───── */
+
+.session { padding: 11px 14px; position: relative; }
+.session:has(> .session-idle) { padding-block: 7px; }
+.session:first-child { padding-top: 11px; }
+.session:last-child { padding-bottom: 11px; }
+.session[data-ruled]::after { content: ""; position: absolute; inset: auto 14px 0; height: 1px; background: var(--line); }
+.session-head { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; border-radius: var(--inner); position: relative; }
+/* 可点按的一行，悬停时在其后显出浅底 */
+button.session-head::before, button.agent::before { content: ""; position: absolute; inset: -5px -7px; border-radius: var(--inner); background: var(--fill); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+button.agent::before { inset: -3px -7px; }
+button.session-head:hover::before, button.agent:hover::before { opacity: 0.7; }
+button.session-head:active::before, button.agent:active::before { opacity: 1.0; }
+button.session-head:focus-visible, button.agent:focus-visible { outline-offset: 4px; }
+.session-head > .ui-dot { margin: 0 -1.5px; }
+.session-tile { width: 32px; height: 32px; flex: none; display: grid; place-items: center; position: relative; border-radius: var(--inner); }
+.session-tile[data-framed] { background: var(--fill); }
+.session-tile .ui-dot { position: absolute; right: -3px; bottom: -3px; box-shadow: 0 0 0 2px var(--surface); translate: -2px -2px; }
+.session-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.session-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.session-line strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-time { margin-left: auto; padding-left: 8px; flex: none; font-size: var(--f12); color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-time.ui-warns { color: var(--waiting); }
+.session-facts { font-size: var(--f11); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.session-idle { color: var(--secondary); }
+.session-idle-icon { width: 32px; flex: none; display: grid; place-items: center; opacity: 0.65; }
+.session-idle .session-name { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-idle .session-facts { margin-left: auto; flex: 0 2 auto; min-width: 0; padding-left: 8px; }
+.session-idle .session-time { margin-left: 0; padding-left: 0; min-width: calc(34px * var(--scale)); text-align: right; }
+
+.session-parts { padding: 8px 0 0 43px; display: grid; gap: 7px; }
+.session-parts[data-plain] { padding-left: 16px; }
+.session-parts > *, .flow, .flow-agents > div { min-width: 0; }
+
+.flow { display: grid; gap: 6px; }
+.flow-head { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border-radius: 6px; }
+.flow-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turns { width: 0.86em; height: 0.86em; color: var(--secondary); transition: rotate 0.2s var(--ease); }
+[aria-expanded="true"] > .turns { rotate: 90deg; }
+.flow-counts { font-size: var(--f11); color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.flow-agents { display: grid; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); animation: panel-in 0.18s ease-out; }
+.flow-agents > div { display: grid; gap: 6px; }
+.flow-agents h3 { font-size: var(--f11); color: var(--secondary); padding-top: 2px; }
+.flow-uses { display: flex; flex-wrap: wrap; gap: 6px; }
+.flow-uses > span { display: inline-flex; gap: 5px; padding: 2.5px 9px; border-radius: var(--pill); background: var(--fill); font-size: var(--f11); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flow-uses > span > span { color: var(--secondary); }
+@keyframes panel-in { from { opacity: 0; } }
+
+.agent { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding-left: var(--indent, 0px); position: relative; border-radius: 6px; }
+.agent > .ui-icon { color: var(--secondary); width: 1.15em; height: 1.15em; }
+.agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.agent-quiet { flex: none; font-size: var(--f11); color: var(--waiting); white-space: nowrap; }
+.agent-use { margin-left: auto; padding-left: 8px; flex: none; display: flex; font-size: var(--f12); color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agent-use > * { overflow: hidden; text-overflow: ellipsis; }
+.agent-model { width: var(--model); padding-right: 6px; }
+.agent-effort { width: var(--effort); }
+.agent-time { width: var(--time); text-align: right; }
+
+/* ───── 性能 ───── */
+
+.load { display: flex; flex-direction: column; gap: 8px; }
+.load-box { padding: 10px 14px; display: grid; gap: 6px; font-size: var(--f12); }
+.load-box h2 { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.load-box h2 small { margin-left: auto; font-size: var(--f11); font-weight: 400; color: var(--secondary); }
+.paused { display: flex; align-items: center; gap: 6px; }
+.paused > div { flex: 1; min-width: 0; display: grid; gap: 1px; padding-right: 2px; }
+.paused > div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paused small, .history small { font-size: var(--f11); color: var(--secondary); font-variant-numeric: tabular-nums; }
+
+.history-head { display: flex; align-items: center; gap: 5px; font-size: var(--f11); color: var(--secondary); border-radius: 4px; }
+.history-head > span { margin-left: auto; }
+.history { display: grid; gap: 5px; }
+.history[data-all] { max-height: 220px; overflow: hidden auto; margin-right: -8px; padding-right: 8px; animation: panel-in 0.18s ease-out; }
+.history > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.history > div > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history small { flex: none; }
+
+.load-head { flex: none; display: flex; align-items: center; height: round(28px * var(--scale), 1px); margin: 0 14px; border-bottom: 1px solid var(--line); font-size: var(--f11); color: var(--secondary); }
+.load-head > span { flex: 1; display: flex; align-items: center; gap: 2px; }
+.load-head > button { width: var(--column); display: flex; align-items: center; justify-content: flex-end; gap: 2px; border-radius: 4px; height: 100%; }
+.load-head > button:hover { color: var(--text); }
+.load-head > button[aria-pressed="true"] { font-weight: 600; }
+.load-head .ui-icon { width: 0.86em; height: 0.86em; }
+.load-head .ui-help { width: 1.15em; height: 1.15em; }
+
+.load-row { padding: 7px 14px; position: relative; }
+.load-row + .load-row::before { content: ""; position: absolute; inset: 0 14px auto; height: 1px; background: var(--line); }
+.load-row > button { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border-radius: 6px; }
+.load-row > button > .turns { width: 10px; }
+.load-row > button .load-name { font-weight: var(--medium); }
+.load-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.load-numbers { margin-left: auto; flex: none; display: flex; font-size: var(--f12); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.load-numbers > span { width: var(--column); }
+.load-processes { padding: 4px 0 0 37px; display: grid; gap: 4px; color: var(--secondary); animation: panel-in 0.18s ease-out; }
+.load-processes > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.load-processes small { font-size: var(--f11); color: var(--tertiary); font-variant-numeric: tabular-nums; flex: none; }
+/* “…”平时隐去，指针移到该行或取得焦点时显出；触控设备没有悬停，一直显示。以负边距抵消其高度，不撑高各行 */
+.load-processes .ui-quiet { margin-block: -4px; margin-inline: -2px; min-height: round(22px * var(--scale), 1px); color: var(--secondary); }
+@media (hover: hover) { .load-processes .ui-quiet:not([data-open], :focus-visible) { opacity: 0; } .load-processes > div:hover .ui-quiet { opacity: 1; } }

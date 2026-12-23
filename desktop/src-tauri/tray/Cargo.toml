@@ -1,0 +1,11 @@
+# 只在 Windows 上为 tauri 开启 tray-icon。
+# 若直接写在应用的清单中，打包工具会认为 Linux 也需要，要求安装并随附 appindicator；Linux 的托盘由 ksni 实现，用不到它。
+[package]
+name = "sessions-helper-tray"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+tauri = { version = "2.13.1", default-features = false, features = ["tray-icon"] }

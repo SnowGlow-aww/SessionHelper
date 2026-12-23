@@ -1,0 +1,27 @@
+.ui-table { min-width: 0; font-size: var(--f12); font-variant-numeric: tabular-nums; }
+.ui-table[data-tight] { overflow: auto hidden; }
+.ui-tr { position: relative; display: grid; grid-template-columns: var(--columns); column-gap: 14px; align-items: center; padding: 0 18px; height: round(34px * var(--scale), 1px); }
+.ui-tr > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 末行与卡片下缘的距离，与上方相称；其下另有翻页栏的不需要 */
+.ui-table:last-child > [role="table"] { padding-bottom: 6px; }
+
+/* 表头随页面滚动时停在顶栏之下 */
+.ui-thead { position: sticky; top: var(--bar, 0px); z-index: 2; background: var(--surface); font-size: var(--f11); color: var(--secondary); }
+.ui-table[data-tight] .ui-thead { position: static; }
+.ui-thead .ui-tr { height: round(28px * var(--scale), 1px); }
+.ui-head { display: flex; align-items: center; gap: 2px; font-weight: var(--medium); }
+.ui-head > :first-child { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; min-width: 0; }
+.ui-head > button:first-child:hover, .ui-active { color: var(--text); }
+.ui-head > button:first-child .ui-icon { width: 0.78em; height: 0.78em; }
+
+.ui-tr.ui-child { height: round(26px * var(--scale), 1px); color: var(--secondary); }
+.ui-table [role="rowgroup"]:not(.ui-thead) > .ui-tr:not(.ui-first, .ui-child)::before { content: ""; position: absolute; inset: 0 18px auto; height: 1px; background: var(--line); }
+.ui-opens::after { content: ""; position: absolute; inset: 1px 6px; border-radius: var(--inner); background: var(--fill); opacity: 0; pointer-events: none; }
+.ui-opens:hover::after { opacity: 0.8; }
+.ui-tr:focus-visible { outline: none; }
+.ui-tr:focus-visible::after { content: ""; position: absolute; inset: 1px 6px; border-radius: var(--inner); box-shadow: inset 0 0 0 2px var(--accent-text); opacity: 1; background: none; pointer-events: none; }
+
+.ui-pager { display: flex; align-items: center; gap: 8px; height: round(42px * var(--scale), 1px); margin: 0 12px 0 18px; border-top: 1px solid var(--line); font-size: var(--f12); font-variant-numeric: tabular-nums; color: var(--secondary); white-space: nowrap; }
+.ui-pager > :first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.ui-pager .ui-select { color: var(--text); }

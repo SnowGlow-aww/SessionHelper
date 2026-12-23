@@ -1,0 +1,160 @@
+{
+  "app" : {
+    "alerts" : {
+      "finished" : true,
+      "finishedIgnoresCommands" : false,
+      "finishedSound" : "default",
+      "limited" : true,
+      "minimumRunMinutes" : 1,
+      "muted" : [
+
+      ],
+      "performanceSound" : "default",
+      "permission" : true,
+      "question" : true,
+      "quiet" : false,
+      "quietFrom" : 1380,
+      "quietHours" : false,
+      "quietTo" : 480,
+      "repeatMinutes" : 0,
+      "skipWhenFrontmost" : false,
+      "urgentInQuietHours" : true,
+      "waitingDelay" : 2,
+      "waitingSound" : "default",
+      "workflowFinished" : false
+    },
+    "appearance" : {
+      "glass" : true,
+      "icons" : {
+
+      },
+      "language" : "system",
+      "mode" : "system",
+      "theme" : "cool",
+      "themes" : [
+
+      ],
+      "tint" : 45
+    },
+    "backups" : {
+      "folder" : "",
+      "history" : true,
+      "keep" : 10,
+      "schedule" : "off",
+      "settings" : true,
+      "usage" : true
+    },
+    "menuBar" : {
+      "hideZero" : true,
+      "items" : [
+        "waiting",
+        "sessions",
+        "agents"
+      ],
+      "style" : "iconAndValue",
+      "symbols" : {
+
+      }
+    },
+    "panel" : {
+      "fonts" : {
+        "body" : 15,
+        "figure" : 20,
+        "note" : 13
+      },
+      "maximumHeight" : 620,
+      "pages" : [
+        "sessions",
+        "performance",
+        "usage"
+      ],
+      "refreshSeconds" : 2,
+      "width" : 560
+    },
+    "phone" : {
+      "canChange" : true,
+      "enabled" : false,
+      "loginDays" : 30,
+      "notify" : "always",
+      "port" : 8443
+    },
+    "sessions" : {
+      "expandWorkflows" : false,
+      "hidden" : [
+
+      ],
+      "openOnClick" : true,
+      "order" : "state",
+      "quietMinutes" : 10,
+      "showCloud" : true,
+      "showCommands" : true,
+      "showEffort" : true,
+      "showIdle" : true,
+      "showModel" : true,
+      "showSummary" : true,
+      "showTags" : true,
+      "showTime" : true,
+      "showToday" : true
+    },
+    "tools" : {
+      "antigravity" : true,
+      "claude" : true,
+      "claudeFolder" : "",
+      "codex" : true
+    },
+    "watch" : {
+      "cpu" : "notify",
+      "cpuMinutes" : 5,
+      "cpuPercent" : 85,
+      "criticalMinimumMB" : 4096,
+      "gpu" : "ignore",
+      "gpuMinutes" : 10,
+      "gpuPercent" : 90,
+      "graceSeconds" : 10,
+      "leak" : "notify",
+      "leakExhaustMinutes" : 15,
+      "leakGrowthMB" : 1024,
+      "leakGrowthPercent" : 50,
+      "leakMinutes" : 5,
+      "leakOnlyWhenTight" : true,
+      "leftover" : "notify",
+      "leftoverMB" : 1024,
+      "leftoverMinutes" : 10,
+      "leftoverOnlyWhenTight" : true,
+      "logCount" : 200,
+      "maximumPauses" : 5,
+      "maximumTerminations" : 5,
+      "openSampleSeconds" : 1,
+      "protectedProcesses" : [
+
+      ],
+      "protectedSessions" : [
+
+      ],
+      "sampleSeconds" : 10,
+      "sessionLimit" : "notify",
+      "sessionLimitGB" : 0,
+      "shortage" : "notify",
+      "totalLimitGB" : 0
+    }
+  },
+  "usage" : {
+    "autoExchangeRates" : {
+
+    },
+    "autoSync" : true,
+    "backgroundMinutes" : 10,
+    "currency" : "USD",
+    "exchangeRates" : {
+
+    },
+    "rateSource" : "manual",
+    "refreshInterval" : 60,
+    "retainDays" : 30,
+    "todayItems" : [
+      "cost"
+    ],
+    "trendChart" : "bar"
+  },
+  "version" : 1
+}

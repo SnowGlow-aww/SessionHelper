@@ -1,0 +1,11 @@
+{
+ "{0}的操作": "Actions for {0}",
+ "今日": "Today",
+ "占用": "Usage",
+ "各会话的占用": "Usage by session",
+ "各会话连同其下级进程的合计。编译一类任务中，很快结束的进程来不及计入，实际占用可能更高。": "Totals for each session and its child processes. In builds and similar tasks, processes that end quickly may be missed, so actual usage can be higher.",
+ "尚未选择": "Not chosen",
+ "操作": "Actions",
+ "直接结束，不会保存": "Ends immediately without saving",
+ "结束时直接终止，不会保存": "Ending is immediate and doesn’t save"
+}

@@ -138,6 +138,15 @@ func phoneTests() async {
     let hidden = await [send("GET", "/../../etc/passwd"), send("GET", "/phone.json"), send("GET", "/certificate.html"), send("GET", "/icons/../app.js"), send("GET", "/api/nothing")].map(\.status)
     check(hidden == [404, 404, 404, 401, 401], "只提供清单中的文件")
 
+    // 页面中对本机的称呼由此给出，页面自身不写明是什么电脑
+    func strings(_ language: String) async -> String { String(decoding: await phone.answer(WebRequest(method: "GET", path: "/strings.js", query: [:], headers: ["host": authority, "accept-language": language], body: Data(), peer: peer)).body, as: UTF8.self) }
+    let pages = (#filePath as NSString).deletingLastPathComponent + "/../phone", chinese = await strings("zh-CN"), english = await strings("en-US")
+    let named = ["certificate.html", "certificate.en.html", "app.js", "push.js", "en.json"].filter { name in
+        let text = (try? String(contentsOfFile: "\(pages)/\(name)", encoding: .utf8)) ?? ""
+        return !text.contains(name.hasPrefix("certificate") ? "@device@" : "{device}") || text.split(separator: "\n").contains { !$0.contains("//") && $0.contains("Mac ") }
+    }
+    check(chinese.hasPrefix("window.DEVICE = \"Mac\";\nwindow.STRINGS = {};") && english.hasPrefix("window.DEVICE = \"the Mac\";\nwindow.STRINGS = {") && named.isEmpty, "手机页面对本机的称呼由接口给出 \(named)")
+
     let early = await send("POST", "/api/pair/start", ["token": "abc"]).status
     phone.beginPairing()
     // 手机浏览器为英文时，应答用英文；由此在 Mac 上引起的改动与通知仍用 Mac 的语言

@@ -7,12 +7,12 @@ const state = { tab: "sessions", section: null, range: "today", metric: "tokens"
 try { Object.assign(state, JSON.parse(localStorage.getItem("view") || "{}")); } catch { /* 沿用默认 */ }
 const remember = () => { try { localStorage.setItem("view", JSON.stringify({ tab: state.tab, range: state.range, metric: state.metric, custom: state.custom })); } catch { /* 记不住也不影响使用 */ } };
 
-// 文字与时间：更换语言时只需改动此处。译文可写作 { one, other }，按 n 选取
+// 文字与时间：更换语言时只需改动此处。译文可写作 { one, other }，按 n 选取；{device} 为所连接的电脑，由 /strings.js 给出
 
 function T(text, values) {
   let found = window.STRINGS?.[text] ?? text;
   if (typeof found === "object") found = values?.n === 1 ? found.one : found.other;
-  return values ? found.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all) : found;
+  return found?.replace(/\{(\w+)\}/g, (all, name) => values?.[name] ?? (name === "device" ? window.DEVICE : null) ?? all);
 }
 const language = document.documentElement.lang || "zh-Hans";
 let skew = 0;
@@ -525,7 +525,7 @@ function line(item, group, extra) {
 const tip = (key) => button({ class: "info", "aria-label": T("说明"), "aria-expanded": String(state.open.has(key)), "data-key": key, on: { click: () => fold(key) } }, glyph("info"));
 /// 带 ⓘ 的一行字
 const remark = (key, text, note) => h("div", { class: "field", "data-id": key }, h("div", { class: "name" }, h("span", { class: "label" }, text), tip(key)), h("p", { class: "note", "data-fold": key, hidden: !state.open.has(key) }, note));
-const locked = (d) => !d.canChange && paper("locked", remark("note/locked", T("仅可查看"), T("Mac 上已关闭“允许手机修改设置”。")));
+const locked = (d) => !d.canChange && paper("locked", remark("note/locked", T("仅可查看"), T("{device} 上已关闭“允许手机修改设置”。")));
 
 const pushWords = { on: "已开启", off: "未开启", install: "未开启", denied: "未开启", unsupported: "不可用" };
 async function checkPush() { let now = "unsupported"; try { now = (await window.Push?.state()) || now; } catch { /* 视为不支持 */ } if (now !== state.push) { state.push = now; draw(); } }
@@ -743,7 +743,7 @@ async function load() {
     text = await response.text();
     const now = Number(response.headers.get("X-Now")); if (now) skew = now - Date.now() / 1000;
     follow(response.headers.get("X-Page"), response.headers.get("X-Theme"));
-  } catch { trouble = T("无法连接 Mac，正在重试"); } finally { clearTimeout(limit); }
+  } catch { trouble = T("无法连接 {device}，正在重试"); } finally { clearTimeout(limit); }
   if (turn !== turns) return;
   // 其间有更改正在送出的，这份清单可能是旧的，留待下次核对
   const changed = text !== undefined && state.data[`${key}#`] !== text && !(key === "settings" && (edits || form.waiting.size));
@@ -822,8 +822,8 @@ async function leave() {
 
 function explain(error) {
   if (error.name === "NotAllowedError") return T("已取消，或等待超时。");
-  if (error.name === "TimeoutError" || error.name === "TypeError") return T("无法连接 Mac，请稍后重试。");
-  if (error.name === "SecurityError" || error.name === "NotSupportedError") return T("浏览器不允许在此地址使用通行密钥。请确认已在手机上信任证书，且以 Mac 的名称（.local）访问。");
+  if (error.name === "TimeoutError" || error.name === "TypeError") return T("无法连接 {device}，请稍后重试。");
+  if (error.name === "SecurityError" || error.name === "NotSupportedError") return T("浏览器不允许在此地址使用通行密钥。请确认已在手机上信任证书，且以 {device} 的名称（.local）访问。");
   return T(error.message);
 }
 
@@ -856,9 +856,9 @@ addEventListener("hashchange", () => { if (takeToken()) { state.signedIn = false
 let retry;
 async function start() {
   clearTimeout(retry);
-  if (!window.PublicKeyCredential) return gate(T("无法使用通行密钥"), T("请先按 Mac 上“手机访问”中的步骤信任证书，再重新打开此页。"));
+  if (!window.PublicKeyCredential) return gate(T("无法使用通行密钥"), T("请先按 {device} 上“手机访问”中的步骤信任证书，再重新打开此页。"));
   let me;
-  try { if (leaving.get()) { await post("/api/logout"); leaving.set(false); } const reply = await fetch("/api/me", { signal: AbortSignal.timeout(10000) }); follow(reply.headers.get("X-Page"), reply.headers.get("X-Theme")); me = await reply.json(); } catch { gate(T("无法连接"), T("请确认手机与 Mac 在同一局域网，且 Sessions Helper 正在运行。") + (leaving.get() ? T("连接后将完成退出登录。") : "")); retry = setTimeout(start, 4000); return; }
+  try { if (leaving.get()) { await post("/api/logout"); leaving.set(false); } const reply = await fetch("/api/me", { signal: AbortSignal.timeout(10000) }); follow(reply.headers.get("X-Page"), reply.headers.get("X-Theme")); me = await reply.json(); } catch { gate(T("无法连接"), T("请确认手机与 {device} 在同一局域网，且 Sessions Helper 正在运行。") + (leaving.get() ? T("连接后将完成退出登录。") : "")); retry = setTimeout(start, 4000); return; }
   state.signedIn = me.signedIn; if (!me.signedIn) refreshed = false;
   if (me.signedIn && !token) return begin();
   if (token) return gate(T("添加这部手机"), T("此后凭面容、指纹或锁屏密码登录。"), T("创建通行密钥"), async () => {
@@ -868,7 +868,7 @@ async function start() {
       await login(); token = "";
     }
   }, me.hasDevices && button({ class: "secondary", on: { click: () => { token = ""; start(); } } }, me.signedIn ? T("已登记过，直接进入") : T("已登记过，直接登录")));
-  if (!me.hasDevices) return gate(T("尚未添加手机"), T("请在 Mac 上的“手机访问”中选择“添加手机”，再用手机扫码。"));
+  if (!me.hasDevices) return gate(T("尚未添加手机"), T("请在 {device} 上的“手机访问”中选择“添加手机”，再用手机扫码。"));
   gate("Sessions Helper", "", T("用通行密钥登录"), login);
 }
 start();

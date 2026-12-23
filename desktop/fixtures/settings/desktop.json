@@ -1,0 +1,198 @@
+{
+  "app": {
+    "alerts": {
+      "finished": true,
+      "finishedIgnoresCommands": false,
+      "finishedSound": "default",
+      "limited": true,
+      "minimumRunMinutes": 1,
+      "muted": [
+        "每日"
+      ],
+      "performanceSound": "",
+      "permission": true,
+      "question": true,
+      "quiet": false,
+      "quietFrom": 1350,
+      "quietHours": true,
+      "quietTo": 480,
+      "repeatMinutes": 0,
+      "skipWhenFrontmost": false,
+      "urgentInQuietHours": true,
+      "waitingDelay": 2,
+      "waitingSound": "im",
+      "workflowFinished": false
+    },
+    "appearance": {
+      "accent": "#3a86ff",
+      "glass": true,
+      "icons": {
+        "agy": "builtin"
+      },
+      "language": "zh-Hans",
+      "mode": "system",
+      "theme": "4F6B1C6E-5D0B-4B5C-9A0E-2C1D3E4F5A6B",
+      "themes": [
+        {
+          "corner": 12,
+          "dark": {
+            "accent": "#39d2c0",
+            "accentText": "#05beac",
+            "background": "#a99be6",
+            "ground": "#0f1715",
+            "idle": "#7b7389",
+            "line": "#c9fff024",
+            "running": "#2cc08c",
+            "secondary": "#aac1ba",
+            "selection": "#05544b",
+            "surface": "#1b2623",
+            "tertiary": "#8aa39b",
+            "text": "#e9f5f1",
+            "track": "#c9fff014",
+            "waiting": "#ffab4a"
+          },
+          "id": "4F6B1C6E-5D0B-4B5C-9A0E-2C1D3E4F5A6B",
+          "light": {
+            "accent": "#18bdad",
+            "accentText": "#01776c",
+            "background": "#8f7fd0",
+            "ground": "#e8f1f5",
+            "idle": "#9aa3af",
+            "line": "#103a2e24",
+            "running": "#19b981",
+            "secondary": "#3c4f49",
+            "selection": "#c0f5ec",
+            "surface": "#ffffff",
+            "tertiary": "#546760",
+            "text": "#12201c",
+            "track": "#103a2e14",
+            "waiting": "#b04400"
+          },
+          "name": "海边"
+        }
+      ],
+      "tint": 30
+    },
+    "backups": {
+      "folder": "D:\\备份",
+      "history": false,
+      "keep": 30,
+      "schedule": "daily",
+      "settings": true,
+      "usage": true
+    },
+    "menuBar": {
+      "hideZero": true,
+      "items": [
+        "sessions",
+        "todayTokens"
+      ],
+      "style": "iconAndValue",
+      "symbols": {}
+    },
+    "panel": {
+      "fonts": {
+        "body": 17,
+        "figure": 23,
+        "note": 15
+      },
+      "maximumHeight": 620,
+      "openingPage": "usage",
+      "pages": [
+        "usage",
+        "sessions"
+      ],
+      "refreshSeconds": 5,
+      "width": 640
+    },
+    "phone": {
+      "canChange": true,
+      "enabled": true,
+      "loginDays": 30,
+      "notify": "away",
+      "port": 9443
+    },
+    "sessions": {
+      "expandWorkflows": false,
+      "hidden": [
+        "草稿",
+        "scratch"
+      ],
+      "openOnClick": true,
+      "order": "recent",
+      "quietMinutes": 10,
+      "showCloud": true,
+      "showCommands": true,
+      "showEffort": true,
+      "showIdle": false,
+      "showModel": true,
+      "showSummary": true,
+      "showTags": true,
+      "showTime": true,
+      "showToday": true
+    },
+    "tools": {
+      "antigravity": false,
+      "claude": true,
+      "claudeFolder": "D:\\工作\\.claude",
+      "codex": true
+    },
+    "watch": {
+      "cpu": "lowerPriority",
+      "cpuMinutes": 5,
+      "cpuPercent": 85,
+      "criticalMinimumMB": 4096,
+      "gpu": "ignore",
+      "gpuMinutes": 10,
+      "gpuPercent": 90,
+      "graceSeconds": 10,
+      "leak": "pause",
+      "leakExhaustMinutes": 15,
+      "leakGrowthMB": 1024,
+      "leakGrowthPercent": 50,
+      "leakMinutes": 5,
+      "leakOnlyWhenTight": true,
+      "leftover": "terminate",
+      "leftoverMB": 1024,
+      "leftoverMinutes": 10,
+      "leftoverOnlyWhenTight": true,
+      "logCount": 200,
+      "maximumPauses": 5,
+      "maximumTerminations": 5,
+      "openSampleSeconds": 1,
+      "protectedProcesses": [
+        "postgres"
+      ],
+      "protectedSessions": [
+        "发布"
+      ],
+      "sampleSeconds": 10,
+      "sessionLimit": "pause",
+      "sessionLimitGB": 0,
+      "shortage": "terminate",
+      "totalLimitGB": 24
+    }
+  },
+  "usage": {
+    "autoExchangeRates": {
+      "CNY": 6.8421,
+      "EUR": 0.8675
+    },
+    "autoSync": true,
+    "backgroundMinutes": 10,
+    "currency": "JPY",
+    "exchangeRates": {
+      "CNY": 7,
+      "JPY": 151.25
+    },
+    "rateSource": "manual",
+    "refreshInterval": 60,
+    "retainDays": 90,
+    "todayItems": [
+      "cost",
+      "hitRate"
+    ],
+    "trendChart": "area"
+  },
+  "version": 1
+}

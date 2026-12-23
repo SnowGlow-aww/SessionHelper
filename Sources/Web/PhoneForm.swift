@@ -60,14 +60,15 @@ struct PhoneForm {
         func response(_ path: String, _ options: [AppSettings.Response], _ title: String = L("处理方式"), if enabled: Bool = true) -> Item { choice(path, title, options, \.title, if: enabled) }
 
         let look = value.appearance, bar = value.menuBar, panel = value.panel, sessions = value.sessions, alerts = value.alerts, watch = value.watch, backups = value.backups, stats = usage.settings
+        let device = PhoneAccess.device
         let glass: Bool = { if #available(macOS 26, *) { return true } else { return false } }()
 
         let appearance = Section(id: "appearance", title: L("外观"), summary: L("\(look.selected.title)，\(look.mode.title)"), groups: [
             Group(items: [choice("appearance.language", L("语言"), Language.Choice.allCases, \.title), choice("appearance.mode", L("明暗"), AppSettings.AppearanceMode.allCases, \.title)] + (glass ? [
-                toggle("appearance.glass", L("Mac 上使用液态玻璃")),
+                toggle("appearance.glass", L("\(device) 上使用液态玻璃")),
                 number("appearance.tint", L("玻璃的底色浓度"), 0...100, step: 5, "%", note: L("数值越低越通透，越高文字越清晰。"), if: look.glass),
             ] : [])),
-            Group(title: L("主题"), note: L("手机页面与 Mac 使用同一主题。新建与修改自定义主题须在 Mac 上进行。"), items: [
+            Group(title: L("主题"), note: L("手机页面与 \(device) 使用同一主题。新建与修改自定义主题须在 \(device) 上进行。"), items: [
                 Item(path: "appearance.theme", title: L("主题"), kind: .theme, value: look.selected.id),
                 Item(path: "appearance.accent", title: L("强调色"), kind: .color(fallback: look.selected.light.accent), value: look.accent as Any? ?? NSNull()),
             ]),
@@ -276,7 +277,7 @@ struct PhoneForm {
         case locked, unknown, disabled, value
         var errorDescription: String? {
             switch self {
-            case .locked: return L("Mac 上已关闭“允许手机修改设置”")
+            case .locked: return L("\(PhoneAccess.device) 上已关闭“允许手机修改设置”")
             case .unknown: return L("没有此项设置，请刷新页面后再试")
             case .disabled: return L("此项目前不可更改")
             case .value: return L("填写的内容无效")

@@ -1,0 +1,15 @@
+pos:	0
+flags:	0100002
+mnt_id:	26
+ino:	685
+drm-driver:	xe
+drm-client-id:	3
+drm-pdev:	0000:03:00.0
+drm-total-vram0:	92 MiB
+drm-cycles-rcs:	28257900
+drm-total-cycles-rcs:	7655183225
+drm-cycles-bcs:	0
+drm-total-cycles-bcs:	7655183225
+drm-cycles-vcs:	0
+drm-total-cycles-vcs:	7655183225
+drm-engine-capacity-vcs:	2

@@ -221,10 +221,48 @@ pub fn sync_all_unlocked(db: &Database) -> SessionSyncResult {
     result
 }
 
-// <pthread/qos.h>；`qos_class_t` 是 32 位无符号整数。
-extern "C" {
-    fn qos_class_self() -> u32;
-    fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+/// 与上游不同：把调用方的优先级传给各工作线程，后台扫描才不会与前台争用 CPU。
+/// Linux 的新线程会继承，不必处理。
+mod priority {
+    #[cfg(target_os = "macos")]
+    mod qos {
+        // <pthread/qos.h>；`qos_class_t` 是 32 位无符号整数。
+        extern "C" {
+            pub fn qos_class_self() -> u32;
+            pub fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn current() -> u32 {
+        // SAFETY: 只读取当前线程的 QoS，没有前置条件。
+        unsafe { qos::qos_class_self() }
+    }
+    #[cfg(target_os = "macos")]
+    pub fn adopt(value: u32) {
+        // SAFETY: 只影响当前线程；取值无效时返回错误，优先级保持默认。
+        unsafe { qos::pthread_set_qos_class_self_np(value, 0) };
+    }
+
+    #[cfg(windows)]
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, GetThreadPriority, SetThreadPriority,
+    };
+    #[cfg(windows)]
+    pub fn current() -> i32 {
+        // SAFETY: 伪句柄始终有效。
+        unsafe { GetThreadPriority(GetCurrentThread()) }
+    }
+    #[cfg(windows)]
+    pub fn adopt(value: i32) {
+        // SAFETY: 同上；取值无效时返回错误，优先级保持默认。
+        unsafe { SetThreadPriority(GetCurrentThread(), value) };
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    pub fn current() {}
+    #[cfg(not(any(target_os = "macos", windows)))]
+    pub fn adopt(_: ()) {}
 }
 
 fn run_sync_steps(db: &Database, steps: &[SyncStep]) -> SessionSyncResult {
@@ -238,9 +276,8 @@ fn run_sync_steps(db: &Database, steps: &[SyncStep]) -> SessionSyncResult {
             }
         }
     };
-    // 与上游不同：新线程不会继承调用方的优先级，这里传下去，后台扫描才不会与前台争用 CPU。
-    // SAFETY: 只读取当前线程的 QoS，没有前置条件。
-    let qos = unsafe { qos_class_self() };
+    #[allow(clippy::let_unit_value)]
+    let priority = priority::current();
     std::thread::scope(|scope| {
         // Borrow one snapshot rather than allocating a full table per source. File IO
         // and parsing overlap; each importer still atomically commits records + cursor.
@@ -253,8 +290,7 @@ fn run_sync_steps(db: &Database, steps: &[SyncStep]) -> SessionSyncResult {
                     std::thread::Builder::new()
                         .name(format!("usage-{name}"))
                         .spawn_scoped(scope, move || {
-                            // SAFETY: 只影响当前线程；取值无效时返回错误，优先级保持默认。
-                            unsafe { pthread_set_qos_class_self_np(qos, 0) };
+                            priority::adopt(priority);
                             sync(db, cursors)
                         }),
                 )
@@ -1940,26 +1976,29 @@ mod tests {
         assert_eq!(last_sync_completed_at(), Some(later));
     }
 
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn scan_threads_keep_the_priority_of_the_caller() {
-        static SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        const UTILITY: u32 = 0x11;
+        static SEEN: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-99);
+        // macOS 为 QOS_CLASS_UTILITY，Windows 为 THREAD_PRIORITY_BELOW_NORMAL
+        #[cfg(target_os = "macos")]
+        const LOW: u32 = 0x11;
+        #[cfg(windows)]
+        const LOW: i32 = -1;
         let db = Database::memory().unwrap();
         std::thread::spawn(move || {
-            // SAFETY: 只影响这个测试线程。
-            unsafe { pthread_set_qos_class_self_np(UTILITY, 0) };
+            priority::adopt(LOW);
             run_sync_steps(
                 &db,
                 &[("QoS", |_, _| {
-                    // SAFETY: 只读取当前线程的 QoS。
-                    SEEN.store(unsafe { qos_class_self() }, Ordering::Relaxed);
+                    SEEN.store(i64::from(priority::current()), Ordering::Relaxed);
                     Ok(SessionSyncResult::default())
                 })],
             );
         })
         .join()
         .unwrap();
-        assert_eq!(SEEN.load(Ordering::Relaxed), UTILITY);
+        assert_eq!(SEEN.load(Ordering::Relaxed), i64::from(LOW));
     }
 
     #[test]

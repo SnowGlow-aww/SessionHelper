@@ -1,0 +1,7 @@
+{
+ "已放行专用网络，但当前连接的不是专用网络。请在 Windows 的网络设置中，把当前网络改为“专用网络”。": "Private networks are now allowed, but this computer isn’t on one. In Windows network settings, set the current network to “Private network.”",
+ "打开面板": "Open Panel",
+ "没有取得管理员权限，防火墙未更改。": "Administrator permission wasn’t granted, so the firewall wasn’t changed.",
+ "防火墙仍然阻止本应用，可能由管理员统一设定。请在“Windows 安全中心”中查看。": "The firewall still blocks this app, possibly because an administrator manages it. Check Windows Security.",
+ "防火墙未能更改。": "Couldn’t change the firewall."
+}

@@ -1,0 +1,14 @@
+{
+  "canOpenSettings" : true,
+  "permission" : "granted",
+  "sounds" : [
+    {
+      "title" : "提醒",
+      "value" : "im"
+    },
+    {
+      "title" : "通知",
+      "value" : "mail"
+    }
+  ]
+}

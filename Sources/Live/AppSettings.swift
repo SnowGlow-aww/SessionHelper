@@ -395,6 +395,26 @@ struct AppSettings: Codable, Equatable {
 }
 
 extension AppSettings {
+    /// 导入的设置可能来自另一台电脑或其他系统，其中的文件夹在本机未必存在：数据文件夹改用默认位置，否则会话一个也找不到；备份文件夹仍用现在的。
+    /// 与现在相同的不必核对，所在的磁盘可能只是没有接上。返回须告知用户的各项。
+    mutating func adapt(replacing present: AppSettings) -> [String] {
+        func isMissing(_ folder: String, _ current: String) -> Bool {
+            let path = (folder as NSString).expandingTildeInPath
+            var isFolder: ObjCBool = false
+            return !folder.isEmpty && folder != current && !(path.hasPrefix("/") && FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue)
+        }
+        var notes: [String] = []
+        if isMissing(tools.claudeFolder, present.tools.claudeFolder) {
+            notes.append(L("Claude Code 的数据文件夹“\(tools.claudeFolder)”在本机不存在，已改用默认位置"))
+            tools.claudeFolder = ""
+        }
+        if isMissing(backups.folder, present.backups.folder) {
+            notes.append(L("备份文件夹“\(backups.folder)”在本机不存在，仍用现在的位置"))
+            backups.folder = present.backups.folder
+        }
+        return notes
+    }
+
     /// 以默认值为底，逐项覆盖；类型不符或取值不在范围内的项保留默认值。
     static func merge(_ data: Data) -> AppSettings? {
         guard var given = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

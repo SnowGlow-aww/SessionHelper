@@ -104,8 +104,9 @@ pub(crate) fn get_omp_data_dir() -> Result<PathBuf, AppError> {
         None,
         None,
     )?;
+    // omp follows XDG only on Linux and macOS.
     let xdg = std::env::var_os("XDG_DATA_HOME")
-        .filter(|value| !value.is_empty())
+        .filter(|value| !value.is_empty() && !cfg!(windows))
         .map(PathBuf::from);
     Ok(data_dir(
         &agent,

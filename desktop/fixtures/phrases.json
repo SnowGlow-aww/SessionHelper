@@ -1,0 +1,10 @@
+[
+ { "source": "{0} 个 workflow", "values": ["2"], "result": "2 个 workflow" },
+ { "source": "{0} {0|workflow|workflows}", "values": ["1"], "result": "1 workflow" },
+ { "source": "{0} {0|workflow|workflows}", "values": ["2"], "result": "2 workflows" },
+ { "source": "{1} of {0}", "values": ["甲", "乙"], "result": "乙 of 甲" },
+ { "source": "{0}、{0}", "values": ["{1}", "x"], "result": "{1}、{1}" },
+ { "source": "{2} {name} {0|a} {", "values": ["1"], "result": "{2} {name} {0|a} {" },
+ { "source": "{0|one|other}", "values": ["1.0"], "result": "other" },
+ { "source": "没有插入的内容 {0}", "values": [], "result": "没有插入的内容 {0}" }
+]

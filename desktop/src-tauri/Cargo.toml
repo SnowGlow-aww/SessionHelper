@@ -1,0 +1,105 @@
+[package]
+name = "sessions-helper"
+version = "0.1.0"
+description = "Sessions Helper：编程代理的会话、性能与用量看板（Windows 与 Linux）"
+license = "Apache-2.0"
+edition = "2021"
+# tauri-plugin-dialog 与 window-state 要求 1.94；CI 使用的版本写在工作流中
+rust-version = "1.94"
+publish = false
+default-run = "sessions-helper"
+
+[lib]
+name = "sessions_helper"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+# 用量核心。rusqlite 须与它同一版本：两份 libsqlite3-sys 会因 links = "sqlite3" 冲突
+usage-core = { path = "../../core" }
+rusqlite = "0.31"
+
+tauri = { version = "2.13.1", features = ["image-png"] }
+# 单实例必须最先注册；deep-link 供它转交通知中的链接
+tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-window-state = "2.5.1"
+
+serde = { version = "1.0.230", features = ["derive"] }
+# preserve_order 与核心库一致，否则由 Cargo 合并特性后同样会开启
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+tokio = { version = "1.55", features = ["rt-multi-thread", "net", "time", "sync", "macros", "io-util"] }
+chrono = "0.4.46"
+base64 = "0.23.1"
+uuid = { version = "1.29", features = ["v4"] }
+log = "0.4.35"
+ts-rs = "12.0.1"
+
+# 工具图标：读取各种图片，统一输出 PNG；矢量图标先转为位图。托盘图标用 tiny-skia 与 ab_glyph 绘制
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "ico"] }
+resvg = { version = "0.51.0", default-features = false }
+tiny-skia = "0.12.0"
+ab_glyph = "0.2.33"
+# 备份
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# 手机访问。加密一律用 ring：aws-lc-rs 在 Windows 上另需 C 与汇编的构建工具
+ring = { version = "0.17.14", features = ["std"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12", "logging"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+http-body-util = "0.1.5"
+mdns-sd = "0.23.1"
+# 与 mdns-sd 所用的版本一致
+if-addrs = "0.15"
+qrcode = { version = "0.15.0", default-features = false }
+# 汇率、价格目录与推送。win-system-proxy：没有环境变量时采用 Windows 的系统代理，与原版随系统的做法一致
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "win-system-proxy"] }
+
+[target.'cfg(windows)'.dependencies]
+# 只在 Windows 上开启 tauri 的 tray-icon，原因见其中的 Cargo.toml
+sessions-helper-tray = { path = "tray" }
+# 与 Tauri 所用的版本一致，窗口句柄与 COM 对象才能互相传递
+windows = { version = "0.62.2", features = [
+  "Data_Xml_Dom", "UI_Notifications", "UI_ViewManagement", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_WindowsFirewall", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Diagnostics_Debug",
+  "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_RestartManager",
+  "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+
+# 截图：WebView2 的 CapturePreview。版本须与 tauri 相同
+webview2-com = "0.39"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# 截图与面板定位要用到窗口的原生对象。版本须与 tauri 相同
+webkit2gtk = "3"
+gtk = "0.19"
+# 图标旁的文字（XAyatanaLabel）须开启 ayatana
+ksni = { version = "0.3.9", features = ["ayatana"] }
+# 与 ksni、single-instance、opener 共用 5.x；6.x 会另编译一份
+zbus = { version = "5.19", default-features = false, features = ["tokio"] }
+rustix = { version = "1.1.7", features = ["process", "fs", "time", "net"] }
+libloading = "0.9.1"
+nvml-wrapper = "0.13.0"
+
+[features]
+# 供集成测试启动真实进程；发布构建不含
+process-tests = []
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+# 核心库在边界处以 catch_unwind 接住 panic，不能用 abort；此项只认最外层工程
+panic = "unwind"
+
+[profile.dev]
+debug = "line-tables-only"

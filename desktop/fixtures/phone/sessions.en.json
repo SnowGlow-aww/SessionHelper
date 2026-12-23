@@ -1,0 +1,316 @@
+{
+  "agents" : 8,
+  "open" : 5,
+  "running" : 3,
+  "sessions" : [
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "commands" : 0,
+      "effort" : "xhigh",
+      "id" : "1",
+      "label" : "Running",
+      "look" : "color",
+      "model" : "Opus 5.6",
+      "name" : "Refactor sign-in flow",
+      "since" : 1797979821.4870629,
+      "state" : "busy",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : true,
+      "workflows" : [
+        {
+          "agents" : [
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "Review: session renewal",
+              "model" : "Opus 5.6",
+              "phase" : "Review",
+              "since" : 1797981981.4870629,
+              "title" : "Review: session renewal"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "depth" : 0,
+              "effort" : "xhigh",
+              "id" : "Review: permissions",
+              "model" : "Opus 5.6",
+              "phase" : "Review",
+              "since" : 1797981981.4870629,
+              "title" : "Review: permissions"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "Verify: token expiry",
+              "model" : "Haiku 5.5",
+              "phase" : "Verify",
+              "since" : 1797982521.4870629,
+              "title" : "Verify: token expiry"
+            },
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "depth" : 0,
+              "effort" : "high",
+              "id" : "Verify: concurrent sign-ins",
+              "model" : "Haiku 5.5",
+              "phase" : "Verify",
+              "since" : 1797982581.4870629,
+              "title" : "Verify: concurrent sign-ins"
+            }
+          ],
+          "failed" : 0,
+          "finished" : 6,
+          "id" : "w1",
+          "limited" : 0,
+          "name" : "auth-review",
+          "running" : 4,
+          "since" : 1797981441.4870629,
+          "uses" : [
+            {
+              "color" : [
+                "#ce8cb9",
+                "#d69cc3"
+              ],
+              "count" : 2,
+              "effort" : "high",
+              "model" : "Haiku 5.5"
+            },
+            {
+              "color" : [
+                "#a497ea",
+                "#b0a3f8"
+              ],
+              "count" : 2,
+              "effort" : "xhigh",
+              "model" : "Opus 5.6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "agents" : [
+        {
+          "color" : [
+            "#ce8cb9",
+            "#d69cc3"
+          ],
+          "depth" : 0,
+          "effort" : "high",
+          "id" : "Clean up legacy links",
+          "model" : "Haiku 5.5",
+          "since" : 1797981861.4870629,
+          "title" : "Clean up legacy links"
+        },
+        {
+          "color" : [
+            "#ce8cb9",
+            "#d69cc3"
+          ],
+          "depth" : 1,
+          "effort" : "high",
+          "id" : "Check redirect table",
+          "model" : "Haiku 5.5",
+          "since" : 1797982341.4870629,
+          "title" : "Check redirect table"
+        },
+        {
+          "color" : [
+            "#a497ea",
+            "#b0a3f8"
+          ],
+          "depth" : 0,
+          "effort" : "xhigh",
+          "id" : "Check code samples",
+          "model" : "Opus 5.6",
+          "quiet" : "13m",
+          "since" : 1797981141.4870629,
+          "title" : "Check code samples"
+        }
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#cd9a50",
+        "#daa75c"
+      ],
+      "commands" : 1,
+      "effort" : "medium",
+      "id" : "2",
+      "label" : "Background",
+      "look" : "color",
+      "model" : "Sonnet 5.6",
+      "name" : "Docs site redesign",
+      "since" : 1797982161.4870629,
+      "state" : "background",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#95a7ba",
+        "#a1b3c7"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "3",
+      "label" : "Needs attention",
+      "look" : "mono",
+      "model" : "GPT-5 Codex",
+      "name" : "Fix pagination edge case",
+      "reason" : "Permission",
+      "since" : 1797982581.4870629,
+      "state" : "waiting",
+      "tool" : "codex",
+      "toolName" : "Codex",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+        {
+          "color" : [
+            "#5fb7a4",
+            "#6cc4b1"
+          ],
+          "depth" : 0,
+          "effort" : "high",
+          "id" : "Collect contrast data",
+          "model" : "Gemini 4 Neon",
+          "since" : 1797982521.4870629,
+          "title" : "Collect contrast data"
+        }
+      ],
+      "cloud" : [
+
+      ],
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "4",
+      "label" : "Running",
+      "look" : "color",
+      "model" : "Gemini 4 Neon",
+      "name" : "Chart color palette",
+      "since" : 1797982461.4870629,
+      "state" : "busy",
+      "tool" : "agy",
+      "toolName" : "Antigravity",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    },
+    {
+      "agents" : [
+
+      ],
+      "cloud" : [
+        {
+          "label" : "Running",
+          "link" : "https://claude.ai/code/session_demo1",
+          "state" : "busy",
+          "title" : "Dependency upgrades Cloud 01"
+        },
+        {
+          "label" : "Idle",
+          "link" : "https://claude.ai/code/session_demo2",
+          "state" : "idle",
+          "title" : "Dependency upgrades Cloud 02"
+        }
+      ],
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "commands" : 0,
+      "effort" : "high",
+      "id" : "5",
+      "label" : "Idle",
+      "look" : "color",
+      "model" : "Opus 5.6",
+      "name" : "Dependency upgrades",
+      "since" : 1797978201.4870629,
+      "state" : "idle",
+      "tool" : "claude",
+      "toolName" : "Claude Code",
+      "ultracode" : false,
+      "workflows" : [
+
+      ]
+    }
+  ],
+  "uses" : [
+    {
+      "color" : [
+        "#ce8cb9",
+        "#d69cc3"
+      ],
+      "count" : 4,
+      "effort" : "high",
+      "model" : "Haiku 5.5"
+    },
+    {
+      "color" : [
+        "#a497ea",
+        "#b0a3f8"
+      ],
+      "count" : 3,
+      "effort" : "xhigh",
+      "model" : "Opus 5.6"
+    },
+    {
+      "color" : [
+        "#5fb7a4",
+        "#6cc4b1"
+      ],
+      "count" : 1,
+      "effort" : "high",
+      "model" : "Gemini 4 Neon"
+    }
+  ],
+  "waiting" : [
+    "Fix pagination edge case"
+  ],
+  "workflows" : 1
+}

@@ -1,0 +1,1799 @@
+{
+  "canChange" : true,
+  "sections" : [
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "System",
+                  "value" : "system"
+                },
+                {
+                  "title" : "简体中文",
+                  "value" : "zh-Hans"
+                },
+                {
+                  "title" : "English",
+                  "value" : "en"
+                }
+              ],
+              "path" : "appearance.language",
+              "title" : "Language",
+              "value" : "en"
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "System",
+                  "value" : "system"
+                },
+                {
+                  "title" : "Light",
+                  "value" : "light"
+                },
+                {
+                  "title" : "Dark",
+                  "value" : "dark"
+                }
+              ],
+              "path" : "appearance.mode",
+              "title" : "Mode",
+              "value" : "system"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "appearance.glass",
+              "title" : "Use Liquid Glass on the Mac",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "note" : "Lower values are more transparent; higher values make text clearer.",
+              "path" : "appearance.tint",
+              "step" : 5,
+              "title" : "Glass background tint",
+              "unit" : "%",
+              "value" : 45
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "theme",
+              "options" : [
+                {
+                  "dark" : {
+                    "accent" : "#d69cc3",
+                    "ground" : "#141119",
+                    "secondary" : "#b9b1c7",
+                    "surface" : "#26202d",
+                    "text" : "#f1edf7"
+                  },
+                  "light" : {
+                    "accent" : "#ce8cb9",
+                    "ground" : "#edf0f4",
+                    "secondary" : "#414954",
+                    "surface" : "#ffffff",
+                    "text" : "#14181f"
+                  },
+                  "title" : "Cool Gray",
+                  "value" : "cool"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#aaaab0",
+                    "ground" : "#161616",
+                    "secondary" : "#b6b6b6",
+                    "surface" : "#242424",
+                    "text" : "#f0f0f0"
+                  },
+                  "light" : {
+                    "accent" : "#6b6b70",
+                    "ground" : "#eeeeee",
+                    "secondary" : "#4e4e4e",
+                    "surface" : "#ffffff",
+                    "text" : "#1b1b1b"
+                  },
+                  "title" : "Graphite",
+                  "value" : "graphite"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#df995c",
+                    "ground" : "#1a1612",
+                    "secondary" : "#c4b8a7",
+                    "surface" : "#28221c",
+                    "text" : "#f4ede3"
+                  },
+                  "light" : {
+                    "accent" : "#c9824a",
+                    "ground" : "#f1ece3",
+                    "secondary" : "#574c3e",
+                    "surface" : "#fdfaf4",
+                    "text" : "#2a231a"
+                  },
+                  "title" : "Warm Paper",
+                  "value" : "paper"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#39d2c0",
+                    "ground" : "#0f1715",
+                    "secondary" : "#aac1ba",
+                    "surface" : "#1b2623",
+                    "text" : "#e9f5f1"
+                  },
+                  "light" : {
+                    "accent" : "#18bdad",
+                    "ground" : "#e9f1ee",
+                    "secondary" : "#3c4f49",
+                    "surface" : "#ffffff",
+                    "text" : "#12201c"
+                  },
+                  "title" : "Mint",
+                  "value" : "mint"
+                },
+                {
+                  "dark" : {
+                    "accent" : "#f4a6d8",
+                    "ground" : "#000000",
+                    "secondary" : "#e0e0e0",
+                    "surface" : "#0d0d0d",
+                    "text" : "#ffffff"
+                  },
+                  "light" : {
+                    "accent" : "#7a2f66",
+                    "ground" : "#ffffff",
+                    "secondary" : "#262626",
+                    "surface" : "#ffffff",
+                    "text" : "#000000"
+                  },
+                  "title" : "High Contrast",
+                  "value" : "contrast"
+                }
+              ],
+              "path" : "appearance.theme",
+              "title" : "Theme",
+              "value" : "cool"
+            },
+            {
+              "enabled" : true,
+              "fallback" : "#ce8cb9",
+              "kind" : "color",
+              "path" : "appearance.accent",
+              "title" : "Accent color",
+              "value" : null
+            }
+          ],
+          "note" : "The phone page uses the same theme as the Mac. Create and edit custom themes on the Mac.",
+          "title" : "Theme"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "color",
+              "options" : [
+                {
+                  "title" : "Desktop App Icon",
+                  "value" : "app"
+                },
+                {
+                  "title" : "Built-in Icon",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "Custom Image",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.claude",
+              "title" : "Claude Code",
+              "tool" : "claude",
+              "value" : "builtin"
+            },
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "mono",
+              "options" : [
+                {
+                  "title" : "App (Not Installed)",
+                  "value" : "app"
+                },
+                {
+                  "title" : "Built-in Icon",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "Custom Image",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.codex",
+              "title" : "Codex",
+              "tool" : "codex",
+              "value" : "builtin"
+            },
+            {
+              "enabled" : true,
+              "kind" : "icon",
+              "look" : "color",
+              "options" : [
+                {
+                  "title" : "Desktop App Icon",
+                  "value" : "app"
+                },
+                {
+                  "title" : "Built-in Icon",
+                  "value" : "builtin"
+                },
+                {
+                  "title" : "Custom Image",
+                  "value" : "custom"
+                }
+              ],
+              "path" : "appearance.icons.agy",
+              "title" : "Antigravity",
+              "tool" : "agy",
+              "value" : "builtin"
+            }
+          ],
+          "note" : null,
+          "title" : "Tool Icons"
+        }
+      ],
+      "id" : "appearance",
+      "summary" : "Cool Gray, System",
+      "title" : "Appearance"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "minimum" : 0,
+              "options" : [
+                {
+                  "title" : "Sessions needing attention",
+                  "value" : "waiting"
+                },
+                {
+                  "title" : "Running sessions",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "Running agents",
+                  "value" : "agents"
+                },
+                {
+                  "title" : "Running workflows",
+                  "value" : "workflows"
+                },
+                {
+                  "title" : "Session CPU usage",
+                  "value" : "cpu"
+                },
+                {
+                  "title" : "Session memory usage",
+                  "value" : "memory"
+                },
+                {
+                  "title" : "Session GPU usage",
+                  "value" : "gpu"
+                },
+                {
+                  "title" : "Today’s cost",
+                  "value" : "todayCost"
+                },
+                {
+                  "title" : "Today’s tokens",
+                  "value" : "todayTokens"
+                }
+              ],
+              "path" : "menuBar.items",
+              "title" : "Items",
+              "value" : [
+                "waiting",
+                "sessions",
+                "agents"
+              ]
+            }
+          ],
+          "note" : "“Sessions needing attention” appears only while a session is waiting for you.",
+          "title" : "Items and Order"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Icon and Value",
+                  "value" : "iconAndValue"
+                },
+                {
+                  "title" : "Value Only",
+                  "value" : "valueOnly"
+                }
+              ],
+              "path" : "menuBar.style",
+              "title" : "Style",
+              "value" : "iconAndValue"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "menuBar.hideZero",
+              "title" : "Hide items with a count of zero",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : null
+        }
+      ],
+      "id" : "menuBar",
+      "summary" : "3 items shown",
+      "title" : "Menu Bar"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "minimum" : 1,
+              "options" : [
+                {
+                  "title" : "Sessions",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "Performance",
+                  "value" : "performance"
+                },
+                {
+                  "title" : "Usage",
+                  "value" : "usage"
+                }
+              ],
+              "path" : "panel.pages",
+              "title" : "Pages",
+              "value" : [
+                "sessions",
+                "performance",
+                "usage"
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Last Viewed Page",
+                  "value" : ""
+                },
+                {
+                  "title" : "Sessions",
+                  "value" : "sessions"
+                },
+                {
+                  "title" : "Performance",
+                  "value" : "performance"
+                },
+                {
+                  "title" : "Usage",
+                  "value" : "usage"
+                }
+              ],
+              "path" : "panel.openingPage",
+              "title" : "Open panel to",
+              "value" : ""
+            }
+          ],
+          "note" : null,
+          "title" : "Pages and Order"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showToday",
+              "title" : "Show today’s usage next to the title",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Small",
+                  "value" : "small"
+                },
+                {
+                  "title" : "Standard",
+                  "value" : "standard"
+                },
+                {
+                  "title" : "Large",
+                  "value" : "large"
+                },
+                {
+                  "title" : "Extra Large",
+                  "value" : "huge"
+                }
+              ],
+              "path" : "panel.textSize",
+              "title" : "Text size",
+              "value" : "standard"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 26,
+              "min" : 11,
+              "path" : "panel.fonts.body",
+              "step" : 1,
+              "title" : "Body",
+              "unit" : "pt",
+              "value" : 15
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 24,
+              "min" : 10,
+              "path" : "panel.fonts.note",
+              "step" : 1,
+              "title" : "Labels and descriptions",
+              "unit" : "pt",
+              "value" : 13
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 40,
+              "min" : 13,
+              "path" : "panel.fonts.figure",
+              "step" : 1,
+              "title" : "Totals",
+              "unit" : "pt",
+              "value" : 20
+            }
+          ],
+          "note" : null,
+          "title" : "Text"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1200,
+              "min" : 420,
+              "path" : "panel.width",
+              "step" : 20,
+              "title" : "Panel width",
+              "unit" : "pt",
+              "value" : 560
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1600,
+              "min" : 240,
+              "path" : "panel.maximumHeight",
+              "step" : 40,
+              "title" : "Maximum list height",
+              "unit" : "pt",
+              "value" : 620
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 60,
+              "min" : 1,
+              "path" : "panel.refreshSeconds",
+              "step" : 1,
+              "title" : "Refresh sessions every",
+              "unit" : "sec",
+              "value" : 2
+            }
+          ],
+          "note" : null,
+          "title" : "Size and Refresh"
+        }
+      ],
+      "id" : "panel",
+      "summary" : "Standard text size, refreshes every 2 seconds",
+      "title" : "Panel"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Status",
+                  "value" : "state"
+                },
+                {
+                  "title" : "Name",
+                  "value" : "name"
+                },
+                {
+                  "title" : "Agent Count",
+                  "value" : "agents"
+                },
+                {
+                  "title" : "Recent Activity",
+                  "value" : "recent"
+                }
+              ],
+              "path" : "sessions.order",
+              "title" : "Sort by",
+              "value" : "state"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showIdle",
+              "title" : "Show idle sessions",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.expandWorkflows",
+              "title" : "Expand workflows by default",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.openOnClick",
+              "title" : "Open a session in its app when clicked",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "note" : "Flags an agent once it has produced no new output for this long.",
+              "path" : "sessions.quietMinutes",
+              "step" : 1,
+              "title" : "Flag agents with no new output for",
+              "unit" : "min",
+              "value" : 10,
+              "zero" : "Never"
+            }
+          ],
+          "note" : null,
+          "title" : "List"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showSummary",
+              "title" : "Agent totals",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showModel",
+              "title" : "Model",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showEffort",
+              "title" : "Effort",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showTime",
+              "title" : "Duration and status",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showTags",
+              "title" : "Ultracode and tool tags",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showCommands",
+              "title" : "Background command count",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "sessions.showCloud",
+              "title" : "Dispatched cloud sessions",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "Details Shown"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "One per line. Sessions whose names contain any of these aren’t shown or counted, and never send alerts.",
+              "path" : "sessions.hidden",
+              "title" : "Hidden sessions",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.claude",
+              "title" : "Claude Code",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.codex",
+              "title" : "Codex",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "tools.antigravity",
+              "title" : "Antigravity",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "Tools"
+        }
+      ],
+      "id" : "sessions",
+      "summary" : "Sort by Status",
+      "title" : "Sessions"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.question",
+              "title" : "When a session asks a question",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.permission",
+              "title" : "When a session requests permission",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 600,
+              "min" : 0,
+              "path" : "alerts.waitingDelay",
+              "step" : 1,
+              "title" : "Alert after waiting",
+              "unit" : "sec",
+              "value" : 2,
+              "zero" : "Immediately"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "path" : "alerts.repeatMinutes",
+              "step" : 1,
+              "title" : "Repeat until handled, every",
+              "unit" : "min",
+              "value" : 0,
+              "zero" : "Never"
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "System Default",
+                  "value" : "default"
+                },
+                {
+                  "title" : "None",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.waitingSound",
+              "title" : "Sound",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : "Needs Attention"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "The response, agents, and background commands have all finished. Services listening on a port don’t count.",
+              "path" : "alerts.finished",
+              "title" : "When a session finishes",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.finishedIgnoresCommands",
+              "title" : "Alert when the response ends, without waiting for background commands",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 0,
+              "path" : "alerts.minimumRunMinutes",
+              "step" : 1,
+              "title" : "Only if it ran for at least",
+              "unit" : "min",
+              "value" : 1,
+              "zero" : "No Limit"
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.workflowFinished",
+              "title" : "When a workflow finishes",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "Usually because a usage limit was reached.",
+              "path" : "alerts.limited",
+              "title" : "When an agent is stopped by a limit",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "The duration is set in Sessions settings, currently 10 minutes.",
+              "path" : "alerts.quiet",
+              "title" : "When an agent has no new output for a while",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "System Default",
+                  "value" : "default"
+                },
+                {
+                  "title" : "None",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.finishedSound",
+              "title" : "Sound",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : "Activity"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "System Default",
+                  "value" : "default"
+                },
+                {
+                  "title" : "None",
+                  "value" : ""
+                },
+                {
+                  "title" : "Basso",
+                  "value" : "Basso"
+                },
+                {
+                  "title" : "Blow",
+                  "value" : "Blow"
+                },
+                {
+                  "title" : "Bottle",
+                  "value" : "Bottle"
+                },
+                {
+                  "title" : "Frog",
+                  "value" : "Frog"
+                },
+                {
+                  "title" : "Funk",
+                  "value" : "Funk"
+                },
+                {
+                  "title" : "Glass",
+                  "value" : "Glass"
+                },
+                {
+                  "title" : "Hero",
+                  "value" : "Hero"
+                },
+                {
+                  "title" : "Morse",
+                  "value" : "Morse"
+                },
+                {
+                  "title" : "Ping",
+                  "value" : "Ping"
+                },
+                {
+                  "title" : "Pop",
+                  "value" : "Pop"
+                },
+                {
+                  "title" : "Purr",
+                  "value" : "Purr"
+                },
+                {
+                  "title" : "Sosumi",
+                  "value" : "Sosumi"
+                },
+                {
+                  "title" : "Submarine",
+                  "value" : "Submarine"
+                },
+                {
+                  "title" : "Tink",
+                  "value" : "Tink"
+                }
+              ],
+              "path" : "alerts.performanceSound",
+              "title" : "Sound for performance alerts and actions",
+              "value" : "default"
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.skipWhenFrontmost",
+              "title" : "Don’t alert while the session’s app is in front",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "alerts.quietHours",
+              "title" : "Quiet hours",
+              "value" : false
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "One per line. Sessions whose names contain any of these never send alerts.",
+              "path" : "alerts.muted",
+              "title" : "Muted sessions",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : "Do Not Disturb"
+        }
+      ],
+      "id" : "alerts",
+      "summary" : "Questions, Permissions, Finished, Limits",
+      "title" : "Alerts"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Pause Automatically",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Fully Automatic",
+                  "value" : "full"
+                }
+              ],
+              "path" : "watch.preset",
+              "title" : "Automatic actions",
+              "value" : "notify"
+            }
+          ],
+          "note" : "Changes the response for everything below; you can also adjust each one. Ending a process discards its unsaved results.",
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Ignore",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.leak",
+              "title" : "Response",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.leakMinutes",
+              "step" : 1,
+              "title" : "Observe for",
+              "unit" : "min",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 64,
+              "path" : "watch.leakGrowthMB",
+              "step" : 256,
+              "title" : "Grows by more than",
+              "unit" : "MB",
+              "value" : 1024
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1000,
+              "min" : 0,
+              "path" : "watch.leakGrowthPercent",
+              "step" : 10,
+              "title" : "And by more than",
+              "unit" : "%",
+              "value" : 50
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "note" : "Acts only when system memory is low, sessions exceed the combined limit, or memory is about to run out. When off, acts as soon as growth is detected.",
+              "path" : "watch.leakOnlyWhenTight",
+              "title" : "Act only when necessary",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "path" : "watch.leakExhaustMinutes",
+              "step" : 1,
+              "title" : "Necessary if memory would run out within",
+              "unit" : "min",
+              "value" : 15
+            }
+          ],
+          "note" : null,
+          "title" : "Continuous Memory Growth (Possible Leak)"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Ignore",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.leftover",
+              "title" : "Response",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "note" : "The parent process has exited, and the process uses almost no CPU or GPU. Services listening on a port are excluded.",
+              "path" : "watch.leftoverMinutes",
+              "step" : 1,
+              "title" : "Idle for more than",
+              "unit" : "min",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 16,
+              "path" : "watch.leftoverMB",
+              "step" : 256,
+              "title" : "Processes with the same name together exceed",
+              "unit" : "MB",
+              "value" : 1024
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "watch.leftoverOnlyWhenTight",
+              "title" : "Act only when memory is low or over the combined limit",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "Leftover Processes"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 2048,
+              "min" : 0,
+              "path" : "watch.totalLimitGB",
+              "step" : 1,
+              "title" : "All sessions combined",
+              "unit" : "GB",
+              "value" : 0,
+              "zero" : "No Limit"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 2048,
+              "min" : 0,
+              "path" : "watch.sessionLimitGB",
+              "step" : 1,
+              "title" : "Each session",
+              "unit" : "GB",
+              "value" : 0,
+              "zero" : "No Limit"
+            },
+            {
+              "enabled" : false,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.sessionLimit",
+              "title" : "When a session exceeds its limit",
+              "value" : "notify"
+            }
+          ],
+          "note" : "This Mac has 32 GB of memory. When the combined limit is exceeded, leftover processes and processes that keep growing are handled as set in the two sections above.",
+          "title" : "Memory Limits"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Ignore",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.shortage",
+              "title" : "Response",
+              "value" : "notify"
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 1048576,
+              "min" : 64,
+              "path" : "watch.criticalMinimumMB",
+              "step" : 512,
+              "title" : "Act only on processes using more than",
+              "unit" : "MB",
+              "value" : 4096
+            }
+          ],
+          "note" : null,
+          "title" : "Critical System Memory"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Ignore",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Lower Priority",
+                  "value" : "lowerPriority"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.cpu",
+              "title" : "Response",
+              "value" : "notify"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 10,
+              "path" : "watch.cpuPercent",
+              "step" : 5,
+              "title" : "Session’s share of all cores exceeds",
+              "unit" : "%",
+              "value" : 85
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.cpuMinutes",
+              "step" : 1,
+              "title" : "For at least",
+              "unit" : "min",
+              "value" : 5
+            }
+          ],
+          "note" : null,
+          "title" : "Sustained High CPU Usage"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Ignore",
+                  "value" : "ignore"
+                },
+                {
+                  "title" : "Alert Only",
+                  "value" : "notify"
+                },
+                {
+                  "title" : "Alert and Lower Priority",
+                  "value" : "lowerPriority"
+                },
+                {
+                  "title" : "Alert and Pause",
+                  "value" : "pause"
+                },
+                {
+                  "title" : "Alert and End Process",
+                  "value" : "terminate"
+                }
+              ],
+              "path" : "watch.gpu",
+              "title" : "Response",
+              "value" : "ignore"
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 10,
+              "path" : "watch.gpuPercent",
+              "step" : 5,
+              "title" : "Usage exceeds",
+              "unit" : "%",
+              "value" : 90
+            },
+            {
+              "enabled" : false,
+              "kind" : "number",
+              "max" : 240,
+              "min" : 1,
+              "path" : "watch.gpuMinutes",
+              "step" : 1,
+              "title" : "For at least",
+              "unit" : "min",
+              "value" : 10
+            }
+          ],
+          "note" : null,
+          "title" : "Sustained High GPU Usage"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 300,
+              "min" : 0,
+              "note" : "The process is paused during this time, and you can choose to resume it.",
+              "path" : "watch.graceSeconds",
+              "step" : 5,
+              "title" : "Wait before ending a process",
+              "unit" : "sec",
+              "value" : 10,
+              "zero" : "Immediately"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "path" : "watch.maximumPauses",
+              "step" : 1,
+              "title" : "Maximum pauses per half hour",
+              "unit" : "",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 100,
+              "min" : 0,
+              "path" : "watch.maximumTerminations",
+              "step" : 1,
+              "title" : "Maximum processes ended per half hour",
+              "unit" : "",
+              "value" : 5
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "One per line. Processes whose names contain any of these only trigger alerts; no action is taken.",
+              "path" : "watch.protectedProcesses",
+              "title" : "Excluded processes",
+              "value" : [
+
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "names",
+              "note" : "One per line. Sessions whose names contain any of these only trigger alerts; no action is taken.",
+              "path" : "watch.protectedSessions",
+              "title" : "Excluded sessions",
+              "value" : [
+
+              ]
+            }
+          ],
+          "note" : null,
+          "title" : "Limits and Exceptions"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 300,
+              "min" : 1,
+              "path" : "watch.sampleSeconds",
+              "step" : 1,
+              "title" : "Sampling interval",
+              "unit" : "sec",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 60,
+              "min" : 1,
+              "path" : "watch.openSampleSeconds",
+              "step" : 1,
+              "title" : "Sampling interval while Performance is open",
+              "unit" : "sec",
+              "value" : 1
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 10000,
+              "min" : 10,
+              "path" : "watch.logCount",
+              "step" : 10,
+              "title" : "Actions kept on the Performance page",
+              "unit" : "records",
+              "value" : 200
+            }
+          ],
+          "note" : null,
+          "title" : "Sampling and History"
+        }
+      ],
+      "id" : "watch",
+      "summary" : "Alert Only",
+      "title" : "Performance & Actions"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "usage.autoSync",
+              "title" : "Scan session logs automatically",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 3600,
+              "min" : 5,
+              "path" : "usage.refreshInterval",
+              "step" : 5,
+              "title" : "Scan interval while the usage window is open",
+              "unit" : "sec",
+              "value" : 60
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 1440,
+              "min" : 1,
+              "path" : "usage.backgroundMinutes",
+              "step" : 5,
+              "title" : "Scan interval at other times",
+              "unit" : "min",
+              "value" : 10
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 3650,
+              "min" : 1,
+              "note" : "Only daily totals are kept for older requests; cost and usage statistics aren’t affected. If you shorten this period, older details are deleted right away.",
+              "path" : "usage.retainDays",
+              "step" : 10,
+              "title" : "Keep request details for",
+              "unit" : "days",
+              "value" : 30
+            }
+          ],
+          "note" : null,
+          "title" : "Data Source"
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "USD · US Dollar",
+                  "value" : "USD"
+                },
+                {
+                  "title" : "CNY · Chinese Yuan",
+                  "value" : "CNY"
+                },
+                {
+                  "title" : "EUR · Euro",
+                  "value" : "EUR"
+                },
+                {
+                  "title" : "JPY · Japanese Yen",
+                  "value" : "JPY"
+                },
+                {
+                  "title" : "TWD · New Taiwan Dollar",
+                  "value" : "TWD"
+                },
+                {
+                  "title" : "TRY · Turkish Lira",
+                  "value" : "TRY"
+                },
+                {
+                  "title" : "KRW · South Korean Won",
+                  "value" : "KRW"
+                },
+                {
+                  "title" : "THB · Thai Baht",
+                  "value" : "THB"
+                }
+              ],
+              "path" : "usage.currency",
+              "title" : "Currency",
+              "value" : "USD"
+            },
+            {
+              "enabled" : false,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Automatic",
+                  "value" : "auto"
+                },
+                {
+                  "title" : "Manual",
+                  "value" : "manual"
+                }
+              ],
+              "path" : "usage.rateSource",
+              "title" : "Exchange rate source",
+              "value" : "manual"
+            },
+            {
+              "enabled" : true,
+              "kind" : "order",
+              "maximum" : 2,
+              "minimum" : 0,
+              "note" : "Shown next to the title of the menu bar panel. Choose up to 2, or none to hide it.",
+              "options" : [
+                {
+                  "title" : "Cost",
+                  "value" : "cost"
+                },
+                {
+                  "title" : "Tokens",
+                  "value" : "tokens"
+                },
+                {
+                  "title" : "Requests",
+                  "value" : "requests"
+                },
+                {
+                  "title" : "Cache Hit Rate",
+                  "value" : "hitRate"
+                }
+              ],
+              "path" : "usage.todayItems",
+              "title" : "Today’s usage in the panel",
+              "value" : [
+                "cost"
+              ]
+            },
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Bars",
+                  "value" : "bar"
+                },
+                {
+                  "title" : "Area",
+                  "value" : "area"
+                }
+              ],
+              "path" : "usage.trendChart",
+              "title" : "Chart style",
+              "value" : "bar"
+            }
+          ],
+          "note" : null,
+          "title" : "Display"
+        }
+      ],
+      "id" : "usage",
+      "summary" : "USD, details kept for 30 days",
+      "title" : "Usage"
+    },
+    {
+      "groups" : [
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "choice",
+              "options" : [
+                {
+                  "title" : "Off",
+                  "value" : "off"
+                },
+                {
+                  "title" : "Hourly",
+                  "value" : "hourly"
+                },
+                {
+                  "title" : "Daily",
+                  "value" : "daily"
+                },
+                {
+                  "title" : "Weekly",
+                  "value" : "weekly"
+                }
+              ],
+              "path" : "backups.schedule",
+              "title" : "Back up automatically",
+              "value" : "off"
+            },
+            {
+              "enabled" : true,
+              "kind" : "number",
+              "max" : 365,
+              "min" : 1,
+              "note" : "Older backups are deleted, but only those made on this Mac.",
+              "path" : "backups.keep",
+              "step" : 1,
+              "title" : "Keep the most recent",
+              "unit" : "backups",
+              "value" : 10
+            }
+          ],
+          "note" : null,
+          "title" : null
+        },
+        {
+          "items" : [
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.settings",
+              "title" : "Settings",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.usage",
+              "title" : "Usage data and model pricing",
+              "value" : true
+            },
+            {
+              "enabled" : true,
+              "kind" : "toggle",
+              "path" : "backups.history",
+              "title" : "Action history",
+              "value" : true
+            }
+          ],
+          "note" : null,
+          "title" : "What to Back Up"
+        }
+      ],
+      "id" : "backups",
+      "summary" : "Automatic backup is off",
+      "title" : "Backup"
+    }
+  ]
+}

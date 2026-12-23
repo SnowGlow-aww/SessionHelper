@@ -117,6 +117,8 @@ final class PhoneAccess: ObservableObject {
 
     // MARK: 地址
 
+    /// 手机页面与应答中对本机的称呼。英文连同冠词，可直接填入句中
+    nonisolated static var device: String { L("Mac", "设备") }
     /// 本机在局域网中的名称，例如 my-mac.local
     nonisolated static var host: String { ((SCDynamicStoreCopyLocalHostName(nil) as String?) ?? "localhost").lowercased() + ".local" }
     /// 正在使用的名称
@@ -206,10 +208,11 @@ final class PhoneAccess: ObservableObject {
         guard offering != .running, offering != .starting, let certificate else { return }
         let style = files["/app.css"], theme = data.theme(), choice = settings.value.appearance.language
         // 名称即证书在手机的信任设置中显示的，早先签发的与现在不同
-        func page(_ file: String) -> WebResponse? {
-            files[file].map { var page = $0; page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@name@", with: certificate.name).utf8); return page }
+        func page(_ file: String, _ language: Language) -> WebResponse? {
+            files[file].map { var page = $0; page.body = Data(String(decoding: page.body, as: UTF8.self).replacingOccurrences(of: "@name@", with: certificate.name)
+                .replacingOccurrences(of: "@device@", with: Language.$override.withValue(language) { Self.device }).utf8); return page }
         }
-        let pages = [Language.chinese: page("/certificate.html"), .english: page("/certificate.en.html")]
+        let pages = [Language.chinese: page("/certificate.html", .chinese), .english: page("/certificate.en.html", .english)]
         offering = .starting
         do {
             let helper = try WebServer(port: UInt16(clamping: port + 1), identity: nil, loopback: loopback) { request in
@@ -311,10 +314,11 @@ final class PhoneAccess: ObservableObject {
                 .replacingOccurrences(of: "lang=\"zh-Hans\"", with: "lang=\"\(Language.current.rawValue)\"").utf8)
             return page
         }
-        // 页面自身文字的译文；原文即为中文，不需要译文
+        // 页面自身文字的译文，与对本机的称呼；原文即为中文，不需要译文
         if request.path == "/strings.js" {
+            let name = String(decoding: (try? JSONEncoder().encode(Self.device)) ?? Data("\"\"".utf8), as: UTF8.self)
             let table = Language.current == .english ? files["/en.json"].map { String(decoding: $0.body, as: UTF8.self) } : nil
-            return .init(type: "text/javascript", headers: ["Cache-Control": "no-cache"], body: Data("window.STRINGS = \(table ?? "{}");\n".utf8))
+            return .init(type: "text/javascript", headers: ["Cache-Control": "no-cache"], body: Data("window.DEVICE = \(name);\nwindow.STRINGS = \(table ?? "{}");\n".utf8))
         }
         if request.path == "/en.json" { return .problem(404, "") }
         return files[request.path] ?? .problem(404, L("没有此页面"))
@@ -408,7 +412,7 @@ final class PhoneAccess: ObservableObject {
     }
 
     private func startPairing(_ body: [String: Any]) -> WebResponse {
-        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 Mac 上重新添加")) }
+        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 \(Self.device) 上重新添加")) }
         return .json([
             "challenge": challenge(.register).base64URL,
             "rp": ["id": host, "name": "Sessions Helper"],
@@ -421,7 +425,7 @@ final class PhoneAccess: ObservableObject {
     }
 
     private func finishPairing(_ body: [String: Any], _ request: WebRequest) -> WebResponse {
-        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 Mac 上重新添加")) }
+        guard accepts(body) else { return .problem(403, L("二维码已失效，请在 \(Self.device) 上重新添加")) }
         guard let clientData = data(body, "clientData"), let attestation = data(body, "attestation") else { return .problem(400, Passkeys.Problem.malformed.localizedDescription) }
         do {
             let credential = try Passkeys.register(clientData: clientData, attestation: attestation, challenge: take(clientData, .register), origin: address, host: host)
@@ -453,7 +457,7 @@ final class PhoneAccess: ObservableObject {
         }
         do {
             let challenge = try take(clientData, .login)
-            guard let index = record.devices.firstIndex(where: { $0.credential.id == id && $0.host == host }) else { return .problem(401, L("此通行密钥未登记或已移除，请在 Mac 上重新添加")) }
+            guard let index = record.devices.firstIndex(where: { $0.credential.id == id && $0.host == host }) else { return .problem(401, L("此通行密钥未登记或已移除，请在 \(Self.device) 上重新添加")) }
             record.devices[index].credential.counter = try Passkeys.verify(record.devices[index].credential, clientData: clientData, authenticatorData: authenticator, signature: signature,
                                                                            challenge: challenge, origin: address, host: host)
             record.devices[index].lastUsed = Date()

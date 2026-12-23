@@ -4,7 +4,7 @@
 //!
 //! Aggregates proxy_request_logs into daily rollups and prunes old detail rows.
 
-use crate::database::{lock_conn, Database};
+use crate::database::{lock_conn, refresh_time_zone, Database};
 use crate::error::AppError;
 use crate::services::sql_helpers::{fresh_input_sql, INPUT_TOKEN_SEMANTICS_FRESH};
 use crate::services::usage_stats::effective_usage_log_filter;
@@ -69,6 +69,7 @@ impl Database {
         if now.timestamp() - cutoff < 3600 {
             cutoff = compute_local_midnight_cutoff(now, retain_days + 1)?;
         }
+        refresh_time_zone();
         let conn = lock_conn!(self.conn);
 
         // Check if there are any rows to process
