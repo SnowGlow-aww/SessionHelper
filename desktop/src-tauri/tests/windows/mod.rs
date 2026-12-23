@@ -104,7 +104,11 @@ impl Drop for Fake {
 }
 
 fn start(role: &str, edit: impl FnOnce(&mut Command)) -> Fake {
-    let mut command = Command::new(std::env::current_exe().unwrap());
+    start_from(&std::env::current_exe().unwrap(), role, edit)
+}
+
+fn start_from(program: &Path, role: &str, edit: impl FnOnce(&mut Command)) -> Fake {
+    let mut command = Command::new(program);
     command.args(["windows::helper", "--exact", "--ignored", "--nocapture"]).env(ROLE, role).stdin(Stdio::piped()).stdout(Stdio::piped());
     edit(&mut command);
     let mut process = command.spawn().unwrap();
@@ -371,6 +375,22 @@ fn ended_and_lowered() {
 }
 
 /// Claude Code 的记录有两种写法；其中 .NET 的一种由 PowerShell 得出，以实际的结果核对
+/// 更新后的版本没有起来时，结束以原处的程序运行的，才能换回；在别处的同名程序不触动
+#[test]
+fn programs_are_ended_by_their_place() {
+    let folders = [Temporary::new(), Temporary::new()];
+    let programs = folders.each_ref().map(|folder| folder.0.join("sessions-helper-part.exe"));
+    let [mut here, mut there] = programs.each_ref().map(|program| {
+        std::fs::copy(std::env::current_exe().unwrap(), program).unwrap();
+        start_from(program, "wait", |_| {})
+    });
+    assert!(std::fs::write(&programs[0], "").is_err(), "运行中的不能改写");
+    windows::processes::end(&programs[0]);
+    eventually("没有结束", || here.process.try_wait().unwrap().is_some());
+    eventually("仍不能改写", || std::fs::write(&programs[0], "").is_ok());
+    assert!(there.process.try_wait().unwrap().is_none());
+}
+
 #[test]
 fn records_match_their_process() {
     let (system, fake) = (system(), start("wait", |_| {}));

@@ -139,6 +139,18 @@ pub fn show(handle: &AppHandle, label: &str) {
     }
 }
 
+/// 以最小化显示主窗口，不取得焦点。在 X11 上须先设定再显示，在 Wayland 上显示之后才能设定
+pub fn tuck(handle: &AppHandle) {
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    if let Some(window) = handle.get_webview_window(MAIN) {
+        let _ = window.minimize();
+        let _ = window.show();
+        let _ = window.minimize();
+    }
+}
+
 pub fn hide(handle: &AppHandle, label: &str) {
     if let Some(window) = handle.get_webview_window(label) {
         let _ = window.hide();

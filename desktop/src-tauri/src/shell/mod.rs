@@ -18,6 +18,7 @@ use crate::files;
 use crate::sys::{Area, ShellEvent, System};
 use crate::t;
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Window, WindowEvent};
@@ -71,6 +72,8 @@ pub struct Shell {
     quiet: bool,
     /// 截图时页面地址中的参数。此时窗口须显示，网页引擎才会绘制
     shot: Mutex<Option<String>>,
+    /// 正在建立的主窗口以最小化显示，不取得焦点
+    minimized: AtomicBool,
 }
 
 impl Shell {
@@ -90,6 +93,7 @@ impl Shell {
             gpu: OnceLock::new(),
             quiet: demo,
             shot: Mutex::default(),
+            minimized: AtomicBool::new(false),
         })
     }
 
@@ -112,9 +116,18 @@ impl Shell {
         self.panel.watch()
     }
 
-    /// 开着面板或主窗口；最小化的主窗口也在内
+    /// 开着面板或主窗口
     pub fn occupied(&self) -> bool {
-        self.panel.get().visible || self.with(|handle| handle.get_webview_window(MAIN).is_some()).unwrap_or(*self.main.borrow())
+        self.panel.get().visible || engaged(self.info.get().abilities.tray, self.has_main(), *self.main.borrow())
+    }
+
+    /// 没有托盘而主窗口已最小化：这是仅有的入口，自动更新之后须保留
+    pub fn lingers(&self) -> bool {
+        self.info.get().abilities.tray == TrayKind::None && self.has_main()
+    }
+
+    fn has_main(&self) -> bool {
+        self.with(|handle| handle.get_webview_window(MAIN).is_some()).unwrap_or(*self.main.borrow())
     }
 
     /// 尚未建立 Tauri 应用时（测试）没有
@@ -175,7 +188,14 @@ impl Shell {
         self.bring_main(app);
     }
 
+    /// 自动更新之后，恢复先前已最小化的主窗口
+    pub fn linger(&self, app: &App) {
+        self.summon(app);
+        self.minimized.store(true, Ordering::Release);
+    }
+
     fn bring_main(&self, app: &App) {
+        self.minimized.store(false, Ordering::Release);
         let app = app.clone();
         self.with(|handle| {
             let handle = handle.clone();
@@ -347,6 +367,8 @@ impl Shell {
                 #[cfg(debug_assertions)]
                 self.with(|handle| windows::describe(handle, label));
             }
+        } else if label == MAIN && self.minimized.swap(false, Ordering::AcqRel) {
+            self.with(windows::tuck);
         } else if label == MAIN {
             self.with(|handle| windows::show(handle, MAIN));
             self.main.send_replace(true);
@@ -390,8 +412,12 @@ impl Shell {
                 self.introduce(app);
             }
             (MAIN, WindowEvent::Focused(true) | WindowEvent::Resized(_)) if self.ready.borrow().iter().any(|label| label == MAIN) => {
-                let shown = !window.is_minimized().unwrap_or(false);
-                self.main.send_if_modified(|main| std::mem::replace(main, shown) != shown);
+                let (minimized, focused) = (window.is_minimized().unwrap_or(false), matches!(event, WindowEvent::Focused(_)));
+                let tray = self.info.get().abilities.tray;
+                self.main.send_if_modified(|main| {
+                    let shown = shown(tray, *main, minimized, focused);
+                    std::mem::replace(main, shown) != shown
+                });
             }
             (_, WindowEvent::ThemeChanged(_)) => {
                 let (handle, theme) = (window.app_handle().clone(), app.themes.state().borrow().clone());
@@ -450,6 +476,7 @@ impl Shell {
                     tauri::async_runtime::spawn_blocking(move || app.monitor.act(action, &keys, &session, &process));
                 }
                 Some(Meaning::Performance) => self.open_panel(app, None, Some(PanelPage::Performance)),
+                Some(Meaning::Page(page)) => self.open_main(app, Some(page), None),
                 None => self.summon(app),
             },
             ShellEvent::Changed => {
@@ -523,6 +550,16 @@ impl Shell {
     }
 }
 
+/// 主窗口是否正在使用。有托盘时，最小化的也算：更新之后不会恢复。没有托盘时关闭窗口只是最小化，因此只看是否可见，否则永远等不到空闲
+fn engaged(tray: TrayKind, exists: bool, visible: bool) -> bool {
+    if tray == TrayKind::None { visible } else { exists }
+}
+
+/// 取得焦点或改变大小之后，主窗口是否可见。Wayland 上无从得知窗口已最小化，因此没有托盘、关闭只是最小化时，单是大小改变不算作重新打开
+fn shown(tray: TrayKind, before: bool, minimized: bool, focused: bool) -> bool {
+    !minimized && (before || focused || tray != TrayKind::None)
+}
+
 /// 第二次启动时转来的参数。开机启动的不打开窗口；通知中的链接由 deep-link 处理
 pub fn started_again(arguments: &[String]) -> Option<ShellEvent> {
     let ignored = |argument: &String| argument == "--background" || cli::is_link(argument);
@@ -567,6 +604,16 @@ fn has_desktop_app() -> bool {
 mod tests {
     use super::*;
     use crate::sys::demo::Machine;
+
+    /// 没有托盘时，最小化的主窗口不妨碍自动更新：它只在退出时才会关闭
+    #[test]
+    fn a_window_kept_minimised_is_not_in_use() {
+        assert!(engaged(TrayKind::Click, true, true) && engaged(TrayKind::Click, true, false) && !engaged(TrayKind::Menu, false, false));
+        assert!(engaged(TrayKind::None, true, true) && !engaged(TrayKind::None, true, false));
+        // 最小化之后随即而来的大小改变，不使它又算作可见
+        assert!(!shown(TrayKind::None, false, false, false) && shown(TrayKind::None, false, false, true) && shown(TrayKind::None, true, false, false));
+        assert!(shown(TrayKind::Click, false, false, false) && !shown(TrayKind::Click, true, true, true));
+    }
 
     #[test]
     fn only_tokens_are_read_from_links() {

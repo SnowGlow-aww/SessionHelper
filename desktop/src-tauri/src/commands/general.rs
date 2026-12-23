@@ -2,6 +2,7 @@ use super::blocking;
 use crate::context::{App, Reply};
 use crate::contract::*;
 use crate::t;
+use crate::updates::record::Problem;
 use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -71,6 +72,10 @@ fn enable(handle: &AppHandle) -> Result<(), String> {
 pub async fn login_item_set(app: State<'_, App>, handle: AppHandle, enabled: bool) -> Reply<LoginItemState> {
     if app.demo {
         return Ok(LoginItemState { enabled, message: None });
+    }
+    // 登记的会是本进程所在的位置，而留下的一份在重新安装之后即删去
+    if enabled && app.updates.aside() {
+        return Ok(LoginItemState { enabled: false, message: Some(t!("设置失败：{0}", Problem::Stranded.text())) });
     }
     blocking(move || {
         match if enabled { enable(&handle) } else { handle.autolaunch().disable().map_err(|error| error.to_string()) } {

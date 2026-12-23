@@ -18,6 +18,8 @@ pub enum Problem {
     Feed,
     Proof,
     Address,
+    /// 已收到一部分而没有收完
+    Interrupted,
     /// 大小或 SHA-256 与清单不符
     Package,
     Contents,
@@ -31,6 +33,8 @@ pub enum Problem {
     Installer,
     /// 新版本没有正常启动
     Launch,
+    /// 同上，而原来的程序也没有能换回，暂以留下的一份运行
+    Stranded,
     Busy,
     /// 下载期间有进程被暂停，须重新确认
     Paused,
@@ -43,6 +47,7 @@ impl Problem {
             Problem::Feed => t!("更新信息无法识别"),
             Problem::Proof => t!("更新信息未通过核对"),
             Problem::Address => t!("更新的地址不受信任"),
+            Problem::Interrupted => t!("下载中断"),
             Problem::Package => t!("下载的文件与更新信息不符"),
             Problem::Contents => t!("安装包的内容不正确"),
             Problem::Signature => t!("安装包的签名不正确"),
@@ -51,12 +56,13 @@ impl Problem {
             Problem::Denied => t!("没有取得管理员权限，或安装工具出错"),
             Problem::Installer => t!("安装程序没有完成，仍为原来的版本"),
             Problem::Launch => t!("新版本未能启动，已恢复原来的版本"),
+            Problem::Stranded => t!("新版本未能启动，暂以原来的版本运行，请到下载页重新安装"),
             Problem::Busy => t!("正在备份或处理数据，请稍后再试"),
             Problem::Paused => t!("现有已暂停的进程，请再次点按“立即更新”"),
         }
     }
 
-    /// 与安装包本身无关，稍后即可再试，不计入次数
+    /// 与安装包本身无关，稍后即可再试，不计入次数。下载中断的须计入：否则网络每次都在途中断开时，会不停地从头下载
     pub fn passes(self) -> bool {
         matches!(self, Problem::Network | Problem::Busy | Problem::Paused)
     }
@@ -85,12 +91,27 @@ pub struct Installed {
     pub changes: Changes,
 }
 
+/// 检查得知的新版本。重新启动之后据此显示，安装之前仍须重新取得清单
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Found {
+    pub version: String,
+    /// 首次得知的时刻
+    pub at: Millis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Millis>,
+    #[serde(default)]
+    pub changes: Changes,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Record {
     /// 上次检查成功的时刻
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last: Option<Millis>,
+    /// 上次检查所得，没有更高的版本时为空
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub found: Option<Found>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<Pending>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -104,6 +125,9 @@ pub struct Record {
     /// 已提醒过的版本
     #[serde(skip_serializing_if = "Option::is_none")]
     pub announced: Option<String>,
+    /// 已提醒过须到下载页取得的版本
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directed: Option<String>,
 }
 
 impl Record {
@@ -120,11 +144,13 @@ impl Record {
         }
         Some(Record {
             last: item(&file, "last"),
+            found: item(&file, "found"),
             pending: item(&file, "pending"),
             failure: item(&file, "failure"),
             installed: item(&file, "installed"),
             updated: item(&file, "updated"),
             announced: item(&file, "announced"),
+            directed: item(&file, "directed"),
         })
     }
 

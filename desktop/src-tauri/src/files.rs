@@ -61,7 +61,7 @@ pub fn replace(path: &Path, data: &[u8]) -> std::io::Result<()> {
 }
 
 /// Windows 上目标正被杀毒或同步软件读取时会短暂失败，因此稍候再试
-fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     for wait in [20, 80, 200] {
         match fs::rename(from, to) {
             Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => std::thread::sleep(Duration::from_millis(wait)),

@@ -1050,6 +1050,8 @@ wire! {
         /// 手动检查或安装失败的原因；再次检查时清除
         pub problem: Option<String>,
         pub available: Option<UpdateNotes>,
+        /// available 已经装好，重新启动后生效（.deb）
+        pub ready: bool,
         /// 由更新换上现在这一版时，这一版的更新内容
         pub installed: Option<UpdateNotes>,
     }

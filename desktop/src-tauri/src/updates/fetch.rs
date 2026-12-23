@@ -7,8 +7,8 @@ use std::time::Duration;
 use tauri::Url;
 use ureq::ResponseExt;
 
-/// 写入 to，至多 limit 字节，边收边限制；each 得到已收到的字节数。会阻塞
-pub fn get(source: &Source, url: &Url, limit: u64, total: Duration, to: &mut impl Write, mut each: impl FnMut(u64)) -> Result<(), Problem> {
+/// 写入 to，至多 limit 字节，边收边限制；each 得到已收到的字节数，返回假即作罢。会阻塞
+pub fn get(source: &Source, url: &Url, limit: u64, total: Duration, to: &mut impl Write, mut each: impl FnMut(u64) -> bool) -> Result<(), Problem> {
     if !source.trusts(url) {
         return Err(Problem::Address);
     }
@@ -42,7 +42,7 @@ pub fn get(source: &Source, url: &Url, limit: u64, total: Duration, to: &mut imp
     loop {
         let count = reader.read(&mut buffer).map_err(|error| {
             log::info!("{}: {error}", url.path());
-            Problem::Network
+            if received > 0 { Problem::Interrupted } else { Problem::Network }
         })?;
         if count == 0 {
             return Ok(());
@@ -52,6 +52,8 @@ pub fn get(source: &Source, url: &Url, limit: u64, total: Duration, to: &mut imp
             return Err(Problem::Package);
         }
         to.write_all(&buffer[..count]).map_err(|_| Problem::Disk)?;
-        each(received);
+        if !each(received) {
+            return Err(Problem::Busy);
+        }
     }
 }

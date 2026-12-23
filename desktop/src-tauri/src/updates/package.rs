@@ -1,9 +1,11 @@
-//! 安装包的种类，与经由插件的安装。插件只用于核对 minisign 签名、替换程序与启动安装程序，不联网。
+//! 安装包的种类，与各自的安装。插件用于核对 minisign 签名、启动 Windows 的安装程序与 `dpkg`，不联网；AppImage 由 [`place`] 替换。
 
 use super::manifest::{Offer, Source};
 use super::record::Problem;
 use crate::contract::UpdateWay;
 use serde_json::json;
+use std::fs;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::utils::config::BundleType;
@@ -149,13 +151,101 @@ pub fn prepare<R: Runtime>(handle: &AppHandle<R>, source: &Source, kind: Kind, o
 }
 
 pub fn problem(error: Error) -> Problem {
-    log::warn!("{error}");
+    log::warn!("{}", describe(&error));
     match error {
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) | Error::MissingSignedVersion | Error::SignedVersionMismatch { .. } => Problem::Signature,
         Error::AuthenticationFailed | Error::DebInstallFailed | Error::PackageInstallFailed => Problem::Denied,
         Error::InvalidUpdaterFormat | Error::BinaryNotFoundInArchive | Error::Semver(_) | Error::Serialization(_) => Problem::Contents,
         Error::TempDirNotFound => Problem::Disk,
+        Error::Io(error) => denied(&error),
         _ => Problem::Place,
+    }
+}
+
+/// 写入日志的原因。插件给出的可能含有临时文件夹的位置，其中有用户名，因此只写种类与系统的编号
+fn describe(error: &Error) -> String {
+    match error {
+        Error::Io(error) => format!("{:?} {}", error.kind(), error.raw_os_error().map(|code| code.to_string()).unwrap_or_default()).trim_end().into(),
+        Error::PreviousAppNotRestored(_) => "PreviousAppNotRestored".into(),
+        error => error.to_string(),
+    }
+}
+
+/// 不能写入的原因：磁盘已满等，或不允许
+pub fn denied(error: &std::io::Error) -> Problem {
+    if matches!(error.kind(), ErrorKind::StorageFull | ErrorKind::QuotaExceeded | ErrorKind::FileTooLarge) { Problem::Disk } else { Problem::Place }
+}
+
+fn beside(program: &Path, suffix: &str) -> PathBuf {
+    let mut name = program.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    program.with_file_name(name)
+}
+
+/// 换入程序，权限与原来的相同。先写在旁边并落盘，再改名，因此无论在哪一步中断或断电，原处总有完整的一份，或旧或新。
+/// ready 在改名之前询问，为假时作罢；返回是否已换入
+pub fn place(program: &Path, from: &mut impl Read, ready: impl FnOnce() -> bool) -> std::io::Result<bool> {
+    let partial = beside(program, ".partial");
+    let _ = fs::remove_file(&partial);
+    let placed = write(program, &partial, from).and_then(|()| if ready() { exchange(&partial, program).map(|()| true) } else { Ok(false) });
+    if !matches!(placed, Ok(true)) {
+        let _ = fs::remove_file(&partial);
+    }
+    placed
+}
+
+fn write(program: &Path, partial: &Path, from: &mut impl Read) -> std::io::Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o700);
+    let mut file = options.open(partial)?;
+    std::io::copy(from, &mut file)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(program).map_or(0o755, |about| about.permissions().mode());
+        file.set_permissions(fs::Permissions::from_mode(mode & 0o777 | 0o500))?;
+    }
+    let _ = program;
+    file.sync_all()
+}
+
+fn exchange(partial: &Path, program: &Path) -> std::io::Result<()> {
+    // Windows 上正在运行的程序可以改名，不能覆盖
+    crate::files::rename(partial, program).or_else(|error| if cfg!(windows) { step_aside(partial, program) } else { Err(error) })?;
+    // 改名同样须落盘
+    #[cfg(unix)]
+    if let Some(folder) = program.parent() {
+        let _ = fs::File::open(folder).and_then(|folder| folder.sync_all());
+    }
+    Ok(())
+}
+
+fn step_aside(partial: &Path, program: &Path) -> std::io::Result<()> {
+    let old = beside(program, ".old");
+    let _ = fs::remove_file(&old);
+    fs::rename(program, &old)?;
+    fs::rename(partial, program).inspect_err(|_| drop(fs::rename(&old, program)))?;
+    let _ = fs::remove_file(&old);
+    Ok(())
+}
+
+/// 删去更新中断或替换之后留下的文件
+pub fn sweep(kind: Option<Kind>) {
+    if let Some(program) = kind.and_then(Kind::program) {
+        for suffix in [".partial", ".old"] {
+            let _ = fs::remove_file(beside(&program, suffix));
+        }
+    }
+    // 插件把安装程序写入系统的临时文件夹，启动之后本进程随即退出，没有机会删除
+    if cfg!(windows) {
+        for entry in fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("Sessions Helper-") && name.contains("-updater-") {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
     }
 }
 
@@ -207,6 +297,62 @@ mod tests {
         assert_eq!(check(&source, &Offer { version: "99.0.1".into(), ..offer.clone() }, b"MZ setup"), Err(Problem::Signature), "旧的安装包冒充新版本");
         assert_eq!(check(&source, &Offer { signature: UNBOUND.into(), ..offer.clone() }, b"MZ setup"), Err(Problem::Signature), "没有写明版本");
         assert_eq!(check(&source, &Offer { version: "0.0.1".into(), ..offer }, b"MZ setup"), Err(Problem::Contents), "插件同样只接受更高的版本");
+    }
+
+    fn folder() -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("sessions-helper-package-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&folder).unwrap();
+        folder
+    }
+
+    /// 改名之前原处是完整的旧文件，之后是完整的新文件；没有只写了一半的时候
+    #[test]
+    fn programs_are_replaced_whole() {
+        let folder = folder();
+        let (program, partial) = (folder.join("应用.AppImage"), folder.join("应用.AppImage.partial"));
+        fs::write(&program, "旧").unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        // 上次中断时留下的
+        fs::write(&partial, "一半").unwrap();
+        let read = |path: &Path| fs::read_to_string(path).unwrap();
+        let placed = place(&program, &mut "新的内容".as_bytes(), || {
+            assert_eq!((read(&program), read(&partial)), ("旧".into(), "新的内容".into()));
+            false
+        });
+        assert_eq!((placed.unwrap(), read(&program), partial.exists()), (false, "旧".into(), false));
+        assert!(place(&program, &mut "新的内容".as_bytes(), || true).unwrap());
+        assert_eq!((read(&program), fs::read_dir(&folder).unwrap().count()), ("新的内容".into(), 1));
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&program).unwrap().permissions()) & 0o777, 0o755);
+
+        // 读取中途失败的，原处不变
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(ErrorKind::StorageFull.into())
+            }
+        }
+        assert_eq!(place(&program, &mut "一".as_bytes().chain(Broken), || true).map_err(|error| denied(&error)), Err(Problem::Disk));
+        assert_eq!((read(&program), partial.exists()), ("新的内容".into(), false));
+
+        // Windows 上程序仍在运行、不能覆盖时的途径
+        fs::write(&partial, "再新").unwrap();
+        step_aside(&partial, &program).unwrap();
+        assert_eq!((read(&program), fs::read_dir(&folder).unwrap().count()), ("再新".into(), 1));
+        assert!(step_aside(&partial, &program).is_err());
+        assert_eq!(read(&program), "再新", "没有换入的，放回原来的");
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// 日志供用户附在问题报告中，不可含有个人的位置
+    #[test]
+    fn reasons_carry_no_paths() {
+        let given = std::io::Error::new(ErrorKind::NotFound, r#"No such file or directory (os error 2) at path "C:\Users\zhangsan\AppData\Local\Temp\Sessions Helper-0.2.1-updater-MsSDWX""#);
+        assert_eq!(describe(&Error::Io(given)), "NotFound");
+        assert_eq!(describe(&Error::Io(std::io::Error::from_raw_os_error(2))), "NotFound 2");
+        assert!(!describe(&Error::PreviousAppNotRestored("/home/zhangsan/app".into())).contains("zhangsan"));
+        assert_eq!(problem(Error::Io(ErrorKind::StorageFull.into())), Problem::Disk);
     }
 
     /// 从源码运行的没有安装方式，只到下载页取得

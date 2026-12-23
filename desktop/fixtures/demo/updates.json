@@ -5,6 +5,7 @@
   "phase" : "idle",
   "problem" : null,
   "progress" : 0,
+  "ready" : false,
   "version" : "0.2.0",
   "way" : "quiet"
 }

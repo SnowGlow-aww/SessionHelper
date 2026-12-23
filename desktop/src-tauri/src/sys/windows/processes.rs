@@ -6,7 +6,7 @@ use super::{gpu, holders, rules, table};
 use crate::contract::ProcessKey;
 use crate::sys::{ProcessInfo, Processes, Read};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use windows::core::{link, BOOL, PCWSTR, PWSTR};
@@ -15,7 +15,9 @@ use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE
 use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
-use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_VM_READ};
+use windows::Win32::System::Threading::{
+    QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, PROCESS_VM_READ,
+};
 use windows::Win32::UI::Shell::CommandLineToArgvW;
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE};
 
@@ -263,6 +265,23 @@ pub fn image(process: &Handle) -> Option<String> {
     // SAFETY: 句柄有效；缓冲区可写，长度（字符）如实给出，成功后改为实际的长度
     unsafe { QueryFullProcessImageNameW(process.raw(), PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut length) }.ok()?;
     Some(String::from_utf16_lossy(buffer.get(..length as usize)?))
+}
+
+/// 结束以此程序运行的全部进程，本进程除外：更新后的版本没有起来时，换回原来的程序之前调用
+pub fn end(program: &Path) {
+    // 路径的写法可能不同，如短的 8.3 名称，因此都换为完整的再比较。在别处的同名程序不触动
+    let Ok(program) = std::fs::canonicalize(program) else { return };
+    let name = program.file_name().unwrap_or_default().to_string_lossy();
+    for entry in entries().iter().filter(|entry| entry.key.pid != std::process::id() && entry.name.eq_ignore_ascii_case(&name)) {
+        let Ok(process) = open_pid(entry.key.pid, PROCESS_TERMINATE | PROCESS_SYNCHRONIZE) else { continue };
+        if image(&process).and_then(|image| std::fs::canonicalize(image).ok()).is_some_and(|image| image == program) {
+            // SAFETY: 句柄有效，具有结束与等待的权限。退出之后，其程序文件才可以替换
+            unsafe {
+                let _ = TerminateProcess(process.raw(), 1);
+                WaitForSingleObject(process.raw(), 5000);
+            }
+        }
+    }
 }
 
 /// 表的开头为行数，其后各行长 row 字节，进程号在行内 pid 处

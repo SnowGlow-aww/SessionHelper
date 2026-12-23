@@ -149,7 +149,10 @@ pub fn run() {
                 (App::demo(sys::connect(&handle, events.clone(), true)), None)
             } else {
                 let resolver = tauri.path();
-                let paths = Paths { data: resolver.app_local_data_dir()?.join("data"), phone: files::phone_pages(resolver.resource_dir().ok()), home: resolver.home_dir()? };
+                let data = resolver.app_local_data_dir()?.join("data");
+                // 更新后换不回原处、暂以留下的一份运行时，随附的内容也在那里
+                let resources = updates::resources(&data).or_else(|| resolver.resource_dir().ok());
+                let paths = Paths { data, phone: files::phone_pages(resources), home: resolver.home_dir()? };
                 // 单实例插件在没有 D-Bus 时不起作用。恢复备份后重新启动时，须等先前的进程放开数据文件夹
                 let Some(lock) = shell::instance::acquire(&paths.data, Duration::from_secs(10)) else { std::process::exit(0) };
                 (App::start(sys::connect(&handle, events.clone(), false), paths), Some(lock))
@@ -162,6 +165,8 @@ pub fn run() {
                 app.shell.open_all(&app);
             } else if !options.background || backup::restore::outcome().is_some() {
                 app.shell.summon(&app);
+            } else if options.minimized {
+                app.shell.linger(&app);
             }
             Ok(())
         })

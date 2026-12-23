@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::sync::atomic::AtomicI64;
 
 const NEW: &str = "99.0.0";
 const KEY: &str = "linux-x86_64-appimage";
@@ -139,30 +140,40 @@ fn only_one_server_is_trusted() {
     }
 }
 
+type Hook = Box<dyn FnMut(&str) + Send>;
+
 /// 只监听本机的服务器：路径 → 应答的全文
 struct Server {
     address: String,
     pages: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     seen: Arc<Mutex<Vec<String>>>,
+    /// 没有收完即断开的
+    refused: Arc<Mutex<Vec<String>>>,
+    /// 应答之前执行
+    hook: Arc<Mutex<Option<Hook>>>,
 }
 
 impl Server {
     fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
-        let (pages, seen) = (Arc::new(Mutex::new(HashMap::<String, Vec<u8>>::new())), Arc::new(Mutex::new(vec![])));
-        let (given, record) = (pages.clone(), seen.clone());
+        let server = Server { address, pages: Arc::default(), seen: Arc::default(), refused: Arc::default(), hook: Arc::default() };
+        let (pages, seen, refused, hook) = (server.pages.clone(), server.seen.clone(), server.refused.clone(), server.hook.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
                 let lines: Vec<String> = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|line| !line.is_empty()).collect();
                 let path = lines.first().and_then(|line| line.split(' ').nth(1)).unwrap_or_default().to_string();
-                record.lock().unwrap().push(path.clone());
-                let answer = given.lock().unwrap().get(&path).cloned().unwrap_or_else(|| b"HTTP/1.1 302 Found\r\nLocation: /index.html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
-                let _ = stream.write_all(&answer);
+                seen.lock().unwrap().push(path.clone());
+                if let Some(hook) = hook.lock().unwrap().as_mut() {
+                    hook(&path);
+                }
+                let answer = pages.lock().unwrap().get(&path).cloned().unwrap_or_else(|| b"HTTP/1.1 302 Found\r\nLocation: /index.html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+                if stream.write_all(&answer).is_err() {
+                    refused.lock().unwrap().push(path);
+                }
             }
         });
-        let server = Server { address, pages, seen };
         server.page("/index.html", b"<!DOCTYPE html>");
         server
     }
@@ -199,7 +210,7 @@ fn downloads_are_limited() {
     let server = Server::start();
     let get = |path: &str, limit: u64| {
         let mut data = vec![];
-        fetch::get(&server.source(), &server.url(path).parse().unwrap(), limit, Duration::from_secs(10), &mut data, |_| ()).map(|()| data)
+        fetch::get(&server.source(), &server.url(path).parse().unwrap(), limit, Duration::from_secs(10), &mut data, |_| true).map(|()| data)
     };
     server.page("/a", b"0123456789");
     assert_eq!((get("/a", 10), get("/a", 9)), (Ok(b"0123456789".to_vec()), Err(Problem::Package)));
@@ -213,10 +224,19 @@ fn downloads_are_limited() {
     let away = server.address.replace("127.0.0.1", "localhost");
     server.raw("/e", format!("HTTP/1.1 302 Found\r\nLocation: {away}/a\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes());
     assert_eq!((get("/d", 10), get("/e", 10)), (Ok(b"0123456789".to_vec()), Err(Problem::Address)));
-    assert_eq!(fetch::get(&Source::released(), &server.url("/a").parse().unwrap(), 10, Duration::from_secs(1), &mut vec![], |_| ()), Err(Problem::Address));
+    assert_eq!(fetch::get(&Source::released(), &server.url("/a").parse().unwrap(), 10, Duration::from_secs(1), &mut vec![], |_| true), Err(Problem::Address));
+    // 没有收完的，与没有收到任何内容的分开
+    server.raw("/f", b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n01234".to_vec());
+    server.raw("/g", b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n".to_vec());
+    assert_eq!((get("/f", 10), get("/g", 10)), (Err(Problem::Interrupted), Err(Problem::Network)));
+    // 中途作罢
+    let stopped = fetch::get(&server.source(), &server.url("/a").parse().unwrap(), 10, Duration::from_secs(10), &mut vec![], |_| false);
+    assert_eq!(stopped, Err(Problem::Busy));
 }
 
-/// 完整的一套，只有安装程序除外：测试中没有 Tauri 应用，走到安装一步即以 `Place` 告终
+type Around = Box<dyn FnMut() -> Surroundings + Send>;
+
+/// 完整的一套，只有安装程序除外：走到安装一步即记下启动的参数，并以 `Place` 告终；写明 guard 的，视为已经装好
 struct Scene {
     server: Server,
     app: App,
@@ -224,9 +244,14 @@ struct Scene {
     machine: Arc<Machine>,
     settings: Arc<Store>,
     paths: Paths,
+    clock: Arc<AtomicI64>,
+    around: Arc<Mutex<Around>>,
+    performed: Arc<Mutex<Vec<Vec<String>>>>,
+    guard: Arc<Mutex<Option<Guard>>>,
 }
 
 const T0: Millis = 1_800_000_000_000;
+const DAY: i64 = 24 * 60;
 
 impl Scene {
     fn new() -> Self {
@@ -234,31 +259,75 @@ impl Scene {
     }
 
     fn with(record: Record) -> Self {
+        Self::of(Kind::Nsis, false, record)
+    }
+
+    fn of(kind: Kind, aside: bool, record: Record) -> Self {
         let paths = Paths { data: std::env::temp_dir().join(format!("sessions-helper-updates-{}", uuid::Uuid::new_v4())), ..Paths::demo() };
         fs::create_dir(&paths.data).unwrap();
         if record != Record::default() {
             record.write(&paths.data).unwrap();
         }
-        let (server, machine, settings) = (Server::start(), Machine::demo(), Arc::new(Store::memory(defaults(), usage_defaults())));
+        let machine = Machine::demo();
         let app = App::demo(machine.clone().system());
         app.shell.hide_panel();
-        let mut updates = Self::open(&server, &machine, &settings, &paths);
-        // 演示中有一个已暂停的进程，略去
-        Arc::get_mut(&mut updates).unwrap().parts.as_mut().unwrap().around = |app| Surroundings { paused: 0, ..Surroundings::of(app) };
-        Scene { server, app, updates, machine, settings, paths }
+        let (server, settings, clock) = (Server::start(), Arc::new(Store::memory(defaults(), usage_defaults())), Arc::new(AtomicI64::new(T0)));
+        let updates = Self::open(&server, &machine, &settings, &paths, &clock, kind, aside);
+        let around: Arc<Mutex<Around>> = Arc::new(Mutex::new(Box::new(Surroundings::default)));
+        let mut scene = Scene { server, app, updates: Arc::new(updates), machine, settings, paths, clock, around, performed: Arc::default(), guard: Arc::default() };
+        scene.fit();
+        scene
     }
 
-    fn open(server: &Server, machine: &Arc<Machine>, settings: &Arc<Store>, paths: &Paths) -> Arc<Updates> {
-        let alerts = Alerts::start(&machine.clone().system(), settings.clone());
-        Updates::build(paths, server.source(), Pace::usual(), Some(Kind::Nsis), settings.clone(), alerts, T0)
+    /// 换上测试用的各项
+    fn fit(&mut self) {
+        let (around, performed, guard) = (self.around.clone(), self.performed.clone(), self.guard.clone());
+        let parts = Arc::get_mut(&mut self.updates).unwrap().parts.as_mut().unwrap();
+        parts.around = Box::new(move |_| around.lock().unwrap()());
+        parts.perform = Arc::new(move |stage, _| {
+            performed.lock().unwrap().push(stage.arguments);
+            guard.lock().unwrap().clone().map(Some).ok_or(Problem::Place)
+        });
+    }
+
+    fn open(server: &Server, machine: &Arc<Machine>, settings: &Arc<Store>, paths: &Paths, clock: &Arc<AtomicI64>, kind: Kind, aside: bool) -> Updates {
+        let (alerts, clock) = (Alerts::start(&machine.clone().system(), settings.clone()), clock.clone());
+        Updates::build(paths, server.source(), Pace::usual(), Some(kind), aside, settings.clone(), alerts, Box::new(move || clock.load(Ordering::Relaxed)))
+    }
+
+    /// 应用重新启动，读取留下的记录
+    fn reopen(&mut self) {
+        self.updates = Arc::new(Self::open(&self.server, &self.machine, &self.settings, &self.paths, &self.clock, self.parts().kind.unwrap(), self.parts().aside));
+        self.fit();
+    }
+
+    fn parts(&self) -> &Parts {
+        self.updates.parts.as_ref().unwrap()
     }
 
     fn notes(&self) -> Vec<crate::sys::Note> {
         self.machine.notes.lock().unwrap().clone()
     }
 
+    /// 各条通知的文字与点按后的动作
+    fn told(&self) -> Vec<(String, String, Option<Meaning>)> {
+        self.notes().into_iter().map(|note| (note.title, note.body, note.open.and_then(|token| crate::alerts::tokens::take(&token)))).collect()
+    }
+
+    fn performed(&self) -> usize {
+        self.performed.lock().unwrap().len()
+    }
+
+    fn surround(&self, around: impl FnMut() -> Surroundings + Send + 'static) {
+        *self.around.lock().unwrap() = Box::new(around);
+    }
+
     fn mode(&self, mode: UpdateMode) {
         self.settings.update(|settings, _| settings.updates.mode = mode).unwrap();
+    }
+
+    fn quiet_hours(&self, on: bool) {
+        self.settings.update(|settings, _| (settings.alerts.quiet_hours, settings.alerts.quiet_from, settings.alerts.quiet_to) = (on, 0, 1439)).unwrap();
     }
 
     fn state(&self) -> UpdateState {
@@ -270,13 +339,35 @@ impl Scene {
     }
 
     fn publish(&self, version: &str, data: &[u8], promised: &[u8]) {
-        self.server.publish(version, &format!("{}-{}-nsis", std::env::consts::OS, std::env::consts::ARCH), "/setup.exe", data, promised);
+        let (platform, kind) = (&self.parts().platform, self.parts().kind.unwrap());
+        self.server.publish(version, &format!("{platform}-{}", kind.name()), &format!("/setup.{}", ["exe", "msi", "AppImage", "deb"][kind as usize]), data, promised);
+    }
+
+    fn downloads(&self) -> usize {
+        self.server.seen.lock().unwrap().iter().filter(|path| path.starts_with("/setup")).count()
+    }
+
+    /// 等到正在进行的检查或安装结束：结果写下之后才放开 turn
+    async fn finished(&self) {
+        drop(self.parts().turn.lock().await);
     }
 
     async fn step(&self, minutes: i64) {
-        self.updates.step(&self.app, T0 + minutes * MINUTE).await;
+        self.clock.store(T0 + minutes * MINUTE, Ordering::Relaxed);
+        self.updates.step(&self.app).await;
+    }
+
+    /// 每 every 分钟一步，直至 minutes
+    async fn pass(&self, minutes: std::ops::Range<i64>, every: usize) {
+        for at in minutes.step_by(every) {
+            self.step(at).await;
+        }
     }
 }
+
+const PAUSED: Surroundings = Surroundings { occupied: false, paused: 2, working: false };
+const OPEN: Surroundings = Surroundings { occupied: true, paused: 0, working: false };
+const WORKING: Surroundings = Surroundings { occupied: false, paused: 0, working: true };
 
 impl Drop for Scene {
     fn drop(&mut self) {
@@ -285,9 +376,12 @@ impl Drop for Scene {
 }
 
 const SETUP: &[u8] = b"MZ setup";
+const SETUP_PATH: &str = "/setup.exe";
 
 #[tokio::test]
 async fn checks_follow_the_schedule() {
+    let (pace, minutes) = (Pace::usual(), |minutes: u64| Duration::from_secs(minutes * 60));
+    assert_eq!((pace.first, pace.step, pace.interval, pace.wait), (minutes(2), minutes(1), 360 * MINUTE, None));
     let scene = Scene::new();
     scene.step(0).await;
     // 服务器上还没有清单，转到了网页：定时检查时不作声，半小时后再试
@@ -299,41 +393,153 @@ async fn checks_follow_the_schedule() {
     assert_eq!((scene.server.seen("/desktop.json"), scene.state().last, scene.state().available), (2, Some(T0 + 30 * MINUTE), None));
     scene.step(30 + 359).await;
     assert_eq!(scene.server.seen("/desktop.json"), 2);
+    scene.step(30 + 361).await;
+    assert_eq!(scene.server.seen("/desktop.json"), 3);
     // 休眠之后已逾期的随即补上
     scene.step(30 + 2000).await;
-    assert_eq!(scene.server.seen("/desktop.json"), 3);
+    assert_eq!(scene.server.seen("/desktop.json"), 4);
     scene.mode(UpdateMode::Off);
     scene.step(30 + 9000).await;
-    assert_eq!(scene.server.seen("/desktop.json"), 3);
+    assert_eq!(scene.server.seen("/desktop.json"), 4);
     // 手动检查不受此限，并说明原因
     scene.server.page("/desktop.json", b"<!DOCTYPE html>");
     scene.updates.check().await.unwrap();
     assert_eq!((scene.state().problem.as_deref(), scene.state().phase), (Some("更新信息无法识别"), UpdatePhase::Idle));
 }
 
+/// 清理只在每次运行的第一步进行，不检查更新时亦然：Windows 上须列出整个临时文件夹
+#[tokio::test]
+async fn leftovers_are_removed_once() {
+    let scene = Scene::new();
+    scene.mode(UpdateMode::Off);
+    let program = std::env::current_exe().unwrap();
+    let left = program.with_file_name(format!("{}.partial", program.file_name().unwrap().to_string_lossy()));
+    fs::write(&left, "").unwrap();
+    scene.step(0).await;
+    // 其他测试清理的是同一处，因此以标记得知此后不再进行
+    assert!(!left.exists() && scene.parts().core.lock().unwrap().swept);
+}
+
+/// 哪些情形使自动安装等候，哪些连手动更新也不进行
+#[test]
+fn surroundings() {
+    let (mut phone, mut performance, mut backup, mut usage) = (crate::demo::phone(), crate::demo::performance(), crate::demo::backup(), crate::demo::usage_status());
+    (phone.pairing, performance.paused, backup.working, usage.job) = (None, vec![], false, None);
+    let weigh = |open, phone: &PhoneState, performance: &PerformanceState, backup: &BackupState, usage: &UsageStatus| Surroundings::from(open, phone, performance, backup, usage);
+    assert!(weigh(false, &phone, &performance, &backup, &usage).quiet());
+    assert_eq!(weigh(true, &phone, &performance, &backup, &usage), OPEN);
+    assert_eq!(weigh(false, &PhoneState { pairing: Some(crate::demo::phone_codes().pairing), ..phone.clone() }, &performance, &backup, &usage), OPEN, "正在添加手机");
+    assert_eq!(weigh(false, &phone, &performance, &BackupState { working: true, ..backup.clone() }, &usage), WORKING);
+    for (job, expected) in [(UsageJob::Rebuild, WORKING), (UsageJob::Import, WORKING), (UsageJob::Rates, Surroundings::default())] {
+        assert_eq!(weigh(false, &phone, &performance, &backup, &UsageStatus { job: Some(job), ..usage.clone() }), expected, "{job:?}");
+    }
+    let paused = weigh(false, &phone, &crate::demo::performance(), &backup, &usage);
+    assert!(paused.paused > 0 && !paused.quiet());
+
+    // 由应用得出的与此相同：主窗口与面板都算
+    let app = App::demo(Machine::demo().system());
+    assert!(Surroundings::of(&app).occupied && Surroundings::of(&app).paused == paused.paused, "演示中面板开着");
+    app.shell.hide_panel();
+    assert!(!Surroundings::of(&app).occupied);
+    app.shell.ready(&app, shell::MAIN);
+    assert!(Surroundings::of(&app).occupied, "主窗口开着");
+}
+
 #[tokio::test]
 async fn installing_waits_for_a_quiet_moment() {
     let scene = Scene::new();
     scene.publish(NEW, SETUP, SETUP);
-    scene.app.shell.toggle_panel(&scene.app, None);
-    scene.step(0).await;
-    let state = scene.state();
-    assert_eq!((state.available.map(|notes| notes.version), scene.server.seen("/setup.exe")), (Some(NEW.to_string()), 0), "面板开着");
-    scene.app.shell.hide_panel();
-    scene.step(1).await;
-    assert_eq!((scene.server.seen("/setup.exe"), scene.record().failures(NEW), scene.state().problem.as_deref()), (1, 1, Some("系统不允许替换程序")));
+    for (minute, around) in [OPEN, PAUSED, WORKING].into_iter().enumerate() {
+        scene.surround(move || around);
+        scene.step(minute as i64).await;
+        assert_eq!((scene.state().available.map(|notes| notes.version), scene.downloads()), (Some(NEW.to_string()), 0), "{around:?}");
+    }
+    scene.surround(Surroundings::default);
+    scene.step(3).await;
+    assert_eq!((scene.downloads(), scene.record().failures(NEW), scene.state().problem.as_deref()), (1, 1, Some("系统不允许替换程序")));
+    assert_eq!(*scene.performed.lock().unwrap(), [["--background"]], "在后台重新启动");
     // 失败后依次等候一小时与十二小时，第三次之后改为提醒
-    let now = (crate::demo::now() - T0) / MINUTE;
-    for (minutes, failures) in [(30, 1), (61, 2), (61 + 600, 2), (61 + 730, 3), (61 + 9000, 3)] {
-        // 失败的时刻取自时钟
-        scene.updates.parts.as_ref().unwrap().core.lock().unwrap().record.failure.as_mut().unwrap().at = T0 + (now + if minutes > 61 { 61 } else { 0 }) * MINUTE;
-        scene.step(now + minutes).await;
+    for (minutes, failures) in [(3 + 59, 1), (3 + 61, 2), (64 + 719, 2), (64 + 721, 3), (64 + 9000, 3)] {
+        scene.step(minutes).await;
         assert_eq!(scene.record().failures(NEW), failures, "{minutes}");
     }
-    let notes = scene.notes();
-    assert_eq!((notes.len(), notes[0].title.as_str(), notes[0].body.as_str()), (1, "Sessions Helper 99.0.0 可用", "点按前往下载页。"));
-    let token = notes[0].open.clone().unwrap();
-    assert_eq!(crate::alerts::tokens::take(&token), Some(crate::alerts::Meaning::Link(PAGE.into())));
+    scene.step(64 + 9001).await;
+    assert_eq!(scene.told(), [("Sessions Helper 99.0.0 可用".into(), "点按前往下载页。".into(), Some(Meaning::Link(PAGE.into())))]);
+}
+
+/// 下载可能很久：其间情形或设置改变的，不安装
+#[tokio::test]
+async fn things_may_change_while_downloading() {
+    let scene = Scene::new();
+    scene.publish(NEW, SETUP, SETUP);
+    let mut calls = 0;
+    scene.surround(move || {
+        calls += 1;
+        if calls == 1 { Surroundings::default() } else { OPEN }
+    });
+    scene.step(0).await;
+    assert_eq!((scene.downloads(), scene.performed(), scene.record().failure, scene.state().problem), (1, 0, None, None));
+    // 已下载的不再下载
+    scene.surround(Surroundings::default);
+    scene.step(1).await;
+    assert_eq!((scene.downloads(), scene.performed()), (1, 1));
+
+    for mode in [UpdateMode::Off, UpdateMode::Notify] {
+        let scene = Scene::new();
+        scene.publish(NEW, SETUP, SETUP);
+        let settings = scene.settings.clone();
+        *scene.server.hook.lock().unwrap() = Some(Box::new(move |path| {
+            if path.starts_with("/setup") {
+                settings.update(|settings, _| settings.updates.mode = mode).unwrap();
+            }
+        }));
+        scene.step(0).await;
+        assert_eq!((scene.downloads(), scene.performed(), scene.record().failure, scene.state().phase), (1, 0, None, UpdatePhase::Idle), "{mode:?}");
+        // 用户要求的不受此限
+        assert_eq!(scene.updates.install(&scene.app, false), Ok(0));
+        until(|| scene.performed() == 1).await;
+    }
+}
+
+/// 总在途中断开的，不会不停地从头下载；没有连上的不计入次数
+#[tokio::test]
+async fn interrupted_downloads_are_counted() {
+    let scene = Scene::new();
+    scene.publish(NEW, SETUP, SETUP);
+    scene.server.raw(SETUP_PATH, [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", SETUP.len()).as_bytes(), &SETUP[..5]].concat());
+    scene.pass(0..3 * DAY, 10).await;
+    assert_eq!((scene.downloads(), scene.record().failures(NEW), scene.state().problem.as_deref()), (3, 3, Some("下载中断")));
+    assert_eq!(scene.told().iter().map(|(_, body, _)| body.as_str()).collect::<Vec<_>>(), ["点按前往下载页。"]);
+
+    let scene = Scene::new();
+    scene.publish(NEW, SETUP, SETUP);
+    scene.server.raw(SETUP_PATH, b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+    scene.pass(0..61, 1).await;
+    assert_eq!((scene.downloads(), scene.record().failure, scene.state().problem), (3, None, None), "每半小时一次");
+}
+
+/// 超出清单所写大小的，收到足够得知时即断开
+#[tokio::test]
+async fn oversized_packages_are_cut_off() {
+    let scene = Scene::new();
+    scene.publish(NEW, SETUP, SETUP);
+    scene.server.raw(SETUP_PATH, [b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".as_slice(), &vec![b'x'; 64 << 20]].concat());
+    scene.step(0).await;
+    until(|| scene.server.refused.lock().unwrap().iter().any(|path| path == SETUP_PATH)).await;
+    assert_eq!(scene.state().problem.as_deref(), Some("下载的文件与更新信息不符"));
+}
+
+/// 时钟曾被调快时记下的时刻，在时钟恢复之后不使更新停住
+#[tokio::test]
+async fn a_clock_set_back_does_not_stop_updates() {
+    let ahead = T0 + 400 * DAY * MINUTE;
+    let failure = record::Failure { version: NEW.into(), count: 1, at: ahead, problem: Problem::Disk };
+    let found = Found { version: NEW.into(), at: ahead, date: None, changes: Changes::default() };
+    let scene = Scene::with(Record { failure: Some(failure), found: Some(found), ..Record::default() });
+    scene.publish(NEW, SETUP, SETUP);
+    scene.parts().core.lock().unwrap().hold = ahead;
+    scene.step(0).await;
+    assert_eq!((scene.performed(), scene.record().found.unwrap().at), (1, T0));
 }
 
 #[tokio::test]
@@ -341,15 +547,45 @@ async fn reminders_come_once() {
     let scene = Scene::new();
     scene.mode(UpdateMode::Notify);
     scene.publish(NEW, SETUP, SETUP);
-    scene.settings.update(|settings, _| (settings.alerts.quiet_hours, settings.alerts.quiet_from, settings.alerts.quiet_to) = (true, 0, 1439)).unwrap();
+    scene.quiet_hours(true);
     scene.step(0).await;
     assert!(scene.notes().is_empty() && scene.record().announced.is_none(), "免打扰时段内不提醒，留待以后");
-    scene.settings.update(|settings, _| settings.alerts.quiet_hours = false).unwrap();
-    for minutes in 1..4 {
-        scene.step(minutes).await;
+    scene.quiet_hours(false);
+    scene.pass(1..4, 1).await;
+    let available = |body: &str, to| ("Sessions Helper 99.0.0 可用".to_string(), body.to_string(), Some(to));
+    let first = available("可在“设置 › 通用”中更新。", Meaning::Page(MainPage::General));
+    assert_eq!((scene.told(), scene.downloads()), (vec![first], 0));
+    // 改为自动安装而三次没有成功的，另提醒一次须到下载页取得
+    scene.mode(UpdateMode::Install);
+    scene.machine.notes.lock().unwrap().clear();
+    scene.pass(4..3 * DAY, 10).await;
+    assert_eq!((scene.told(), scene.record().failures(NEW)), (vec![available("点按前往下载页。", Meaning::Link(PAGE.into()))], 3));
+}
+
+/// 主窗口一直开着时等不到空闲：一天之后提醒一次
+#[tokio::test]
+async fn a_long_wait_is_mentioned() {
+    let scene = Scene::new();
+    scene.publish(NEW, SETUP, SETUP);
+    scene.surround(|| OPEN);
+    scene.pass(0..DAY, 30).await;
+    assert!(scene.notes().is_empty());
+    scene.pass(DAY..60 * DAY, 30).await;
+    assert_eq!((scene.told().iter().map(|(_, body, _)| body.as_str()).collect::<Vec<_>>(), scene.downloads()), (vec!["可在“设置 › 通用”中更新。"], 0));
+}
+
+/// 须管理员权限的只提醒：自行开始会突然弹出授权窗口
+#[tokio::test]
+async fn packages_that_ask_only_remind() {
+    for (kind, data) in [(Kind::Msi, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1".as_slice()), (Kind::Deb, b"!<arch>\ndebian-binary")] {
+        let scene = Scene::of(kind, false, Record::default());
+        scene.publish(NEW, data, data);
+        scene.pass(0..2 * DAY, 60).await;
+        assert_eq!((scene.downloads(), scene.performed(), scene.notes().len(), scene.state().way), (0, 0, 1, UpdateWay::Asks), "{kind:?}");
+        assert_eq!(scene.updates.install(&scene.app, false), Ok(0));
+        until(|| scene.performed() == 1).await;
+        assert!(scene.performed.lock().unwrap()[0].is_empty(), "用户要求的照常打开窗口");
     }
-    let notes = scene.notes();
-    assert_eq!((notes.len(), notes[0].body.as_str(), scene.server.seen("/setup.exe")), (1, "可在“设置 › 通用”中更新。", 0));
 }
 
 /// 核对不符的不安装，也不留下
@@ -363,7 +599,7 @@ async fn altered_packages_are_refused() {
     scene.updates.check().await.unwrap();
     assert_eq!(scene.updates.install(&scene.app, false), Ok(0));
     until(|| scene.state().problem.as_deref() == Some("安装包的内容不正确")).await;
-    assert_eq!(scene.record().failures(NEW), 2);
+    assert_eq!((scene.record().failures(NEW), scene.performed()), (2, 0));
     assert_eq!(fs::read_dir(scene.paths.data.join("update")).unwrap().count(), 0);
 }
 
@@ -380,17 +616,66 @@ async fn until(met: impl Fn() -> bool) {
 /// 已暂停的进程会随退出恢复运行，因此须先确认
 #[tokio::test]
 async fn paused_processes_need_a_word() {
-    let mut scene = Scene::new();
-    Arc::get_mut(&mut scene.updates).unwrap().parts.as_mut().unwrap().around = Surroundings::of;
+    let scene = Scene::new();
+    scene.surround(|| PAUSED);
     scene.publish(NEW, SETUP, SETUP);
-    let paused = Surroundings::of(&scene.app).paused;
-    assert!(paused > 0);
     scene.step(0).await;
-    assert_eq!(scene.server.seen("/setup.exe"), 0);
-    assert_eq!((scene.updates.install(&scene.app, false), scene.state().phase), (Ok(paused), UpdatePhase::Idle));
+    assert_eq!(scene.downloads(), 0);
+    assert_eq!((scene.updates.install(&scene.app, false), scene.state().phase), (Ok(2), UpdatePhase::Idle));
     assert_eq!(scene.updates.install(&scene.app, true), Ok(0));
     until(|| scene.record().failures(NEW) == 1).await;
-    assert_eq!(scene.server.seen("/setup.exe"), 1);
+    assert_eq!((scene.downloads(), scene.performed()), (1, 1));
+    scene.surround(|| WORKING);
+    assert_eq!(scene.updates.install(&scene.app, true).unwrap_err().code, ErrorCode::Busy);
+}
+
+/// .deb 等候授权时有进程被暂停：已经装好，但不随即退出
+#[tokio::test]
+async fn a_long_prompt_does_not_release_processes() {
+    let scene = Scene::of(Kind::Deb, false, Record::default());
+    let data = b"!<arch>\ndebian-binary";
+    scene.publish(NEW, data, data);
+    scene.updates.check().await.unwrap();
+    let (lock, program) = (shell::instance::acquire(&scene.paths.data, Duration::from_secs(5)).unwrap(), scene.paths.data.join("app"));
+    fs::write(&program, "原来的").unwrap();
+    *scene.guard.lock().unwrap() = Some(guard::prepare(&scene.paths.data, &program, &scene.paths.phone, Kind::Deb, Duration::ZERO, vec![]).unwrap());
+    let mut calls = 0;
+    // 点按时、下载之后都没有，授权期间才出现
+    scene.surround(move || {
+        calls += 1;
+        if calls <= 2 { Surroundings::default() } else { PAUSED }
+    });
+    assert_eq!(scene.updates.install(&scene.app, false), Ok(0));
+    until(|| scene.state().ready).await;
+    scene.finished().await;
+    let kept = scene.paths.data.join("update").join(if cfg!(windows) { "previous.exe" } else { "previous" });
+    scene.pass(0..DAY, 60).await;
+    let state = scene.state();
+    assert_eq!((state.phase, state.problem, state.available.unwrap().version, scene.record().pending, scene.performed()), (UpdatePhase::Idle, None, NEW.into(), None, 1));
+    assert!(kept.exists() && scene.notes().is_empty(), "原来的程序留待重新启动；由新版本启动后才通知");
+    // 确认之后，或到了空闲时，重新启动，不再安装一遍
+    assert_eq!(scene.updates.install(&scene.app, false), Ok(2));
+    scene.surround(Surroundings::default);
+    let _ = tokio::time::timeout(Duration::from_secs(2), scene.updates.step(&scene.app)).await;
+    assert_eq!((scene.record().pending.map(|pending| pending.version), scene.performed(), scene.record().updated.as_deref()), (Some(NEW.into()), 1, Some(NEW)));
+    drop(lock);
+}
+
+/// 安装途中由用户退出的，不再安装，也不由守护进程重新启动
+#[test]
+fn quitting_comes_first() {
+    let scene = Scene::new();
+    let (parts, course) = (scene.parts(), &scene.parts().course);
+    begin(course, &parts.data, scene.record(), NEW).unwrap();
+    assert!(scene.record().pending.is_some());
+    scene.updates.stop();
+    assert_eq!((scene.record().pending, hand_over(course), begin(course, &parts.data, scene.record(), NEW)), (None, false, Err(Problem::Busy)));
+    // 由更新使应用退出的，守护进程凭记录使其重新运行
+    let scene = Scene::new();
+    begin(&scene.parts().course, &scene.parts().data, scene.record(), NEW).unwrap();
+    assert!(hand_over(&scene.parts().course));
+    scene.updates.stop();
+    assert!(scene.record().pending.is_some());
 }
 
 #[tokio::test]
@@ -400,8 +685,29 @@ async fn nothing_to_install() {
     scene.publish(NEW, SETUP, SETUP);
     scene.updates.check().await.unwrap();
     // 正在检查或安装
-    let _busy = scene.updates.parts.as_ref().unwrap().turn.lock().await;
+    let _busy = scene.parts().turn.lock().await;
     assert_eq!(scene.updates.check().await.unwrap_err().code, ErrorCode::Busy);
+}
+
+/// 重新启动之后、再次检查之前，仍显示上次得知的版本，也可以由此更新
+#[tokio::test]
+async fn what_was_found_is_remembered() {
+    let mut scene = Scene::new();
+    scene.mode(UpdateMode::Off);
+    scene.publish(NEW, SETUP, SETUP);
+    scene.updates.check().await.unwrap();
+    let before = scene.state();
+    scene.reopen();
+    let after = scene.state();
+    assert_eq!((after.available.as_ref().unwrap().version.as_str(), &after), (NEW, &before));
+    assert_eq!(scene.updates.install(&scene.app, false), Ok(0));
+    until(|| scene.performed() == 1).await;
+    scene.finished().await;
+    assert_eq!(scene.server.seen("/desktop.json"), 2, "先重新取得清单");
+    scene.publish(VERSION, SETUP, SETUP);
+    scene.updates.check().await.unwrap();
+    scene.reopen();
+    assert_eq!((scene.state().available, scene.record().found), (None, None));
 }
 
 /// 下次启动时得知是否成功：换上了的发一条通知，没有换上的记为失败
@@ -415,30 +721,54 @@ async fn the_outcome_is_known_after_starting_again() {
     assert!(scene.record().pending.is_some(), "运行片刻之后才确认");
     scene.updates.settle();
     assert_eq!((scene.record().pending, scene.record().updated.as_deref()), (None, Some(VERSION)));
+    scene.quiet_hours(true);
     scene.step(0).await;
-    scene.step(1).await;
-    let titles: Vec<String> = scene.notes().iter().map(|note| note.title.clone()).collect();
-    assert_eq!((titles, scene.record().updated), (vec![format!("已更新到 {VERSION}")], None));
+    assert!(scene.notes().is_empty() && scene.record().updated.is_some(), "免打扰时段内留待以后");
+    scene.quiet_hours(false);
+    scene.pass(1..3, 1).await;
+    assert_eq!((scene.told(), scene.record().updated), (vec![(format!("已更新到 {VERSION}"), "更新内容见“设置 › 通用”。".into(), Some(Meaning::Page(MainPage::General)))], None));
 
     for (given, reason) in [(None, "安装程序没有完成，仍为原来的版本"), (Some(Problem::Launch), "新版本未能启动，已恢复原来的版本")] {
-        let scene = Scene::with(begun(NEW, given));
+        // 新版本启动过，记下了更新完成，随后才失败
+        let mut scene = Scene::with(Record { updated: Some(NEW.into()), ..begun(NEW, given) });
         assert_eq!((scene.record().pending, scene.record().failures(NEW), scene.state().problem.as_deref(), scene.state().installed), (None, 1, Some(reason), None));
+        scene.step(0).await;
+        assert!(scene.notes().is_empty() && scene.record().updated.is_none(), "不可说成已经更新");
         // 用户另行安装了更高的版本之后，先前的失败不再有意义
         let mut record = scene.record();
         record.failure.as_mut().unwrap().version = "0.0.1".into();
         record.write(&scene.paths.data).unwrap();
-        let later = Scene::open(&scene.server, &scene.machine, &scene.settings, &scene.paths);
-        assert_eq!((later.state().borrow().problem.clone(), scene.record().failure), (None, None));
+        scene.reopen();
+        assert_eq!((scene.state().problem, scene.record().failure), (None, None));
     }
+}
+
+/// 不能换回原处，以留下的一份运行：说明一次，不删去它，也不由它更新
+#[tokio::test]
+async fn running_from_the_kept_copy() {
+    let mut scene = Scene::of(Kind::Msi, true, Record { pending: Some(Pending { version: NEW.into(), problem: Some(Problem::Stranded) }), ..Record::default() });
+    let kept = scene.paths.data.join("update/previous");
+    fs::create_dir(scene.paths.data.join("update")).unwrap();
+    fs::write(&kept, "").unwrap();
+    let data = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
+    scene.publish(NEW, data, data);
+    scene.pass(0..3 * DAY, 60).await;
+    assert_eq!(scene.told(), [("Sessions Helper 99.0.0 未能启动".into(), "暂以原来的版本运行。点按前往下载页，重新安装。".into(), Some(Meaning::Link(PAGE.into())))]);
+    assert_eq!((scene.state().way, scene.state().problem.as_deref()), (UpdateWay::Locked, Some("新版本未能启动，暂以原来的版本运行，请到下载页重新安装")));
+    assert_eq!((scene.updates.install(&scene.app, true).unwrap_err().code, scene.downloads()), (ErrorCode::Unsupported, 0));
+    assert!(kept.exists());
+    scene.reopen();
+    scene.step(3 * DAY).await;
+    assert_eq!(scene.notes().len(), 2, "每次如此运行都说明");
 }
 
 #[test]
 fn unreadable_records_are_tolerated() {
     let folder = std::env::temp_dir().join(format!("sessions-helper-record-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&folder).unwrap();
-    fs::write(folder.join(record::NAME), r#"{"last":5,"failure":{"version":"1.0.0","count":1,"at":1,"problem":"未来才有的"},"announced":"1.0.0"}"#).unwrap();
+    fs::write(folder.join(record::NAME), r#"{"last":5,"failure":{"version":"1.0.0","count":1,"at":1,"problem":"未来才有的"},"announced":"1.0.0","found":{"version":"1.0.0"}}"#).unwrap();
     let record = Record::read(&folder);
-    assert_eq!((record.last, record.failure, record.announced.as_deref()), (Some(5), None, Some("1.0.0")));
+    assert_eq!((record.last, record.failure, record.found, record.announced.as_deref()), (Some(5), None, None, Some("1.0.0")));
     fs::remove_dir_all(folder).unwrap();
 }
 

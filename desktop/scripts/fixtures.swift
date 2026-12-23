@@ -66,6 +66,7 @@ enum Fixtures {
         (s.watch.totalLimitGB, s.watch.protectedProcesses, s.watch.protectedSessions) = (24, ["postgres"], ["发布"])
         (s.backups.schedule, s.backups.keep, s.backups.history) = (.daily, 30, false)
         (s.phone.enabled, s.phone.port, s.phone.notify) = (true, 9443, .away)
+        s.updates.mode = .notify
         (u.currency, u.rateSource, u.exchangeRates, u.autoExchangeRates) = (.CNY, .auto, ["CNY": 7, "JPY": 151.25], ["CNY": 6.8421, "EUR": 0.8675])
         (u.rateFetchedAt, u.rateProvider, u.retainDays, u.todayItems, u.trendChart) = (Date(timeIntervalSinceReferenceDate: 819_000_000.5), "open.er-api.com", 90, [.cost, .hitRate], .area)
         write("macos", SettingsStore(defaults: nil, value: s), u)

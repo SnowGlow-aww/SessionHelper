@@ -22,6 +22,8 @@ pub struct Options {
     pub demo: bool,
     /// 开机启动：不显示窗口
     pub background: bool,
+    /// 与 background 一并由自动更新给出：没有托盘时，恢复先前已最小化的主窗口
+    pub minimized: bool,
     /// 截图的文件夹，与场景清单
     pub shot: Option<PathBuf>,
     pub scenes: Option<PathBuf>,
@@ -38,6 +40,7 @@ impl Options {
             match argument.as_str() {
                 "--demo" => options.demo = true,
                 "--background" => options.background = true,
+                "--minimized" => options.minimized = true,
                 "--shot" => options.shot = arguments.next().map(PathBuf::from),
                 "--scenes" => options.scenes = arguments.next().map(PathBuf::from),
                 "--language" => options.language = arguments.next().and_then(|language| serde_json::from_value(language.into()).ok()),
@@ -351,8 +354,9 @@ mod tests {
         let parse = |text: &str| Options::parse(arguments(text).into_iter());
         assert_eq!(parse(""), Options::default());
         assert_eq!(parse("--unknown x --background"), Options { background: true, ..Options::default() });
+        assert_eq!(parse("--background --minimized"), Options { background: true, minimized: true, ..Options::default() });
         let shot = parse("--shot out --scenes a.json --language en");
-        assert_eq!(shot, Options { demo: true, background: false, shot: Some("out".into()), scenes: Some("a.json".into()), language: Some(Language::English) });
+        assert_eq!(shot, Options { demo: true, shot: Some("out".into()), scenes: Some("a.json".into()), language: Some(Language::English), ..Options::default() });
         assert_eq!(parse("--demo --language xx").language, None);
         assert_eq!(parse("--shot"), Options::default());
     }

@@ -638,6 +638,10 @@ last: number | null,
  */
 problem: string | null, available: UpdateNotes | null, 
 /**
+ * available 已经装好，重新启动后生效（.deb）
+ */
+ready: boolean, 
+/**
  * 由更新换上现在这一版时，这一版的更新内容
  */
 installed: UpdateNotes | null, };

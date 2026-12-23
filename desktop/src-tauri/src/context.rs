@@ -211,7 +211,7 @@ impl App {
     pub fn stop(&self) {
         self.monitor.shutdown();
         self.phone.stop();
-        self.updates.settle();
+        self.updates.stop();
     }
 }
 

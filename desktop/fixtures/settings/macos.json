@@ -147,7 +147,7 @@
       "pi" : true
     },
     "updates" : {
-      "mode" : "install"
+      "mode" : "notify"
     },
     "watch" : {
       "cpu" : "lowerPriority",

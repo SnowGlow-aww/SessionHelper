@@ -142,7 +142,7 @@
       "pi": true
     },
     "updates": {
-      "mode": "install"
+      "mode": "off"
     },
     "watch": {
       "cpu": "lowerPriority",

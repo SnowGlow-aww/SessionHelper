@@ -8,12 +8,12 @@ import { Button, PrimaryButton } from "@/ui";
 import { Confirm } from "../modal";
 import { Notice, Row, Shown, useTask } from "../parts";
 
-function status({ phase, progress, available, last }: UpdateState): string {
+function status({ phase, available, ready, last }: UpdateState): string {
   switch (phase) {
     case "checking": return t("正在检查…");
-    case "downloading": return t("正在下载…") + ` ${progress}%`;
+    case "downloading": return t("正在下载…");
     case "installing": return t("正在安装…");
-    case "idle": return available ? t("{0} 可用", available.version) : last === null ? t("尚未检查更新") : t("已是最新版本");
+    case "idle": return ready && available ? t("{0} 已安装，重新启动后生效", available.version) : available ? t("{0} 可用", available.version) : last === null ? t("尚未检查更新") : t("已是最新版本");
   }
 }
 
@@ -29,27 +29,29 @@ function obstacle(way: UpdateState["way"]): string | null {
 
 export function Updates() {
   const state = useUpdates(), { app, language } = useSettings(), { mode } = app.updates, task = useTask(), [paused, setPaused] = useState(0);
-  const { way, phase, last, problem, available } = state, idle = phase === "idle", manual = way === "locked" || way === "unknown";
+  const { way, phase, progress, last, available, ready } = state, idle = phase === "idle", manual = way === "locked" || way === "unknown";
   const notes = available ?? state.installed, changes = notes ? notes.changes[language] ?? notes.changes["zh-Hans"] ?? [] : [];
   // 开始安装后应用随即退出，因此不等待；有已暂停的进程时先确认
   const install = (force: boolean) => void task.run(async () => { setPaused(await call("updates_install", { force })); });
-  const reason = mode === "install" ? obstacle(way) : null;
+  const problem = idle ? state.problem : null, result = task.result, action = ready ? t("重新启动") : t("立即更新");
+  const hint = ready ? t("将在空闲时自动重新启动。") : mode !== "install" ? null : obstacle(way) ?? (idle && available && !problem ? t("将在空闲时自动安装。") : null);
   return (
     <>
-      <Row title={<span className="m-number">{status(state)}</span>} note={(last !== null || reason || available) && (
+      {/* 状态改变时由屏幕阅读器读出；百分比不在其内，以免每变一次都读一遍 */}
+      <Row title={<span className="m-number"><span role="status">{status(state)}</span>{phase === "downloading" && <span role="progressbar" aria-label={t("正在下载…")} aria-valuenow={progress}>{` ${progress}%`}</span>}</span>} note={(last !== null || hint || problem || result) && (
         <>
           {last !== null && <span>{t("上次检查：{0}", dated(last))}</span>}
-          {reason ? <span>{reason}</span> : idle && available && mode === "install" && !problem && <span>{t("将在空闲时自动安装。")}</span>}
-          {problem && idle && <Notice tone="warning">{t("未能更新：{0}", problem)}</Notice>}
-          {task.result && <Shown result={task.result} />}
+          {hint && <span>{hint}</span>}
+          {problem && <Notice tone="warning">{t("未能更新：{0}", problem)}</Notice>}
+          {result && <Shown result={result} />}
         </>
       )}>
         <Button busy={phase === "checking"} disabled={!idle} onClick={() => void task.run(() => call("updates_check").then(() => null))}>{t("检查更新")}</Button>
-        {available && (manual || problem) && <Button onClick={() => void call("link_open", { target: "download" })}>{t("打开下载页")}</Button>}
-        {available && !manual && <PrimaryButton disabled={!idle || task.busy} onClick={() => install(false)}>{t("立即更新")}</PrimaryButton>}
+        {available && !ready && (manual || problem) && <Button onClick={() => void call("link_open", { target: "download" })}>{t("打开下载页")}</Button>}
+        {available && (ready || !manual) && <PrimaryButton disabled={!idle || task.busy} onClick={() => install(false)}>{action}</PrimaryButton>}
       </Row>
       {changes.length > 0 && <Row title={t("更新内容")} note={<ul className="m-changes">{changes.map((line, index) => <li key={index}>{line}</li>)}</ul>} />}
-      <Confirm open={paused > 0} onClose={() => setPaused(0)} title={t("更新并恢复已暂停的进程？")} action={t("立即更新")} onConfirm={() => install(true)}>
+      <Confirm open={paused > 0} onClose={() => setPaused(0)} title={t("更新并恢复已暂停的进程？")} action={action} onConfirm={() => install(true)}>
         {t("更新须重新启动 Sessions Helper，由它暂停的进程将随之继续运行，之后重新开始监测。")}
       </Confirm>
     </>

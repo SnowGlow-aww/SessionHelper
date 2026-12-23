@@ -166,7 +166,7 @@ try {
   check(version() === `Sessions Helper ${NEW}` && (windows || digest(readFileSync(program)) === digest(fresh)), `版本为 ${NEW}`);
   await until(() => !processes().some((item) => item.command.includes("--after-update")), 60, "守护进程已离开");
   quit();
-  check(running().length === 0, "已退出");
+  await until(() => running().length === 0, 20, "已退出");
 } catch (error) {
   failed = true;
   console.error(`::error::${String(error.message).split("\n")[0]}`);

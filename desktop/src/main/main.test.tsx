@@ -213,7 +213,7 @@ it("价格表的查找与排序", () => {
 
 it("更新：检查、下载与失败的说明；有已暂停的进程时先确认", async () => {
   const user = await show("general"), notes = { version: "0.2.1", date: null, changes: { "zh-Hans": ["修正一处问题"], en: ["Fixed a problem"] } };
-  const base = { version: "0.2.0", way: "quiet", phase: "idle", progress: 0, last: 1, problem: null, available: null, installed: null } as const;
+  const base = { version: "0.2.0", way: "quiet", phase: "idle", progress: 0, last: 1, problem: null, available: null, ready: false, installed: null } as const;
   const tell = async (patch: Partial<UpdateState>) => { act(() => emit("state/updates", { ...base, ...patch })); await settled(); };
   const button = (name: string) => screen.queryByRole("button", { name });
   expect([screen.queryByText("已是最新版本") !== null, button("立即更新"), button("打开下载页")]).toEqual([true, null, null]);
@@ -221,7 +221,15 @@ it("更新：检查、下载与失败的说明；有已暂停的进程时先确�
   await settled();
   expect(sent("updates_check")).toHaveLength(1);
 
-  await tell({ available: notes })
+  // 从未检查成功，而手动检查失败
+  await tell({ last: null, problem: "更新信息无法识别" });
+  expect([screen.queryByText("尚未检查更新") !== null, screen.queryByText("未能更新：更新信息无法识别") !== null]).toEqual([true, true]);
+  await tell({ last: null });
+  instead.set("updates_check", () => Promise.reject({ code: "busy", message: "正在进行同类操作，请稍候" }));
+  await user.click(button("检查更新")!);
+  expect(await screen.findByText("正在进行同类操作，请稍候")).toBeTruthy();
+
+  await tell({ available: notes });
   expect(["0.2.1 可用", "将在空闲时自动安装。", "修正一处问题"].filter((text) => !screen.queryByText(text))).toEqual([]);
   instead.set("updates_install", ({ force }: { force: boolean }) => (force ? 0 : 2));
   await user.click(button("立即更新")!);
@@ -232,9 +240,13 @@ it("更新：检查、下载与失败的说明；有已暂停的进程时先确�
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
   await tell({ available: notes, phase: "downloading", progress: 42 });
-  expect([screen.queryByText("正在下载… 42%") !== null, (button("检查更新") as HTMLButtonElement).disabled]).toEqual([true, true]);
+  // 屏幕阅读器读出状态的改变，但不逐次读出百分比
+  const live = screen.getAllByRole("status").map((element) => element.textContent), bar = screen.getByRole("progressbar");
+  expect([live.includes("正在下载…"), bar.getAttribute("aria-valuenow"), bar.textContent, bar.closest("[role=status]"), (button("检查更新") as HTMLButtonElement).disabled]).toEqual([true, "42", " 42%", null, true]);
   await tell({ available: notes, problem: "下载的文件与更新信息不符" });
   expect([screen.queryByText("未能更新：下载的文件与更新信息不符") !== null, screen.queryByText("将在空闲时自动安装。"), button("打开下载页") !== null]).toEqual([true, null, true]);
+  await tell({ available: notes, ready: true, way: "asks" });
+  expect([screen.queryByText("0.2.1 已安装，重新启动后生效") !== null, button("重新启动") !== null, button("立即更新"), button("打开下载页")]).toEqual([true, true, null, null]);
   await tell({ available: notes, way: "unknown" });
   expect([button("立即更新"), screen.queryByText("无法得知应用的安装方式，只提醒，不自动安装。") !== null]).toEqual([null, true]);
   await user.click(button("打开下载页")!);
