@@ -98,7 +98,7 @@ small, .facts, .crew, .note, table { font-size: var(--small); color: var(--secon
 .track.alarm i { background: var(--waiting); }
 .waiting .right { color: var(--waiting); }
 .leaf { padding: 8px 0 8px calc(var(--depth, 0) * 16px); } .leaf .name { font-size: calc(var(--body) * .94); } .leaf .dot { width: 8px; height: 8px; margin: 0 2px 0 0; } .leaf .facts { margin-left: 20px; }
-.leaf.over .name { color: var(--secondary); } .end { display: grid; place-items: center; width: 12px; margin-right: -2px; color: var(--secondary); } .end svg { width: 14px; height: 14px; stroke-width: 2.4; } .end.failed, .end.limited { color: var(--waiting); }
+.leaf.over .name { color: var(--secondary); } .end { display: grid; place-items: center; width: 14px; margin: 0 2px 0 -4px; color: var(--secondary); } .end svg { width: 14px; height: 14px; stroke-width: 2.4; } .end.failed, .end.limited { color: var(--waiting); }
 .leaf > button, .leaf > a, li.leaf { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; } .leaf > button > .main { flex: 1; }
 .leaf > .fold > .leaf:first-child { padding-top: 16px; } .leaf > .fold > .leaf:last-child { padding-bottom: 0; }
 .caption { padding: 10px 0 2px; font-size: var(--small); color: var(--secondary); }

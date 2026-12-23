@@ -220,5 +220,7 @@
   "sums": "SHA-256 checksums",
   "foot": "Licensed under Apache 2.0. Tool names and logos belong to their owners and are used only to identify each tool.",
   "sessionTools": "Shows open sessions from these 7 tools",
-  "usageTools": "Tracks usage across these 16 tools"
+  "usageTools": "Tracks usage across these 16 tools",
+  "loadTitle": "See what each session is using",
+  "load": "CPU, memory, and GPU are added up per session, and you can expand any session to see its processes. Everything the app paused, and why, is kept in a log, and you can resume or end a process yourself at any time."
 }

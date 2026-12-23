@@ -93,7 +93,7 @@ for language, docs in (("zh", "docs"), ("en", "docs/en")):
         "touch": "".join(f"<li>{line}</li>" for line in w["touch"]),
         "tree": "".join(f'<li class="{kind}" style="--depth:{depth}">{name}<span>{note}</span></li>' for depth, name, note, kind in w["tree"]),
         "toolsLive": tools(LIVE), "toolsAll": tools(TOOLS),
-        **{f"shot{name.capitalize()}": shot(docs, name, w["alt"][name]) for name in ("sessions", "usage", "desktop", "phone")},
+        **{f"shot{name.capitalize()}": shot(docs, name, w["alt"][name]) for name in ("sessions", "performance", "usage", "desktop", "phone")},
         "systems": systems, "notes": "".join(f"<p>{line.replace('{repo}', REPO)}</p>" for line in w["notes"]),
         "sumRows": "".join(f"<li>{name}<code>{value}</code></li>" for name, value in sums.items()),
         "json": json.dumps(w, ensure_ascii=False).replace("<", "\\u003c"),

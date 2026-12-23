@@ -65,7 +65,7 @@ if (typeof document !== "undefined") {
   // 主画面
   const TOTAL = 36, END = 14, TOP = 38, stage = document.getElementById("stage"), notes = document.getElementById("notes");
   const chart = stage.querySelector("svg"), gigabytes = (value) => `${value.toFixed(1)} GB`;
-  const wave = (t, a, b) => Math.sin(t * a) * b + Math.sin(t * a * 2.3 + 1) * b * 0.5;
+  const wave = (t, a, b) => (Math.sin(t * a) + Math.sin(t * a * 2.3 + 1) * 0.5) * b * 0.4;
   let mode = "pause", run;
 
   const others = (t) => [18.6 + wave(t, 0.8, 0.18), 2.6 + wave(t, 1.7, 0.12), 2.4 + wave(t + 3, 1.3, 0.1)];
@@ -143,7 +143,7 @@ if (typeof document !== "undefined") {
       const line = all.map((row, index) => `${x(row[0]).toFixed(1)} ${y(above[index]).toFixed(1)}`), floor = all.map((row, index) => `${x(row[0]).toFixed(1)} ${y(below[index]).toFixed(1)}`).reverse();
       parts.push(svg("path", { class: `layer ${name}`, d: `M${line.join("L")}L${floor.join("L")}Z` }));
       if (name === "node") parts.push(svg("path", { class: "edge", d: `M${line.filter((_, index) => all[index][4] > 0).join("L") || "0 0"}` }));
-      if (name !== "node") parts.push(svg("text", { class: "band", x: left + 8, y: y(below[0] + first[at + 1] / 2) + 4 }, text[{ system: "system", a: "sessionA", b: "sessionB" }[name]]));
+      if (name !== "node") parts.push(svg("text", { class: "band", x: x(7 / 6) + 8, y: y(below[0] + first[at + 1] / 2) + 4 }, text[{ system: "system", a: "sessionA", b: "sessionB" }[name]]));
       below = above;
     });
     parts.push(svg("path", { class: "limit", d: `M${left} ${y(TOTAL)}H${right}` }), svg("text", { class: "limit-text", x: left + 8, y: y(TOTAL) - 6 }, text.limit));

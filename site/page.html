@@ -16,8 +16,8 @@
 <main id="top">
 <section class="hero">
 <h1>{h1}</h1>
-<p class="lead">{lead}</p>
-<p class="act"><a class="button" id="hero-get" href="#get">{download}</a><a class="quietly" id="hero-other" href="#get" hidden>{heroOther}</a><span>{free}</span></p>
+<div><p class="lead">{lead}</p>
+<p class="act"><a class="button" id="hero-get" href="#get">{download}</a><a class="quietly" id="hero-other" href="#get" hidden>{heroOther}</a><span>{free}</span></p></div>
 </section>
 
 <section class="stage" id="stage" aria-label="{simLabel}">
@@ -34,6 +34,11 @@
 <section class="judge">
 <div class="say"><h2>{judgeTitle}</h2><p>{judge}</p></div>
 <ul class="curves">{curves}</ul>
+</section>
+
+<section class="more flip">
+<div class="say"><h2>{loadTitle}</h2><p>{load}</p></div>
+{shotPerformance}
 </section>
 
 <section class="checks">
