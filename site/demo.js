@@ -1,4 +1,4 @@
-// 介绍页的演示。判定泄漏的规则与应用相同（Sources/Live/Watchdog.swift 的 leak），只是时间加快了 60 倍。
+// 介绍页的演示。判定泄漏的规则与应用相同（Sources/Live/Watchdog.swift 的 leak）。
 
 /** 持续增长：增幅达到设定值，全程几乎没有回落，后段没有放缓。points 为 [分钟, GB]，返回增长前后的数值与预计用尽的分钟数 */
 function leak(points, available = Infinity) {
@@ -29,9 +29,35 @@ const curves = {
 };
 const trace = (curve) => Array.from({ length: 31 }, (_, at) => [at / 6, curve(at / 6)]);
 
+/** 一台 24 GB 内存的电脑：node 自第一分钟起泄漏。每个采样为 [分钟, 系统, 其余会话, node] */
+const TOTAL = 24, STEP = 1 / 6;
+const wave = (t, a, b) => (Math.sin(t * a) + Math.sin(t * a * 2.3 + 1) * 0.5) * b;
+const base = (t) => [9 + wave(t, 0.8, 0.05), 3.6 + wave(t, 1.7, 0.05)];
+/** 推进一个采样。act 为 grow、pause 或 end */
+function next(row, act) {
+  const t = row[0] + STEP, rest = base(t);
+  const node = act === "grow" ? (row[3] || 0.4) + 1.12 * STEP + Math.sin(t * 11) * 0.02 : act === "end" ? Math.max(0, row[3] * 0.72 - 0.03) : row[3];
+  return [t, ...rest, Math.min(node, TOTAL - rest[0] - rest[1])];
+}
+/** 自动暂停的全过程；found 为判定为泄漏的时刻 */
+function run() {
+  const rows = [[0, ...base(0), 0]];
+  let found = null;
+  while (rows.at(-1)[0] < 10) {
+    const row = rows.at(-1);
+    if (!found && row[0] >= 1) {
+      const result = leak(rows.filter((each) => each[3] > 0).map((each) => [each[0], each[3]]), TOTAL - row[1] - row[2] - row[3]);
+      // 预计 15 分钟内用尽时才暂停
+      if (result && result.left <= 15) found = { at: row[0], ...result };
+    }
+    rows.push(row[0] < 1 ? [row[0] + STEP, ...base(row[0] + STEP), 0] : next(row, found ? "pause" : "grow"));
+  }
+  return { rows, found };
+}
+
 if (typeof document !== "undefined") {
   const text = JSON.parse(document.getElementById("text").textContent), fill = (line, values) => line.replace(/\{(\w+)\}/g, (_, key) => values[key]);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, byId = (id) => document.getElementById(id);
   const svg = (name, attributes = {}, inner) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", name);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -39,160 +65,116 @@ if (typeof document !== "undefined") {
     return node;
   };
 
-  // 各系统：下载按钮指向当前所用的
+  // 下载按钮指向当前所用的系统
   const agent = navigator.userAgent, touch = /iPhone|iPad|Android/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
   const system = touch ? "" : /Windows/.test(agent) ? "windows" : /Mac/.test(agent) ? "mac" : /Linux/.test(agent) ? "linux" : "";
-  document.body.classList.toggle("pc", system === "windows" || system === "linux");
-  const mine = document.querySelector(`[data-system="${system}"]`);
+  const mine = system && document.querySelector(`[data-system="${system}"]`);
   if (mine) {
     mine.classList.add("mine");
-    const button = document.getElementById("hero-get");
-    button.href = mine.querySelector(".get").href;
+    const button = byId("hero-get");
+    button.href = mine.querySelector(".pill").href;
     button.setAttribute("download", "");
     button.textContent = fill(text.heroGet, { system: text.systems[system][0] });
-    document.getElementById("hero-other").hidden = false;
   }
 
-  // 四种走势的小图
   for (const node of document.querySelectorAll("[data-curve]")) {
-    const points = trace(curves[node.dataset.curve]), x = (t) => (t / 5) * 200, y = (memory) => 104 - (memory / 3.8) * 96;
-    const line = points.map(([t, memory], at) => `${at ? "L" : "M"}${x(t).toFixed(1)} ${y(memory).toFixed(1)}`).join("");
-    const picture = svg("svg", { viewBox: "0 0 200 108", "aria-hidden": "true", class: leak(points) ? "bad" : "" });
-    picture.append(svg("path", { d: `${line}L200 108L0 108Z`, class: "area" }), svg("path", { d: line, class: "line" }));
-    node.prepend(picture);
+    const points = trace(curves[node.dataset.curve]), line = points.map(([t, memory], at) => `${at ? "L" : "M"}${(t * 40).toFixed(1)} ${(104 - (memory / 3.8) * 96).toFixed(1)}`).join("");
+    const picture = svg("svg", { viewBox: "0 0 200 104", preserveAspectRatio: "none", "aria-hidden": "true" });
+    picture.append(svg("path", { d: `${line}L200 104L0 104Z`, class: "area" }), svg("path", { d: line, class: "line" }));
+    node.append(picture);
   }
 
-  // 主画面
-  const TOTAL = 36, END = 14, TOP = 38, stage = document.getElementById("stage"), notes = document.getElementById("notes");
-  const chart = stage.querySelector("svg"), gigabytes = (value) => `${value.toFixed(1)} GB`;
-  const wave = (t, a, b) => (Math.sin(t * a) + Math.sin(t * a * 2.3 + 1) * 0.5) * b * 0.4;
-  let mode = "pause", run;
+  // 演示：滚动的位置对应时间，末尾可以亲自选择
+  const story = byId("performance"), chart = story.querySelector("svg"), captions = [...story.querySelectorAll(".captions > div")], toast = byId("toast"), choice = story.querySelector(".choice"), after = byId("after");
+  const { rows, found } = run(), START = 1 + STEP;
+  toast.querySelector("p").textContent = fill(text.toast, { to: `${found.to.toFixed(1)} GB` });
+  /** 滚动的比例 → 分钟 */
+  const stops = [[0, 0.6], [0.04, START], [0.27, 1 + (found.at - 1) * 0.55], [0.5, found.at], [0.74, found.at + 1.6], [1, found.at + 2.4]];
+  const minute = (p) => { const at = Math.max(1, stops.findIndex(([edge]) => p <= edge)), [a, b] = [stops[at - 1], stops[at]]; return a[1] + ((p - a[0]) / (b[0] - a[0])) * (b[1] - a[1]); };
+  let live = null, shown = "", size = { width: 0, height: 0 };
 
-  const others = (t) => [18.6 + wave(t, 0.8, 0.18), 2.6 + wave(t, 1.7, 0.12), 2.4 + wave(t + 3, 1.3, 0.1)];
-  function begin() {
-    notes.replaceChildren();
-    run = { t: 0, state: "before", node: 0, points: [], layers: [], events: [], found: false, trusted: false, done: false };
-    note("quiet");
-  }
-  function mark(kind) { run.events.push({ kind, t: run.t }); }
-
-  function note(kind, values = {}) {
-    notes.querySelector(".quiet")?.remove();
-    notes.querySelectorAll(".actions").forEach((node) => node.remove());
-    const item = document.createElement("div");
-    if (kind === "quiet") { item.className = "quiet"; item.textContent = text.quiet; notes.append(item); return; }
-    item.className = "note";
-    const [title, body] = [document.createElement("b"), document.createElement("p")];
-    title.textContent = text[`note${kind}Title`];
-    body.textContent = fill(text[`note${kind}`], values);
-    const session = document.createElement("span");
-    session.textContent = text.noteSession;
-    item.append(title, session, body);
-    if (kind === "Pause") {
-      const actions = document.createElement("div");
-      actions.className = "actions";
-      for (const [label, act] of [[text.resume, resume], [text.end, end]]) {
-        const button = document.createElement("button");
-        button.type = "button"; button.textContent = label; button.onclick = act;
-        actions.append(button);
-      }
-      item.append(actions);
-    }
-    notes.prepend(item);
-    // 只保留最近两条
-    [...notes.children].slice(2).forEach((node) => node.remove());
-  }
-  function resume() { run.state = "growing"; run.trusted = true; run.done = false; mark("resumed"); note("Resumed"); start(); }
-  function end() { run.state = "ending"; run.done = false; mark("ended"); note("Ended"); start(); }
-
-  /** 向前推进一个采样（10 秒） */
-  function step() {
-    run.t += 1 / 6;
-    const base = others(run.t);
-    if (run.state === "before" && run.t >= 1) { run.state = "growing"; run.node = 0.6; mark("start"); }
-    if (run.state === "growing") run.node += 0.93 / 6 + Math.sin(run.t * 11) * 0.02;
-    if (run.state === "ending") run.node = Math.max(0, run.node * 0.45 - 0.05);
-    const rest = base[0] + base[1] + base[2];
-    if (run.state === "growing" && rest + run.node >= TOTAL) {
-      run.node = TOTAL - rest;
-      if (!run.full) { run.full = true; mark("full"); note("Full", { p: pressure(TOTAL) }); }
-    }
-    run.layers.push([run.t, ...base, run.node]);
-    if (run.node > 0 && run.state === "growing") run.points.push([run.t, run.node]);
-    const found = !run.found && leak(run.points, TOTAL - rest - run.node);
-    if (found) {
-      run.found = true;
-      mark("found");
-      const values = { from: gigabytes(found.from), to: gigabytes(found.to), n: Math.max(1, Math.floor(found.left)) };
-      note("Leak", values);
-      // 预计 15 分钟内用尽时才暂停
-      if (mode === "pause" && !run.trusted && found.left <= 15) { run.state = "paused"; run.events.at(-1).kind = "paused"; note("Pause", values); }
-    }
-    if (run.t >= END) run.done = true;
-  }
-  const pressure = (used) => Math.round(Math.min(1, used / TOTAL) ** 2.2 * 97);
-
-  function draw() {
-    const { width, height } = chart.getBoundingClientRect(), left = 4, right = width - 74, bottom = height - 24;
+  function draw(list, t) {
+    const { width, height } = size;
     if (!width) return;
-    const x = (t) => left + (t / END) * (right - left), y = (memory) => bottom - (memory / TOP) * (bottom - 8);
-    chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    const parts = [], rows = run.layers.length ? run.layers : [[0, ...others(0), 0]];
-    const first = [0, ...others(0), 0], all = [first, ...rows];
-    let below = all.map(() => 0);
-    ["system", "a", "b", "node"].forEach((name, at) => {
-      const above = all.map((row, index) => below[index] + row[at + 1]);
-      const line = all.map((row, index) => `${x(row[0]).toFixed(1)} ${y(above[index]).toFixed(1)}`), floor = all.map((row, index) => `${x(row[0]).toFixed(1)} ${y(below[index]).toFixed(1)}`).reverse();
-      parts.push(svg("path", { class: `layer ${name}`, d: `M${line.join("L")}L${floor.join("L")}Z` }));
-      if (name === "node") parts.push(svg("path", { class: "edge", d: `M${line.filter((_, index) => all[index][4] > 0).join("L") || "0 0"}` }));
-      if (name !== "node") parts.push(svg("text", { class: "band", x: x(7 / 6) + 8, y: y(below[0] + first[at + 1] / 2) + 4 }, text[{ system: "system", a: "sessionA", b: "sessionB" }[name]]));
-      below = above;
-    });
-    parts.push(svg("path", { class: "limit", d: `M${left} ${y(TOTAL)}H${right}` }), svg("text", { class: "limit-text", x: left + 8, y: y(TOTAL) - 6 }, text.limit));
-    const now = all.at(-1), used = now[1] + now[2] + now[3] + now[4], at = [x(now[0]), y(used)];
-    for (const event of run.events) {
-      const row = all.findLast((row) => row[0] <= event.t + 1e-6), top = y(row[1] + row[2] + row[3] + row[4]);
-      // 时间轴下方逐一标出，相邻的错开
-      const near = x(event.t) > right - 60;
-      parts.push(svg("path", { class: "tick", d: `M${x(event.t)} ${top}V${bottom}` }), svg("circle", { class: `dot ${event.kind}`, cx: x(event.t), cy: top, r: 5 }), svg("text", { class: `when ${event.kind}`, x: x(event.t), y: bottom + 17, "text-anchor": near ? "end" : "middle" }, text.marks[event.kind]));
-    }
-    if (now[4] > 0) {
-      parts.push(svg("text", { class: "size", x: at[0] + 10, y: Math.max(20, at[1] + 6) }, now[4].toFixed(1)), svg("text", { class: "unit", x: at[0] + 10, y: Math.max(36, at[1] + 22) }, "GB"));
+    // 当前时刻总在画面的三分之二处，过去的向左延伸
+    const span = Math.max(found.at + 2.4, t), right = width * (width < 700 ? 0.6 : 0.64), x = (at) => (at / span) * right, y = (memory) => height - (memory / 27) * (height - 10);
+    let end = list.findIndex((row) => row[0] > t);
+    if (end < 0) end = list.length;
+    const past = list.slice(0, Math.max(1, end)), later = list[end], last = past.at(-1);
+    // 两个采样之间按比例补一个，滚动时连续
+    if (later) { const part = (t - last[0]) / (later[0] - last[0]); past.push(last.map((value, at) => value + (later[at] - value) * part)); }
+    const tip = past.at(-1), edgeOf = (count) => past.map((row) => `${x(row[0]).toFixed(1)} ${y(row.slice(1, count + 1).reduce((sum, value) => sum + value, 0)).toFixed(1)}`);
+    const levels = [past.map((row) => `${x(row[0]).toFixed(1)} ${height}`), edgeOf(1), edgeOf(2), edgeOf(3)];
+    const layer = (name, at) => svg("path", { class: `layer ${name}`, d: `M${levels[at].join("L")}L${[...levels[at - 1]].reverse().join("L")}Z` });
+    const gradient = svg("linearGradient", { id: "hot", x1: 0, y1: 0, x2: 0, y2: 1 });
+    gradient.append(svg("stop", { offset: 0, "stop-color": "#ff5fae", "stop-opacity": 0.85 }), svg("stop", { offset: 1, "stop-color": "#a32a6b", "stop-opacity": 0.55 }));
+    const parts = [gradient, layer("system", 1), layer("others", 2), layer("node", 3), svg("path", { class: "limit", d: `M0 ${y(TOTAL)}H${width}` }), svg("text", { class: "limit-text", x: width - 20, y: y(TOTAL) - 10, "text-anchor": "end" }, text.limit)];
+    const hot = levels[3].filter((_, at) => past[at][3] > 0.02), margin = Math.max(20, width * 0.03);
+    if (hot.length > 1) parts.push(svg("path", { class: "edge", d: `M${hot.join("L")}` }));
+    parts.push(svg("text", { x: margin, y: y(4.5) }, text.system), svg("text", { x: margin, y: y(tip[1] + tip[2] / 2) + 5 }, text.others));
+    if (tip[3] > 0.02) {
+      const [left, top] = [x(tip[0]), y(tip[1] + tip[2] + tip[3])], letters = Math.min(84, Math.max(44, width * 0.06));
+      parts.push(svg("circle", { class: "tip", cx: left, cy: top, r: 7 }), svg("text", { class: "size", x: left + 24, y: top + letters * 0.5 }, tip[3].toFixed(1)), svg("text", { class: "unit", x: left + 27, y: top + letters * 0.5 + Math.max(26, letters * 0.42) }, "GB"), svg("text", { class: "whose", x: left + 27, y: top - letters * 0.42 }, text.leaking));
     }
     chart.replaceChildren(...parts);
-    const percent = pressure(used);
-    stage.dataset.level = percent >= 85 ? "critical" : percent >= 62 ? "warning" : "normal";
-    document.getElementById("pressure").textContent = `${percent}%`;
-    document.getElementById("bar").style.transform = `scaleX(${percent / 100})`;
-    document.getElementById("minute").textContent = fill(text.minute, { n: Math.floor(run.t) });
+  }
+  function show(step) {
+    const key = `${step}${live ? "x" : ""}`;
+    if (key === shown) return;
+    shown = key;
+    captions.forEach((node, at) => { node.classList.toggle("on", at === step); node.classList.toggle("past", at < step); });
+    toast.classList.toggle("on", step === 2);
+    choice.classList.toggle("on", step === 3);
+  }
+  function place() {
+    const box = story.getBoundingClientRect(), p = still ? 1 : Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - innerHeight)));
+    if (live && p < 0.7) reset();
+    show(p < 0.26 ? 0 : p < 0.5 ? 1 : p < 0.76 ? 2 : 3);
+    if (!live) draw(rows, minute(p));
   }
 
-  let frame = 0, before = 0, visible = true;
+  /** 选择之后按时间继续，每秒两分钟 */
+  function choose(act) {
+    const from = minute(1), list = rows.filter((row) => row[0] <= from);
+    live = { act, t: list.at(-1)[0], list, before: performance.now() };
+    after.textContent = act === "end" ? text.afterEnd : text.afterResume;
+    for (const id of ["resume", "end"]) byId(id).hidden = true;
+    byId("replay").hidden = false;
+    if (still) { while (!done()) push(); draw(live.list, live.t); } else requestAnimationFrame(tick);
+  }
+  const full = (row) => row[1] + row[2] + row[3] >= TOTAL - 0.01, done = () => (live.act === "end" ? live.list.at(-1)[3] < 0.02 : full(live.list.at(-1)));
+  function push() { live.list.push(next(live.list.at(-1), live.act === "end" ? "end" : "grow")); live.t = live.list.at(-1)[0]; if (live.act === "grow" && full(live.list.at(-1))) after.textContent = text.afterFull; }
   function tick(now) {
-    frame = 0;
-    const steps = Math.min(4, Math.floor((now - before) / (1000 / 6)));
-    if (steps) { before = now - ((now - before) % (1000 / 6)); for (let at = 0; at < steps && !run.done; at++) step(); draw(); }
-    if (!run.done && visible) frame = requestAnimationFrame(tick);
+    if (!live) return;
+    const wanted = live.t + ((now - live.before) / 1000) * (live.act === "end" ? 1.2 : 2);
+    live.before = now;
+    while (live.list.at(-1)[0] < wanted && !done()) { live.list.push(next(live.list.at(-1), live.act)); }
+    live.t = Math.min(wanted, live.list.at(-1)[0]);
+    draw(live.list, live.t);
+    if (done() && live.t >= live.list.at(-1)[0]) { if (live.act === "grow") after.textContent = text.afterFull; return; }
+    requestAnimationFrame(tick);
   }
-  function start() {
-    // 不播放动画时直接到结尾
-    if (still) { while (!run.done) step(); draw(); return; }
-    if (!frame && visible && !run.done) { before = performance.now(); frame = requestAnimationFrame(tick); }
-  }
-  function choose(next) {
-    mode = next;
-    document.querySelectorAll("[data-mode]").forEach((node) => node.setAttribute("aria-pressed", String(node.dataset.mode === mode)));
-    begin(); draw(); start();
-  }
-  document.querySelectorAll("[data-mode]").forEach((node) => { node.onclick = () => choose(node.dataset.mode); });
-  document.getElementById("replay").onclick = () => choose(mode);
-  new ResizeObserver(draw).observe(chart);
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); }).observe(stage);
-  begin();
-  choose("pause");
+  function reset() { live = null; after.textContent = ""; for (const id of ["resume", "end"]) byId(id).hidden = false; byId("replay").hidden = true; shown = ""; }
+  byId("resume").onclick = () => choose("grow");
+  byId("end").onclick = () => choose("end");
+  byId("replay").onclick = () => { reset(); place(); };
+
+  let waiting = false;
+  const request = () => { if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; place(); }); } };
+  new ResizeObserver(([entry]) => { size = entry.contentRect; chart.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`); shown = ""; request(); }).observe(chart);
+  // 只在演示进入画面时随滚动更新
+  new IntersectionObserver(([entry]) => { (entry.isIntersecting ? addEventListener : removeEventListener)("scroll", request, { passive: true }); request(); }).observe(story);
+
+  // 导航栏的玻璃
+  const bar = document.querySelector(".bar"), looks = { day: { tint: "#ffffff", cover: 0.55, saturation: 1.6, shine: 0.95, sheen: 0.35, line: 0.08, shadow: 0.12 }, night: { tint: "#1c1c1e", cover: 0.45, saturation: 1.3, shine: 0.5, sheen: 0.1, line: 0.25, shadow: 0.4 } };
+  let glass, night = false;
+  // 位于黑色的演示之上时换成深色
+  const dress = () => { const box = story.getBoundingClientRect(), over = box.top < 38 && box.bottom > 38; if (over === night) return; night = over; bar.classList.toggle("night", night); glass?.update(looks[night ? "night" : "day"]); };
+  addEventListener("scroll", dress, { passive: true });
+  addEventListener("DOMContentLoaded", () => { if (globalThis.Glass?.supported) glass = Glass.attach(bar, looks.day); dress(); });
 } else {
-  // 由 node site/demo.js 核对：只有最后一种判定为泄漏
-  const found = Object.fromEntries(Object.entries(curves).map(([name, curve]) => [name, Boolean(leak(trace(curve)))]));
-  console.log(found);
-  if (found.compile || found.gc || found.load || !found.leak) process.exit(1);
+  // 由 node site/demo.js 核对：只有最后一种判定为泄漏；演示中确实判定为泄漏并暂停
+  const found = Object.fromEntries(Object.entries(curves).map(([name, curve]) => [name, Boolean(leak(trace(curve)))])), demo = run();
+  console.log(found, demo.found);
+  if (found.compile || found.gc || found.load || !found.leak || !demo.found || demo.rows.at(-1)[3] !== demo.rows.find((row) => row[0] > demo.found.at)[3]) process.exit(1);
 }

@@ -2,79 +2,80 @@
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{title}</title>
 <meta name="description" content="{description}">
-<meta name="theme-color" content="#e6effb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17182a" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Sessions Helper">
+<meta property="og:description" content="{description}">
 <link rel="icon" href="{icon}">
+<link rel="stylesheet" href="{glassStyle}">
 <style>
 {style}</style>
 </head>
 <body>
-<header class="bar"><a class="brand" href="#top"><img src="{icon}" alt="" width="28" height="28">Sessions Helper</a><nav><a href="#get">{download}</a><a href="{swapFile}">{swap}</a><a href="{repo}">{source}</a></nav></header>
+<nav class="bar" aria-label="Sessions Helper"><a class="brand" href="#top"><img src="{icon}" alt="" width="24" height="24">Sessions Helper</a><span><a class="wide" href="#performance">{navPerformance}</a><a class="wide" href="#features">{navFeatures}</a><a href="{swapFile}">{swap}</a><a class="wide" href="{repo}">{source}</a><a class="pill" href="#get">{download}</a></span></nav>
 <main id="top">
-<section class="hero">
+<header class="hero">
+<img class="mark" src="{icon}" alt="" width="92" height="92">
 <h1>{h1}</h1>
-<div><p class="lead">{lead}</p>
-<p class="act"><a class="button" id="hero-get" href="#get">{download}</a><a class="quietly" id="hero-other" href="#get" hidden>{heroOther}</a><span>{free}</span></p></div>
-</section>
+<p class="lead">{lead}</p>
+<p class="act"><a class="pill big" id="hero-get" href="#get">{download}</a><a class="link" href="{repo}">{source}</a></p>
+<p class="small">{free}</p>
+<div class="scene">{shotHero}</div>
+</header>
 
-<section class="stage" id="stage" aria-label="{simLabel}">
-<div class="controls">
-<div class="modes" role="group"><button type="button" data-mode="pause" aria-pressed="true">{modePause}</button><button type="button" data-mode="notify" aria-pressed="false">{modeNotify}</button></div>
-<button type="button" id="replay">{replay}</button>
-<span id="minute"></span>
-<span class="pressure"><span>{pressure}</span><b id="pressure">0%</b><i aria-hidden="true"><i id="bar"></i></i></span>
+<section class="story" id="performance" aria-label="{storyLabel}">
+<div class="pin">
+<div class="captions">{captions}</div>
+<div class="choice"><button type="button" id="resume">{resume}</button><button type="button" id="end">{end}</button><button type="button" id="replay" hidden>{replay}</button><p id="after" aria-live="polite"></p></div>
+<svg role="img" aria-label="{storyLabel}"></svg>
+<div class="toast" id="toast"><img src="{icon}" alt="" width="38" height="38"><div><b>{toastTitle}</b><span>{session}</span><p></p></div></div>
+<p class="small">{storyNote}</p>
 </div>
-<div class="screen"><svg role="img" aria-label="{simLabel}"></svg><div id="notes" aria-live="polite"></div></div>
-<p class="fine">{simNote}</p>
 </section>
 
-<section class="judge">
-<div class="say"><h2>{judgeTitle}</h2><p>{judge}</p></div>
+<section class="gray">
+<div class="head"><h2>{judgeTitle}</h2><p>{judge}</p></div>
 <ul class="curves">{curves}</ul>
 </section>
 
-<section class="more flip">
-<div class="say"><h2>{loadTitle}</h2><p>{load}</p></div>
-{shotPerformance}
+<section>
+<div class="head"><h2>{touchTitle}</h2><p>{touchLead}</p></div>
+<ul class="facts">{facts}</ul>
+<div class="grid">
+<div class="tile soft half"><p class="say"><b>{treeTitle}</b> {treeLead}</p><ul class="tree">{tree}</ul></div>
+<div class="tile sky half crop"><p class="say"><b>{loadTitle}</b> {load}</p>{shotPerformance}</div>
+</div>
 </section>
 
-<section class="checks">
-<div class="say"><h2>{checksTitle}</h2><p>{checks}</p></div>
+<section class="specs">
+<div class="head"><h2>{checksTitle}</h2><p>{checks}</p></div>
 <div class="table"><table>{checksTable}</table></div>
 </section>
 
-<section class="touch">
-<div class="say"><h2>{touchTitle}</h2><ul>{touch}</ul></div>
-<ul class="tree">{tree}</ul>
+<section class="gray" id="features">
+<div class="head"><h2>{moreTitle}</h2></div>
+<div class="grid">
+<div class="tile tall crop"><p class="say"><b>{sessionsTitle}</b> {sessions}</p>{shotSessions}</div>
+<div class="side">
+<div class="tile"><p class="say"><b>{toolsTitle}</b> {tools}</p><ul class="tools seven">{toolsLive}</ul></div>
+<div class="tile rose"><p class="say"><b>{alertTitle}</b> {alert}</p><div class="stack">{alerts}</div></div>
+</div>
+<div class="tile full usage"><div><p class="say"><b>{usageTitle}</b> {usage}</p><p class="small">{usageNote}</p></div>{shotUsage}<div class="every"><h3>{usageTools}</h3><ul class="tools">{toolsAll}</ul></div></div>
+<div class="tile half mint crop phone"><p class="say"><b>{phoneTitle}</b> {phone}</p><div class="device">{shotPhone}</div></div>
+<div class="tile half dark read"><p class="say"><b>{privacyTitle}</b> {privacy}</p><p class="act"><a class="link" href="{repo}">{source}</a></p></div>
+</div>
 </section>
 
-<section class="more">
-<div class="say"><h2>{sessionsTitle}</h2><p>{sessions}</p><h3>{sessionTools}</h3><ul class="tools">{toolsLive}</ul></div>
-{shotSessions}
-</section>
-
-<section class="wide">
-<div class="say"><h2>{usageTitle}</h2><p>{usage}</p></div>
-<div class="mac">{shotUsage}</div><div class="desktop">{shotDesktop}</div>
-<h3>{usageTools}</h3><ul class="tools">{toolsAll}</ul>
-</section>
-
-<section class="wide">
-<div class="say"><h2>{phoneTitle}</h2><p>{phone}</p></div>
-{shotPhone}
-</section>
-
-<section class="get" id="get">
-<h2>{getTitle}</h2>
+<section id="get" class="get">
+<div class="head"><h2>{getTitle}</h2></div>
 <div class="systems">{systems}</div>
-<div class="after"><div><h3>{notesTitle}</h3>{notes}</div><details><summary>{sums}</summary><ul>{sumRows}</ul></details></div>
+<div class="notes"><h3>{notesTitle}</h3>{notes}<details><summary>{sums}</summary><ul>{sumRows}</ul></details></div>
 </section>
 </main>
 <footer><p>{foot}</p></footer>
 <script type="application/json" id="text">{json}</script>
+<script src="{glassScript}" defer></script>
 <script>
 {script}</script>
 </body>

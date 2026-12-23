@@ -171,7 +171,7 @@ enum Fixtures {
         order = [:]
         let app = AppModel(demo: { DemoSessions.snapshot(now: clock) }, expandAll: false, language: language), snapshot = DemoSessions.snapshot(now: clock)
         var result: [String: Any] = [:]
-        result["app"] = ["version": "0.1.0", "platform": "other", "device": "Demo PC", "cores": cores, "memory": installed, "demo": true,
+        result["app"] = ["version": "0.2.0", "platform": "other", "device": "Demo PC", "cores": cores, "memory": installed, "demo": true,
                          "abilities": ["tray": "click", "pause": true, "intervene": true, "graceful": true, "gpu": true, "frontmost": true, "cloud": true, "links": ["claude", "codex"]] as [String: Any]] as [String: Any]
         var plain = Files.json(app.settings.export(usage: app.usage.settings))!, own = plain["app"] as! [String: Any], look = own["appearance"] as! [String: Any]
         look["language"] = "system"; own["appearance"] = look

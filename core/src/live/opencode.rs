@@ -378,7 +378,7 @@ fn first(database: &Database, since: Value) -> Option<Vec<Record>> {
                 let begun = database.rows("SELECT time_created FROM message WHERE id = ?1", &[Value::Text(string(&message["parentID"]).unwrap_or_default())])?;
                 record.busy = begun.first().and_then(|row| row.integer(0)).or(Some(created));
                 let message = Value::Text(text(last, 0)?);
-                let written = database.rows("SELECT max(time_updated) FROM part WHERE message_id = ?1", &[message.clone()])?;
+                let written = database.rows("SELECT max(time_updated) FROM part WHERE message_id = ?1", std::slice::from_ref(&message))?;
                 record.updated = record.updated.max(written.first().and_then(|row| row.integer(0)).unwrap_or(0));
                 let tools = database.rows(TOOLS, &[message])?;
                 record.tools = tools.iter().filter_map(|tool| Some(Running { name: text(tool, 0)?, since: tool.integer(1)?, begun: Some(tool.text(2).is_some()) })).collect();

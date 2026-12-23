@@ -2,9 +2,9 @@
 """由安装包生成介绍页：python3 site/build.py <安装包所在的文件夹> <输出文件夹>
 
 文件夹中的安装包按名称识别系统；页面写明各自的大小与 SHA-256。输出的文件夹整个上传即可。
-文字在 zh.json 与 en.json，结构在 page.html，演示在 demo.js（node site/demo.js 核对其判定）。图片转为 WebP，需要 cwebp。
+文字在 zh.json 与 en.json，结构在 page.html，演示在 demo.js（node site/demo.js 核对其判定）；导航栏的玻璃与手机页面共用 phone/glass.js。
 """
-import base64, hashlib, html, json, pathlib, re, shutil, subprocess, sys
+import hashlib, html, json, pathlib, re, shutil, sys
 
 here = pathlib.Path(__file__).resolve().parent
 root = here.parent
@@ -31,12 +31,11 @@ def publish(data, stem, suffix):
     return name
 
 
-def shot(folder, name, alt):
-    path = root / folder / f"{name}.png"
-    head = path.read_bytes()[16:24]
-    width, height = int.from_bytes(head[:4], "big"), int.from_bytes(head[4:], "big")
-    data = subprocess.run(["cwebp", "-quiet", "-q", "88", "-m", "6", "-sharp_yuv", str(path), "-o", "-"], check=True, capture_output=True).stdout
-    return f'<img class="shot" src="{publish(data, name, ".webp")}" alt="{html.escape(alt)}" width="{width}" height="{height}" loading="lazy">'
+def shot(language, name, alt):
+    data = (here / f"images/{language}/{name}.webp").read_bytes()
+    number = lambda at, size: int.from_bytes(data[at:at + size], "little")
+    width, height = (number(24, 3) + 1, number(27, 3) + 1) if data[12:16] == b"VP8X" else (number(26, 2) & 0x3FFF, number(28, 2) & 0x3FFF)
+    return f'<img src="{publish(data, name, ".webp")}" alt="{html.escape(alt)}" width="{width}" height="{height}"{"" if name == "hero" else " loading=lazy"} decoding="async">'
 
 
 def icons():
@@ -72,13 +71,14 @@ sums = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in fil
 ICON, ICONS = publish((root / "phone/apple-touch-icon.png").read_bytes(), "icon", ".png"), icons()
 template, style, script = ((here / name).read_text() for name in ("page.html", "style.css", "demo.js"))
 
-for language, docs in (("zh", "docs"), ("en", "docs/en")):
+GLASS = {f"glass{kind}": publish((root / "phone" / name).read_bytes(), "glass", suffix) for kind, name, suffix in (("Script", "glass.js", ".js"), ("Style", "glass.css", ".css"))}
+for language in ("zh", "en"):
     w = json.loads((here / f"{language}.json").read_text())
     systems = ""
     for system, (name, needs) in w["systems"].items():
         main, *others = [(kind, files[system, kind]) for each, _, kind in KINDS if each == system]
-        systems += f'<section class="system" data-system="{system}"><h3>{name}<small>{main[1].name.split("-")[1]}</small></h3><p>{needs}</p><a class="file get" href="files/{main[1].name}" download><span>{w["get"]}</span><small>{w["main"][main[0]]}&ensp;{size(main[1])}</small></a>'
-        systems += "".join(f'<a class="other" href="files/{path.name}" download><span>{w["other"][kind]}</span><small>{size(path)}</small></a>' for kind, path in others) + "</section>"
+        systems += f'<div class="system" data-system="{system}"><h3>{name}</h3><p>{needs}</p><a class="pill" href="files/{main[1].name}" download>{w["get"]}</a><p class="small">{w["main"][main[0]]}&ensp;{main[1].name.split("-")[1]}&ensp;{size(main[1])}</p>'
+        systems += "".join(f'<a class="link other" href="files/{path.name}" download>{w["other"][kind]}&ensp;{size(path)}</a>' for kind, path in others) + "</div>"
     head, rows = w["checksHead"], w["checksRows"]
     quiet = {rows[0][2], rows[-1][2]}
     table = "<thead><tr>" + "".join(f'<th scope="col">{cell}</th>' for cell in head) + "</tr></thead><tbody>"
@@ -88,12 +88,14 @@ for language, docs in (("zh", "docs"), ("en", "docs/en")):
     parts = {
         **{key: value for key, value in w.items() if isinstance(value, str)},
         "icon": ICON, "repo": REPO, "style": style, "script": script,
-        "curves": "".join(f'<li data-curve="{key}" class="{key}"><b>{name}</b><span>{note}</span><em>{verdict}</em></li>' for key, name, note, verdict in w["curves"]),
+        "captions": "".join(f"<div><b>{title}</b><p>{line}</p></div>" for title, line in w["story"]),
+        "curves": "".join(f'<li data-curve="{key}" class="{key}"><p class="say"><b>{name}</b> {note}</p></li>' for key, name, note in w["curves"]),
+        "facts": "".join(f'<li><span class="fact">{fact}</span><p>{line}</p></li>' for fact, line in w["facts"]),
         "checksTable": table + "</tbody>",
-        "touch": "".join(f"<li>{line}</li>" for line in w["touch"]),
         "tree": "".join(f'<li class="{kind}" style="--depth:{depth}">{name}<span>{note}</span></li>' for depth, name, note, kind in w["tree"]),
-        "toolsLive": tools(LIVE), "toolsAll": tools(TOOLS),
-        **{f"shot{name.capitalize()}": shot(docs, name, w["alt"][name]) for name in ("sessions", "performance", "usage", "desktop", "phone")},
+        "alerts": "".join(f'<div class="toast"><img src="{ICON}" alt="" width="38" height="38"><div><b>{name}</b><p>{line}</p></div></div>' for name, line in w["alertSample"]),
+        "toolsLive": tools(LIVE), "toolsAll": tools(TOOLS), **GLASS,
+        **{f"shot{name.capitalize()}": shot(language, name, w["alt"][name]) for name in ("hero", "sessions", "performance", "usage", "phone")},
         "systems": systems, "notes": "".join(f"<p>{line.replace('{repo}', REPO)}</p>" for line in w["notes"]),
         "sumRows": "".join(f"<li>{name}<code>{value}</code></li>" for name, value in sums.items()),
         "json": json.dumps(w, ensure_ascii=False).replace("<", "\\u003c"),

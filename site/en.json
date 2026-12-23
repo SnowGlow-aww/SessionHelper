@@ -8,76 +8,38 @@
   "source": "Source code",
   "download": "Download",
   "get": "Download",
-  "h1": "Keep coding agents from exhausting your memory",
-  "lead": "During long runs, a command started by a coding agent can keep taking memory until the computer stops responding. Sessions Helper monitors the memory use of every command, alerts you to abnormal growth, and can pause the process automatically so that you can decide whether to resume or end it.",
   "heroGet": "Download for {system}",
-  "heroOther": "Other systems",
-  "free": "Free and open source. No account required.",
-  "simLabel": "Simulation: on a computer with 36 GB of memory, a node process started by one session is leaking",
-  "modePause": "Pause automatically",
-  "modeNotify": "Alert only",
-  "replay": "Replay",
-  "pressure": "Memory pressure",
-  "minute": "Minute {n}",
-  "axis": "{n} GB",
-  "limit": "36 GB installed",
-  "system": "System and other apps",
-  "sessionA": "Refactor sign-in flow",
-  "sessionB": "Chart color palette",
-  "leaking": "node in “Docs site redesign”",
-  "marks": {
-    "start": "node starts",
-    "found": "Leak detected",
-    "paused": "Paused",
-    "resumed": "Resumed",
-    "ended": "Ended",
-    "full": "Out of memory"
-  },
-  "noteLeakTitle": "Possible Memory Leak",
-  "noteSession": "Docs site redesign",
-  "noteLeak": "node grew from {from} to {to} in 5 minutes and is still growing. Available memory runs out in about {n} minutes.",
-  "notePauseTitle": "Paused node",
-  "notePause": "At the current rate, available memory will run out within 15 minutes. Memory involved: {to}.",
-  "noteFullTitle": "Low System Memory",
-  "noteFull": "Memory pressure remains high at {p}%. The system is swapping heavily, and every app responds more slowly.",
-  "noteEnded": "node has ended and its memory has been released. The session isn’t affected and can continue.",
-  "noteEndedTitle": "Ended node",
-  "noteResumed": "This process won’t be paused again.",
-  "noteResumedTitle": "node resumed",
-  "resume": "Resume",
-  "end": "End Process",
-  "quiet": "All normal. No alerts.",
-  "simNote": "Same detection rules as the app, 60 times faster. By default the app only alerts you and never touches a process; automatic pausing is turned on in Settings.",
-  "judgeTitle": "Telling leaks from normal growth",
-  "judge": "A fixed limit would also be triggered by normal work such as compiling. Sessions Helper analyzes the trend over time and reports a leak only when three conditions are met: the growth passes the threshold, memory hardly drops along the way, and the growth doesn’t slow down.",
-  "curves": [
-    [
-      "compile",
-      "Compiling",
-      "Rises, then stays level",
-      "No alert"
+  "systems": {
+    "mac": [
+      "macOS",
+      "macOS 15 or later, Apple silicon"
     ],
-    [
-      "gc",
-      "Garbage collection",
-      "Rises and falls in cycles",
-      "No alert"
+    "windows": [
+      "Windows",
+      "Windows 10 22H2 or later, x64"
     ],
-    [
-      "load",
-      "Loading data",
-      "Growth gradually slows",
-      "No alert"
-    ],
-    [
-      "leak",
-      "Memory leak",
-      "Keeps growing without slowing",
-      "Alert"
+    "linux": [
+      "Linux",
+      "WebKitGTK 4.1, x86_64"
     ]
+  },
+  "main": {
+    "zip": "App",
+    "exe": "Installer",
+    "deb": "Debian, Ubuntu"
+  },
+  "other": {
+    "msi": "Installer package (.msi)",
+    "AppImage": "Any distro (.AppImage)"
+  },
+  "notes": [
+    "The installers aren’t code-signed, so your system will warn about an unknown source. Download only from this page.",
+    "<b>macOS</b>: after the first attempt is blocked, choose Open Anyway in System Settings › Privacy &amp; Security.",
+    "<b>Windows</b>: when “Windows protected your PC” appears, choose More info, then Run anyway. It can’t run on PCs with Smart App Control turned on.",
+    "The Windows and Linux versions are new and have only been checked on test machines. On Windows 10 the app alerts you but can’t pause processes. Please report problems on <a href=\"{repo}/issues\">GitHub</a>."
   ],
-  "checksTitle": "Six checks, configured separately",
-  "checks": "The threshold and response of each check can be adjusted. The table shows the defaults.",
+  "sums": "SHA-256 checksums",
+  "foot": "Licensed under Apache 2.0. Tool names and logos belong to their owners and are used only to identify each tool.",
   "checksHead": [
     "Check",
     "Default trigger",
@@ -129,12 +91,6 @@
       "—"
     ]
   ],
-  "touchTitle": "Acts on runaway commands, never on sessions",
-  "touch": [
-    "Before a process is ended, it is paused for 10 seconds, during which you can choose Resume in the notification.",
-    "No more than 5 automatic pauses and 5 ended processes in half an hour.",
-    "When you quit the app, all paused processes resume."
-  ],
   "tree": [
     [
       0,
@@ -173,54 +129,126 @@
       "no"
     ]
   ],
-  "sessionsTitle": "All sessions in one place",
-  "sessions": "View the model and effort of each session, its subagents, and how long it has been running, including which agents in a workflow have finished. You’re notified when an agent asks a question, requests permission, or finishes.",
-  "usageTitle": "Usage and cost",
-  "usage": "Track tokens, cost, cache hit rate, TPS, and time to first token by model, tool, or session, down to individual requests. Costs are estimated from each model’s API prices.",
-  "phoneTitle": "Phone access",
-  "phone": "With the phone and computer on the same local network, sign in with a passkey to view sessions, performance, and usage, and to change settings. Alerts such as critical memory can also be sent to the phone.",
-  "alt": {
-    "usage": "The usage statistics window",
-    "desktop": "Usage statistics and the panel on Windows",
-    "phone": "Sessions, performance, usage, and alert settings on a phone",
-    "sessions": "The Sessions page of the menu bar panel",
-    "performance": "The Performance page of the menu bar panel, with a paused process and each session’s usage"
-  },
-  "getTitle": "Download",
-  "systems": {
-    "mac": [
-      "macOS",
-      "macOS 15 or later, Apple silicon"
+  "navPerformance": "Performance",
+  "navFeatures": "Features",
+  "h1": "Keep coding agents from exhausting memory.",
+  "lead": "Monitor the memory of every command, detect leaks early, and pause the process automatically.",
+  "free": "Free and open source for macOS, Windows, and Linux",
+  "story": [
+    [
+      "A command starts using memory.",
+      "Any command a coding agent runs, from a build to a dev server, can leak."
     ],
-    "windows": [
-      "Windows",
-      "Windows 10 22H2 or later, x64"
+    [
+      "It keeps growing. That’s a leak.",
+      "The trend over five minutes is analyzed, not the value at one moment."
     ],
-    "linux": [
-      "Linux",
-      "WebKitGTK 4.1, x86_64"
+    [
+      "Paused automatically.",
+      "When available memory is about to run out, the process is paused at once. Everything else keeps running."
+    ],
+    [
+      "You decide.",
+      "Resume the process, or end it and free its memory. The session itself isn’t affected."
     ]
-  },
-  "main": {
-    "zip": "App",
-    "exe": "Installer",
-    "deb": "Debian, Ubuntu"
-  },
-  "other": {
-    "msi": "Installer package (.msi)",
-    "AppImage": "Any distro (.AppImage)"
-  },
-  "notesTitle": "Opening it for the first time",
-  "notes": [
-    "The installers aren’t code-signed, so your system will warn about an unknown source. Download only from this page.",
-    "<b>macOS</b>: after the first attempt is blocked, choose Open Anyway in System Settings › Privacy &amp; Security.",
-    "<b>Windows</b>: when “Windows protected your PC” appears, choose More info, then Run anyway. It can’t run on PCs with Smart App Control turned on.",
-    "The Windows and Linux versions are new and have only been checked on test machines. On Windows 10 the app alerts you but can’t pause processes. Please report problems on <a href=\"{repo}/issues\">GitHub</a>."
   ],
-  "sums": "SHA-256 checksums",
-  "foot": "Licensed under Apache 2.0. Tool names and logos belong to their owners and are used only to identify each tool.",
-  "sessionTools": "Tools supported for sessions",
-  "usageTools": "Tools supported for usage",
-  "loadTitle": "Resource use by session",
-  "load": "CPU, memory, and GPU use are totaled for each session; expand a session to see its processes. Every pause and ended process is logged with the reason, and you can also resume or end processes yourself."
+  "storyLabel": "Demonstration: on a computer with 24 GB of memory, a node process started by one session leaks and is then paused automatically",
+  "storyNote": "This demonstration uses the same detection rules as the app. By default the app only alerts you and never acts on a process; automatic pausing is turned on in Settings.",
+  "limit": "24 GB installed",
+  "system": "System and other apps",
+  "others": "Other sessions",
+  "leaking": "node",
+  "session": "Docs site redesign",
+  "toastTitle": "Paused node",
+  "toast": "At the current rate, available memory will run out within 15 minutes. Memory involved: {to}.",
+  "resume": "Resume",
+  "end": "End Process",
+  "replay": "Replay",
+  "afterEnd": "The process has ended and its memory is free.",
+  "afterResume": "The process is running again and won’t be paused again.",
+  "afterFull": "Memory is exhausted, and the whole computer slows down.",
+  "judgeTitle": "Normal growth isn’t mistaken for a leak.",
+  "judge": "A leak is reported only when three conditions are met: enough growth, hardly any drops, and no slowing down.",
+  "curves": [
+    [
+      "compile",
+      "Compiling.",
+      "Rises, then stays level. No alert."
+    ],
+    [
+      "gc",
+      "Garbage collection.",
+      "Rises and falls in cycles. No alert."
+    ],
+    [
+      "load",
+      "Loading data.",
+      "Growth gradually slows. No alert."
+    ],
+    [
+      "leak",
+      "A memory leak.",
+      "Keeps growing without slowing. Alert."
+    ]
+  ],
+  "touchTitle": "It acts on runaway commands, never on sessions.",
+  "touchLead": "What it may touch, how often, and when are all strictly limited.",
+  "facts": [
+    [
+      "10 sec",
+      "A process is paused this long before it’s ended, so you can still choose Resume."
+    ],
+    [
+      "5 times",
+      "The most it will pause, and separately end, processes automatically in half an hour."
+    ],
+    [
+      "Restored",
+      "When you quit the app, every paused process resumes."
+    ]
+  ],
+  "treeTitle": "Clear boundaries.",
+  "treeLead": "Exactly which processes can be acted on.",
+  "loadTitle": "By session.",
+  "load": "CPU, memory, and GPU use are totaled, and every action is logged.",
+  "checksTitle": "Six checks, configured separately.",
+  "checks": "Every threshold and response can be adjusted. These are the defaults.",
+  "moreTitle": "All your sessions in one place.",
+  "sessionsTitle": "Sessions.",
+  "sessions": "See each session’s model and effort, its subagents, and how long it has been running, including which agents in a workflow have finished.",
+  "alertTitle": "Notifications.",
+  "alert": "Delivered when an agent asks a question, requests permission, or finishes.",
+  "alertSample": [
+    [
+      "Refactor sign-in flow",
+      "Waiting for your answer. Open Claude Code to respond."
+    ],
+    [
+      "Fix pagination edge case",
+      "Permission requested. Open Codex to respond."
+    ],
+    [
+      "Docs site redesign",
+      "Finished after 26m."
+    ]
+  ],
+  "toolsTitle": "Seven tools.",
+  "tools": "Open sessions are shown for each.",
+  "usageTitle": "Usage and cost.",
+  "usage": "Tokens, cost, cache hit rate, TPS, and time to first token by model, tool, or session, down to individual requests.",
+  "usageTools": "Usage records from sixteen tools",
+  "usageNote": "Costs are estimated from each model’s API prices.",
+  "phoneTitle": "Phone access.",
+  "phone": "Sign in with a passkey on the same local network to view sessions, performance, and usage, and to change settings.",
+  "privacyTitle": "Read-only.",
+  "privacy": "Sessions and usage come from the records each tool keeps on your computer. No account required.",
+  "getTitle": "Download Sessions Helper",
+  "notesTitle": "Opening it for the first time",
+  "alt": {
+    "hero": "The usage window and the menu bar panel on a macOS desktop; the panel lists a paused process",
+    "sessions": "The Sessions page, with a checkmark next to each finished agent of a workflow",
+    "performance": "The Performance page, with a paused process, the action log, and each session’s usage",
+    "usage": "The usage statistics window",
+    "phone": "The usage page on a phone"
+  }
 }

@@ -13,7 +13,7 @@ A dashboard for your coding agents, in the macOS menu bar: how many sessions are
 - The menu bar shows how many sessions need attention and how many sessions and agents are running. You can add CPU, memory, GPU, today's cost and more
 - Running agents are totaled by model and effort
 - Every session is listed with its state (running, background, needs attention or idle) and its current model and effort. Click one to open it in its app
-- Claude Code workflows expand to show each agent by phase, with its model, effort and running time. Subagents are shown in their hierarchy
+- In a Claude Code workflow, each agent appears as a small square marked as running, completed, failed, or rate limited; expand the workflow to list the agents by phase with their model, effort, and time. Subagents are shown in their hierarchy
 - Agents that have produced no output for a while are marked
 - Tool icons come from the installed desktop apps, including any custom icon you gave them. You can also use the built-in icons or your own pictures, and change the menu bar symbols
 
@@ -24,6 +24,12 @@ Model and effort are read from the requests the agents actually make, not from t
 | Claude Code (terminal, desktop, IDE) | ✓ | ✓ | ✓ | ✓ |
 | Codex | ✓ | ✓ | — | Alerts only |
 | Antigravity (`agy`, desktop, IDE) | ✓ | ✓ | — | Alerts only |
+| OpenCode (1.x and 2.x) | ✓ | ✓ | — | Alerts only |
+| Pi | ✓ | ✓ | — | Alerts only |
+| DeepSeek Harness | ✓ | ✓ | — | Alerts only |
+| Grok Build | ✓ | ✓ | — | Alerts only |
+
+Some states aren’t written to a tool’s records and can only be inferred, or not known at all. In OpenCode, waiting for permission is inferred from a command marked as running that hasn’t started, so it shows about three seconds late; Pi has no permission step. Usage statistics cover more tools; see below.
 
 Cloud sessions started from a session on this Mac are listed too. Their names and states come from the Claude desktop app's cache; when the desktop app isn't running, only the names are shown.
 

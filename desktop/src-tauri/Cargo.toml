@@ -1,6 +1,6 @@
 [package]
 name = "sessions-helper"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sessions Helper：编程代理的会话、性能与用量看板（Windows 与 Linux）"
 license = "Apache-2.0"
 edition = "2021"
