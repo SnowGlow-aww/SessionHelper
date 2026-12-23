@@ -312,7 +312,7 @@ mod tests {
             Some(folder) => fs::read(folder.join(url.path().strip_prefix("/web/").unwrap())).unwrap(),
             None => {
                 let mut data = Vec::new();
-                fetch::get(&source, url, limit, Duration::from_secs(1800), &mut data, |_| true).unwrap();
+                fetch::get(&source, url, limit, Duration::from_secs(300 + limit / 10_000), &mut data, |_| true).unwrap();
                 data
             }
         };
