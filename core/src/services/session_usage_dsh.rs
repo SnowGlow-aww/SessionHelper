@@ -81,7 +81,7 @@ const DSH_ACCOUNT_PROVIDER_TYPE: &str = "dsh_account_session";
 const DSH_ACCOUNT_ROUTE: &str = "deepseek-account";
 
 /// zstd 帧魔数（little-endian 字节序）。
-const ZSTD_MAGIC: u32 = 0xFD2F_B528;
+pub(crate) const ZSTD_MAGIC: u32 = 0xFD2F_B528;
 
 /// 一张从会话日志里解析出来、还没入库的请求。
 struct PendingRequest {
@@ -423,7 +423,7 @@ fn complete_lines(tail: &[u8], start: i64) -> SessionChunk {
 /// 按 zstd 帧结构扫描拼接流，返回完整帧的字节区间和可能存在的残缺尾帧起点。
 ///
 /// 只做结构扫描、不解压：这样才能在不解码的情况下判断“最后一帧是否写完整”。
-fn scan_zstd_frames(buffer: &[u8]) -> (Vec<(usize, usize)>, Option<usize>) {
+pub(crate) fn scan_zstd_frames(buffer: &[u8]) -> (Vec<(usize, usize)>, Option<usize>) {
     let mut frames = Vec::new();
     let mut offset = 0usize;
     while offset < buffer.len() {
