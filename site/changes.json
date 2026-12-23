@@ -1,5 +1,15 @@
 {
   "mac": {
+    "1.1.1": {
+      "zh-Hans": [
+        "处理器一项改为识别空转的进程：命令已经结束，进程仍占用处理器且没有写入文件时才提醒。编译、测试等会话正在执行的命令不再触发提醒。",
+        "取消“提醒并降低优先级”，原先设为此项的改为仅提醒。"
+      ],
+      "en": [
+        "The CPU check now looks for runaway processes: you’re alerted only when a command has finished but its process keeps using the CPU and writes no files. Builds, tests, and other commands a session is running no longer trigger it.",
+        "Removed Alert and Lower Priority. If you had chosen it, you now get alerts only."
+      ]
+    },
     "1.1.0": {
       "zh-Hans": [
         "列出 workflow 的全部代理，已结束的标明完成、失败或受限。",
@@ -20,6 +30,16 @@
     }
   },
   "desktop": {
+    "0.2.1": {
+      "zh-Hans": [
+        "处理器一项改为识别空转的进程：命令已经结束，进程仍占用处理器且没有写入文件时才提醒。编译、测试等会话正在执行的命令不再触发提醒。",
+        "取消“提醒并降低优先级”，原先设为此项的改为仅提醒。"
+      ],
+      "en": [
+        "The CPU check now looks for runaway processes: you’re alerted only when a command has finished but its process keeps using the CPU and writes no files. Builds, tests, and other commands a session is running no longer trigger it.",
+        "Removed Alert and Lower Priority. If you had chosen it, you now get alerts only."
+      ]
+    },
     "0.2.0": {
       "zh-Hans": [
         "列出 workflow 的全部代理，已结束的标明完成、失败或受限。",
