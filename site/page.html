@@ -7,13 +7,17 @@
 <meta name="description" content="{description}">
 <meta property="og:title" content="Sessions Helper">
 <meta property="og:description" content="{description}">
+<script>
+/* 先于内容决定外观，避免闪烁：访客选择过的优先，否则与系统相同 */
+document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("theme"); } catch {} })() || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
 <link rel="icon" href="{icon}">
 <link rel="stylesheet" href="{glassStyle}">
 <style>
 {style}</style>
 </head>
 <body>
-<nav class="bar" aria-label="Sessions Helper"><a class="brand" href="#top"><img src="{icon}" alt="" width="24" height="24">Sessions Helper</a><span><a class="wide" href="#performance">{navPerformance}</a><a class="wide" href="#features">{navFeatures}</a><a href="{swapFile}">{swap}</a><a class="wide" href="{repo}">{source}</a><a class="pill" href="#get">{download}</a></span></nav>
+<nav class="bar" aria-label="Sessions Helper"><a class="brand" href="#top" aria-label="Sessions Helper"><img src="{icon}" alt="" width="24" height="24"><b>Sessions Helper</b></a><span><a class="wide" href="#performance">{navPerformance}</a><a class="wide" href="#features">{navFeatures}</a><a href="{swapFile}">{swap}</a><a class="wide" href="{repo}">{source}</a><button type="button" class="look" id="look" aria-label="{toDark}" hidden><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.6"/><path d="M10 2.4a7.6 7.6 0 0 1 0 15.2z" fill="currentColor" stroke="none"/></svg></button><a class="pill" href="#get">{download}</a></span></nav>
 <main id="top">
 <header class="hero">
 <img class="mark" src="{icon}" alt="" width="92" height="92">
@@ -70,6 +74,7 @@
 <section id="get" class="get">
 <div class="head"><h2>{getTitle}</h2></div>
 <div class="systems">{systems}</div>
+<p class="mirror">{mirror}</p>
 <div class="notes"><h3>{notesTitle}</h3>{notes}<details><summary>{sums}</summary><ul>{sumRows}</ul></details></div>
 </section>
 </main>

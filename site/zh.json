@@ -7,6 +7,8 @@
   "description": "适用于 macOS、Windows 与 Linux 的编程代理监测工具。及时发现并暂停内存泄漏的进程，集中查看 Claude Code、Codex、OpenCode 等工具的会话、子代理与用量。免费、开源。",
   "source": "源代码",
   "download": "下载",
+  "toDark": "切换为深色",
+  "toLight": "切换为浅色",
   "get": "下载",
   "heroGet": "下载 {system} 版",
   "systems": {
@@ -32,8 +34,9 @@
     "msi": "安装包（.msi）",
     "AppImage": "其他发行版（.AppImage）"
   },
+  "mirror": "若下载较慢，可从 <a class=\"link\" href=\"{repo}/releases/latest\">GitHub</a> 获取相同的安装包。",
   "notes": [
-    "安装包未经代码签名，系统会提示来源未知。请仅从本页下载。",
+    "安装包未经代码签名，系统会提示来源未知。请仅从本页或上述 GitHub 页面下载。",
     "<b>macOS</b>：首次打开被拦截后，请在“系统设置 › 隐私与安全性”中选择“仍要打开”。",
     "<b>Windows</b>：出现“Windows 已保护你的电脑”时，请点按“更多信息”，再选择“仍要运行”。开启“智能应用控制”的电脑无法运行。",
     "安装后自动更新，可在“设置 › 通用”中更改；以 .msi 或 .deb 安装的，更新前须经确认。macOS 1.0.0 与 Windows、Linux 0.1.0 没有此功能，请重新下载并安装。",

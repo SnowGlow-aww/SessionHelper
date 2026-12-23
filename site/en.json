@@ -2,11 +2,13 @@
   "lang": "en",
   "file": "en.html",
   "swapFile": "index.html",
-  "swap": "简体中文",
+  "swap": "中文",
   "title": "Sessions Helper: performance, session, and usage monitoring for coding agents",
   "description": "A dashboard for coding agents on macOS, Windows, and Linux. Catches memory leaks and pauses them in time, and shows sessions, subagents, and usage for Claude Code, Codex, OpenCode, and more. Free and open source.",
   "source": "Source code",
   "download": "Download",
+  "toDark": "Switch to dark appearance",
+  "toLight": "Switch to light appearance",
   "get": "Download",
   "heroGet": "Download for {system}",
   "systems": {
@@ -32,8 +34,9 @@
     "msi": "Installer package (.msi)",
     "AppImage": "Any distro (.AppImage)"
   },
+  "mirror": "If the download is slow, get the same files from <a class=\"link\" href=\"{repo}/releases/latest\">GitHub</a>.",
   "notes": [
-    "The installers aren’t code-signed, so your system will warn about an unknown source. Download only from this page.",
+    "The installers aren’t code-signed, so your system will warn about an unknown source. Download only from this page or the GitHub page linked above.",
     "<b>macOS</b>: after the first attempt is blocked, choose Open Anyway in System Settings › Privacy &amp; Security.",
     "<b>Windows</b>: when “Windows protected your PC” appears, choose More info, then Run anyway. It can’t run on PCs with Smart App Control turned on.",
     "The app keeps itself up to date; you can change this in Settings › General. If you installed the .msi or .deb, you confirm each update. macOS 1.0.0 and Windows and Linux 0.1.0 can’t update themselves, so please download and install again.",

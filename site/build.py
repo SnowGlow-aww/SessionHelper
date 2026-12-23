@@ -32,10 +32,12 @@ def publish(data, stem, suffix):
 
 
 def shot(language, name, alt):
+    """浅色与深色各一张，只取所用的"""
     data = (here / f"images/{language}/{name}.webp").read_bytes()
+    dark = publish((here / f"images/{language}/{name}-dark.webp").read_bytes(), f"{name}-dark", ".webp")
     number = lambda at, size: int.from_bytes(data[at:at + size], "little")
     width, height = (number(24, 3) + 1, number(27, 3) + 1) if data[12:16] == b"VP8X" else (number(26, 2) & 0x3FFF, number(28, 2) & 0x3FFF)
-    return f'<img src="{publish(data, name, ".webp")}" alt="{html.escape(alt)}" width="{width}" height="{height}"{"" if name == "hero" else " loading=lazy"} decoding="async">'
+    return f'<picture><source srcset="{dark}" media="(prefers-color-scheme: dark)" data-dark><img src="{publish(data, name, ".webp")}" alt="{html.escape(alt)}" width="{width}" height="{height}"{"" if name == "hero" else " loading=lazy"} decoding="async"></picture>'
 
 
 def icons():
@@ -96,7 +98,7 @@ for language in ("zh", "en"):
         "alerts": "".join(f'<div class="toast"><img src="{ICON}" alt="" width="38" height="38"><div><b>{name}</b><p>{line}</p></div></div>' for name, line in w["alertSample"]),
         "toolsLive": tools(LIVE), "toolsAll": tools(TOOLS), **GLASS,
         **{f"shot{name.capitalize()}": shot(language, name, w["alt"][name]) for name in ("hero", "sessions", "performance", "usage", "phone")},
-        "systems": systems, "notes": "".join(f"<p>{line.replace('{repo}', REPO)}</p>" for line in w["notes"]),
+        "systems": systems, "mirror": w["mirror"].replace("{repo}", REPO), "notes": "".join(f"<p>{line.replace('{repo}', REPO)}</p>" for line in w["notes"]),
         "sumRows": "".join(f"<li>{name}<code>{value}</code></li>" for name, value in sums.items()),
         "json": json.dumps(w, ensure_ascii=False).replace("<", "\\u003c"),
     }

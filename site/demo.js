@@ -165,13 +165,33 @@ if (typeof document !== "undefined") {
   // 只在演示进入画面时随滚动更新
   new IntersectionObserver(([entry]) => { (entry.isIntersecting ? addEventListener : removeEventListener)("scroll", request, { passive: true }); request(); }).observe(story);
 
+  // 外观：默认随系统，按钮切换；与系统相同时不再记住，此后仍随系统
+  const root = document.documentElement, preferred = matchMedia("(prefers-color-scheme: dark)"), look = byId("look"), dark = () => root.dataset.theme === "dark";
+  const paint = (theme) => {
+    root.dataset.theme = theme;
+    // 图片平时由浏览器依系统选取，与系统不同时改为由此处指定
+    for (const source of document.querySelectorAll("source[data-dark]")) source.media = dark() === preferred.matches ? "(prefers-color-scheme: dark)" : dark() ? "all" : "not all";
+    look.setAttribute("aria-label", dark() ? text.toLight : text.toDark);
+    look.title = look.getAttribute("aria-label");
+  };
+  look.hidden = false;
+  look.onclick = () => {
+    const theme = dark() ? "light" : "dark";
+    try { if ((theme === "dark") === preferred.matches) localStorage.removeItem("theme"); else localStorage.setItem("theme", theme); } catch { /* 不允许存储的，只在本页有效 */ }
+    paint(theme);
+    dress();
+  };
+  preferred.addEventListener("change", () => { let chosen; try { chosen = localStorage.getItem("theme"); } catch { /* 同上 */ } paint(chosen || (preferred.matches ? "dark" : "light")); dress(); });
+
   // 导航栏的玻璃
   const bar = document.querySelector(".bar"), looks = { day: { tint: "#ffffff", cover: 0.55, saturation: 1.6, shine: 0.95, sheen: 0.35, line: 0.08, shadow: 0.12 }, night: { tint: "#1c1c1e", cover: 0.45, saturation: 1.3, shine: 0.5, sheen: 0.1, line: 0.25, shadow: 0.4 } };
   let glass, night = false;
-  // 位于黑色的演示之上时换成深色
-  const dress = () => { const box = story.getBoundingClientRect(), over = box.top < 38 && box.bottom > 38; if (over === night) return; night = over; bar.classList.toggle("night", night); glass?.update(looks[night ? "night" : "day"]); };
+  // 深色外观，或位于黑色的演示之上时，换成深色
+  const dress = () => { const box = story.getBoundingClientRect(), over = dark() || box.top < 38 && box.bottom > 38; if (over === night) return; night = over; bar.classList.toggle("night", night); glass?.update(looks[night ? "night" : "day"]); };
   addEventListener("scroll", dress, { passive: true });
-  addEventListener("DOMContentLoaded", () => { if (globalThis.Glass?.supported) glass = Glass.attach(bar, looks.day); dress(); });
+  addEventListener("DOMContentLoaded", () => { if (globalThis.Glass?.supported) glass = Glass.attach(bar, looks[night ? "night" : "day"]); dress(); });
+  paint(root.dataset.theme);
+  dress();
 } else {
   // 由 node site/demo.js 核对：只有最后一种判定为泄漏；演示中确实判定为泄漏并暂停
   const found = Object.fromEntries(Object.entries(curves).map(([name, curve]) => [name, Boolean(leak(trace(curve)))])), demo = run();
