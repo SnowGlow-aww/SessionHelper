@@ -50,11 +50,10 @@ start deb sessions-helper
 sudo apt-get remove -y "$(dpkg-deb -f "$home/package.deb" Package)"
 if command -v sessions-helper; then echo "卸载后仍有残留"; failed=1; fi
 
-image=$(find "$bundle/appimage" -name '*.AppImage' | head -1)
+# 只看这一层：打包工具自己的 AppImage 在其下的文件夹中
+image=$(find "$bundle/appimage" -maxdepth 1 -name '*.AppImage' | head -1)
 chmod +x "$image"
 export APPIMAGE_EXTRACT_AND_RUN=1
-# 打包所用的工具也是 AppImage，解出的文件夹同名而没有删去，留着会被误用
-rm -rf /tmp/appimage_extracted_*
 start appimage "$PWD/$image"
 
 exit $failed

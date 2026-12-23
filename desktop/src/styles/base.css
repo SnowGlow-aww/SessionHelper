@@ -4,6 +4,7 @@
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   --figures: "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+  --medium: 500;
   --danger: #cc2b22;
   /* 所在的底色：卡片之外为窗口的底，卡片之内为卡片。镂空与浮起的选中块由它推算，须为不透明的颜色，玻璃才能取用 */
   --under: var(--ground);
@@ -13,6 +14,8 @@
   color: var(--text);
 }
 :root[data-theme="dark"] { --danger: #ff7a70; }
+/* 微软雅黑没有中等字重：中文按常规画出，夹在其中的英文却是中等的，显得粗细不一 */
+:root[data-system="windows"]:lang(zh) { --medium: 400; }
 
 *, ::before, ::after { box-sizing: border-box; }
 html, body { margin: 0; }

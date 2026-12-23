@@ -123,7 +123,7 @@ button.session-head:focus-visible, button.agent:focus-visible { outline-offset: 
 .load-row + .load-row::before { content: ""; position: absolute; inset: 0 14px auto; height: 1px; background: var(--line); }
 .load-row > button { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border-radius: 6px; }
 .load-row > button > .turns { width: 10px; }
-.load-row > button .load-name { font-weight: 500; }
+.load-row > button .load-name { font-weight: var(--medium); }
 .load-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .load-numbers { margin-left: auto; flex: none; display: flex; font-size: var(--f12); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .load-numbers > span { width: var(--column); }

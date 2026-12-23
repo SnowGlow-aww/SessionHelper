@@ -5,6 +5,7 @@ import { call, failure, here } from "./api";
 import { start, useSettings } from "./app/store";
 import "./styles/index.css";
 
+if (/Windows/.test(navigator.userAgent)) document.documentElement.dataset.system = "windows";
 const root = createRoot(document.getElementById("root")!);
 
 /** 语言改变时整个界面重绘 */

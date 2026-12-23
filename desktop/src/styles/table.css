@@ -10,7 +10,7 @@
 .ui-thead { position: sticky; top: var(--bar, 0px); z-index: 2; background: var(--surface); font-size: var(--f11); color: var(--secondary); }
 .ui-table[data-tight] .ui-thead { position: static; }
 .ui-thead .ui-tr { height: round(28px * var(--scale), 1px); }
-.ui-head { display: flex; align-items: center; gap: 2px; font-weight: 500; }
+.ui-head { display: flex; align-items: center; gap: 2px; font-weight: var(--medium); }
 .ui-head > :first-child { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; min-width: 0; }
 .ui-head > button:first-child:hover, .ui-active { color: var(--text); }
 .ui-head > button:first-child .ui-icon { width: 0.78em; height: 0.78em; }

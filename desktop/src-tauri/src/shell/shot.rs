@@ -160,7 +160,9 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
     // 等到相邻两次的结果相同：数据、字体与动画都已就位
     let (began, mut last) = (Instant::now(), None);
     loop {
-        tokio::time::sleep(Duration::from_millis(if last.is_none() { 400 } else { 150 })).await;
+        // 没有显卡的机器上，玻璃首次绘制须先准备着色器，其间的画面也是静止的
+        let first = if cfg!(target_os = "linux") { 1800 } else { 400 };
+        tokio::time::sleep(Duration::from_millis(if last.is_none() { first } else { 150 })).await;
         let image = capture(&window).await?;
         if last.as_ref() == Some(&image) {
             let path = folder.join(format!("{}.{EXTENSION}", scene.name));

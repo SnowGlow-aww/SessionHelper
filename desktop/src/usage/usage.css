@@ -4,7 +4,7 @@
 .u-card { font-size: var(--f12); }
 .u-muted, .u-heading, .u-legend, .u-empty { color: var(--secondary); }
 .u-faint { color: var(--tertiary); }
-.u-strong { font-weight: 500; }
+.u-strong { font-weight: var(--medium); }
 .u-bad { color: var(--danger, #d70015); }
 :root[data-theme="dark"] .u-bad { color: var(--danger, #ff6961); }
 .u-unit { font-size: var(--f10); font-weight: 400; color: var(--secondary); }
@@ -44,7 +44,7 @@
 /* 走势图 */
 .u-overview { display: flex; flex-direction: column; gap: 14px; padding: 24px 18px 16px; }
 .u-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: var(--f11); font-variant-numeric: tabular-nums; }
-.u-heading > :first-child { font-weight: 500; white-space: nowrap; }
+.u-heading > :first-child { font-weight: var(--medium); white-space: nowrap; }
 .u-trend { min-width: 0; }
 .u-plot { position: relative; font-size: var(--f11); font-variant-numeric: tabular-nums; }
 .u-plot svg { display: block; overflow: visible; }
@@ -80,7 +80,7 @@
 .u-share { display: flex; align-items: center; gap: 8px; }
 .u-share i { flex: none; width: calc(40px * var(--scale)); height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
 .u-share b { display: block; height: 100%; border-radius: 2px; }
-.u-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; }
+.u-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: var(--medium); }
 .u-link:hover { text-decoration: underline; }
 .u-rest { display: flex; justify-content: center; padding: 6px; border-top: 1px solid var(--line); color: var(--secondary); }
 .u-detail { margin: 0 12px 10px; padding: 12px 14px; border-radius: var(--inner); background: var(--fill); font-variant-numeric: tabular-nums; }
@@ -98,7 +98,7 @@
 .u-columns > div > :first-child { flex: 1; min-width: 0; }
 
 /* 顶栏 */
-.u-session { display: inline-flex; align-items: center; gap: 6px; max-width: calc(260px * var(--scale)); height: calc(28px * var(--scale)); padding: 0 3px 0 12px; border-radius: var(--pill); background: var(--selection); font-size: var(--f12); font-weight: 500; }
+.u-session { display: inline-flex; align-items: center; gap: 6px; max-width: calc(260px * var(--scale)); height: calc(28px * var(--scale)); padding: 0 3px 0 12px; border-radius: var(--pill); background: var(--selection); font-size: var(--f12); font-weight: var(--medium); }
 .u-session > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .u-custom { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .u-ago { font-variant-numeric: tabular-nums; }
@@ -107,7 +107,7 @@
 .ui-popover-body:has(> .u-range) { display: flex; max-height: var(--room); overflow: hidden; }
 .u-range { display: flex; flex-direction: column; gap: 8px; min-height: 0; width: calc(238px * var(--scale)); font-size: var(--f12); }
 .u-end { display: flex; align-items: center; gap: 8px; }
-.u-end > span { flex: 1; font-weight: 500; }
+.u-end > span { flex: 1; font-weight: var(--medium); }
 .u-end[data-off] { opacity: .45; }
 .u-end button, .u-clock { height: calc(26px * var(--scale)); padding: 0 10px; border: 0; border-radius: var(--inner); background: var(--fill); color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .u-end button[aria-pressed="true"] { background: var(--selection); }
@@ -128,7 +128,7 @@
 .u-days button[data-last] { border-radius: 0 var(--inner) var(--inner) 0; }
 .u-days button[data-first][data-last] { border-radius: var(--inner); }
 .u-days button[data-edge][aria-pressed="true"] { background: var(--accent-text); color: var(--surface); font-weight: 600; }
-.u-live { display: flex; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 500; }
+.u-live { display: flex; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: var(--medium); }
 .u-range p { margin: 0; font-size: var(--f11); color: var(--danger, #d70015); }
 .u-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 

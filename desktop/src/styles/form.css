@@ -11,7 +11,7 @@
 .ui-rows > * { position: relative; }
 .ui-row.ui-wide { flex-direction: column; align-items: stretch; }
 .ui-row-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.ui-row-name { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+.ui-row-name { display: flex; align-items: center; gap: 4px; font-weight: var(--medium); }
 .ui-row-title small { display: block; font-size: var(--f11); color: var(--secondary); margin-top: 2px; line-height: 1.45; }
 .ui-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .ui-wide > .ui-row-control { justify-content: stretch; }
