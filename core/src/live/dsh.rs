@@ -702,7 +702,8 @@ mod tests {
         // 写入失败时，对方截去最后一批再写；不论此时比读过的短还是长，都从头读起
         for (longer, ago) in [(false, 30), (true, 20)] {
             let before = bench.reader.logs[&bench.log("a")].offset;
-            file.set_len(size).unwrap();
+            // Windows 上只能追加的句柄不能截短文件
+            std::fs::OpenOptions::new().write(true).open(bench.log("a")).unwrap().set_len(size).unwrap();
             let noise: String = (0..if longer { 900u32 } else { 0 }).map(|at| char::from_u32(0x4E00 + at * 7).unwrap()).collect();
             bench.append("a", &[("session/title", ago, json!({ "title": "改写", "noise": noise })), ("turn/start", ago, json!({ "turn": 2 }))]);
             assert_eq!(std::fs::metadata(bench.log("a")).unwrap().len() > before, longer);

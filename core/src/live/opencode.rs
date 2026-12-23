@@ -587,7 +587,10 @@ mod tests {
         let mut bench = Bench::new(SECOND);
         let moved = bench.place.join("moved");
         std::fs::create_dir_all(&moved).unwrap();
+        // Windows 上不能移动其中有文件打开着的文件夹
+        bench.database = Connection::open_in_memory().unwrap();
         std::fs::rename(bench.place.join(".local/share/opencode"), moved.join("opencode")).unwrap();
+        bench.database = Connection::open(moved.join("opencode/opencode.db")).unwrap();
         bench.second("a", None, "/work", 40, 0);
         bench.machine.add(11, &["opencode", "serve"], "/", bench.now - 600_000, vec![moved.join("opencode/opencode.db")]);
         assert!(bench.scan().is_empty());
