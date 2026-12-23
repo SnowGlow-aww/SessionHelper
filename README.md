@@ -93,6 +93,8 @@ cd SessionHelper
 
 ## Windows 与 Linux
 
+![Windows 版](docs/desktop.png)
+
 功能与界面同 macOS 版：会话、提醒、性能、用量与定价、手机访问、主题、备份，以及中英文。设置与备份可在两边互通。源码在 [desktop/](desktop/)，命令行、数据位置等见[其中的说明](desktop/README.md)。
 
 需要 Windows 10 22H2 及以上，或装有 WebKitGTK 4.1（2.44 及以上）、内核 5.3 及以上的 Linux；均为 x86_64。

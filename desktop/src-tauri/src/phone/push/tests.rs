@@ -345,6 +345,11 @@ async fn phones_subscribe_and_receive() {
     service.prepare([status(410), status(410)]);
     send("甲", "x");
     service.arrive(2).await;
+    // 请求到达时应答尚未处理完，稍候才删除
+    let began = std::time::Instant::now();
+    while receives() != [false, false] && began.elapsed() < Duration::from_secs(5) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     assert_eq!(receives(), [false, false]);
     browser.endpoint = format!("{}-2", browser.endpoint);
     rig.post("/api/push", browser.body(), fresh).await;

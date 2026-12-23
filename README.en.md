@@ -93,6 +93,8 @@ Launch at login is off by default; turn it on in Settings › General.
 
 ## Windows and Linux
 
+![On Windows](docs/en/desktop.png)
+
 The features and interface match the macOS version: sessions, alerts, performance, usage and pricing, phone access, themes, backup, and both languages. Settings and backups work in both directions. The source is in [desktop/](desktop/); see [its README](desktop/README.en.md) for the command line, where data is kept, and more.
 
 Requires Windows 10 22H2 or later, or Linux with WebKitGTK 4.1 (2.44 or later) and kernel 5.3 or later. x86_64 only.
