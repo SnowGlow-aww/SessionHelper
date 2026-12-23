@@ -169,7 +169,8 @@ impl Server {
                     hook(&path);
                 }
                 let answer = pages.lock().unwrap().get(&path).cloned().unwrap_or_else(|| b"HTTP/1.1 302 Found\r\nLocation: /index.html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
-                if stream.write_all(&answer).is_err() {
+                // 分段写入：Windows 会一次收下整段内容，因而无从得知对方已经断开
+                if answer.chunks(64 << 10).any(|part| stream.write_all(part).is_err()) {
                     refused.lock().unwrap().push(path);
                 }
             }
