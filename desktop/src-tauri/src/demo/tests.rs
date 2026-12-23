@@ -33,7 +33,7 @@ fn fixtures_match_the_types() {
     check! {
         "app.json": AppInfo, "settings.json": SettingsState, "form.json": Form, "theme-editor.json": ThemeEditor, "icons.json": Vec<ToolIcon>, "sessions.json": SessionsState,
         "performance.json": PerformanceState, "usage-status.json": UsageStatus, "reports.json": Vec<UsageReport>, "requests.json": Vec<RequestRow>, "pricing.json": PricingTable,
-        "catalog-state.json": CatalogState, "catalog-page.json": CatalogPage, "phone.json": PhoneState, "phone-codes.json": PhoneCodes, "backup.json": BackupState, "notify.json": NotifyState,
+        "catalog-state.json": CatalogState, "catalog-page.json": CatalogPage, "phone.json": PhoneState, "phone-codes.json": PhoneCodes, "backup.json": BackupState, "updates.json": UpdateState, "notify.json": NotifyState,
     }
 }
 

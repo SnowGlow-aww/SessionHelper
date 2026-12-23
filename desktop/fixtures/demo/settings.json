@@ -108,6 +108,9 @@
       "opencode" : true,
       "pi" : true
     },
+    "updates" : {
+      "mode" : "install"
+    },
     "watch" : {
       "cpu" : "notify",
       "cpuMinutes" : 5,

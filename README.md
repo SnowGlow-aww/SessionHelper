@@ -133,6 +133,8 @@ cd SessionHelper
 
 请只从下载页下载，并核对页面所列的 SHA-256。不建议为此关闭系统的保护；需要自行核实的，可从源码构建。
 
+自 0.2.0 起，更新的方式与 macOS 版相同，默认自动安装。以 `.exe` 安装的，以及 `.AppImage`，在后台更新；`.msi` 与 `.deb` 须有管理员权限，因此只提醒，点按“立即更新”后由系统请求授权。
+
 ### 从源码构建
 
 需要 [Rust](https://rustup.rs) 1.94 及以上与 Node.js 24.15 及以上；Windows 另需 Visual Studio 的 C++ 生成工具，Debian 与 Ubuntu 另需 `libwebkit2gtk-4.1-dev`、`librsvg2-dev` 与 `patchelf`。

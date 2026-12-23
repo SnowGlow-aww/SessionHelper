@@ -95,6 +95,7 @@ static ENGLISH: LazyLock<Table> = LazyLock::new(|| {
         include_str!("../../locales/ui.en.json"),
         include_str!("../../locales/main.en.json"),
         include_str!("../../locales/shell.en.json"),
+        include_str!("../../locales/updates.en.json"),
     ] {
         table.extend(serde_json::from_str::<Table>(text).expect("词典不是有效的 JSON")); // 不译
     }

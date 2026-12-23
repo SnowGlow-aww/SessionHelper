@@ -17,6 +17,7 @@ pub mod shell;
 pub mod sources;
 pub mod sys;
 pub mod themes;
+pub mod updates;
 pub mod usage;
 pub mod watch;
 
@@ -25,7 +26,6 @@ use files::Paths;
 use shell::cli::Options;
 use std::time::Duration;
 use tauri::{Manager, RunEvent};
-use tauri_plugin_window_state::StateFlags;
 
 /// 编入应用的页面、图标与权限。只在此处展开一次，否则可执行文件中会有两份
 fn assets() -> tauri::Context {
@@ -51,11 +51,13 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_single_instance::init(move |_, arguments, _| {
             shell::started_again(&arguments).map(|event| events.send(event));
         }));
-        // 不记住是否可见：否则窗口在页面绘制之前就会显示
-        let remembered = StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED;
-        builder = builder.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(remembered).with_denylist(&[shell::PANEL]).build());
+        builder = builder.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(shell::REMEMBERED).with_denylist(&[shell::PANEL]).build());
+        // 只由 updates 调用；页面没有它的权限
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
     let demo = options.demo;
+    let mut context = assets();
+    updates::package::configure(context.config_mut());
     let app = builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
@@ -135,6 +137,9 @@ pub fn run() {
             commands::general::login_item_get,
             commands::general::login_item_set,
             commands::general::data_folder_open,
+            commands::updates::updates_get,
+            commands::updates::updates_check,
+            commands::updates::updates_install,
         ])
         .setup(move |tauri| {
             let handle = tauri.handle().clone();
@@ -144,7 +149,10 @@ pub fn run() {
                 (App::demo(sys::connect(&handle, events.clone(), true)), None)
             } else {
                 let resolver = tauri.path();
-                let paths = Paths { data: resolver.app_local_data_dir()?.join("data"), phone: files::phone_pages(resolver.resource_dir().ok()), home: resolver.home_dir()? };
+                let data = resolver.app_local_data_dir()?.join("data");
+                // 更新后换不回原处、暂以留下的一份运行时，随附的内容也在那里
+                let resources = updates::resources(&data).or_else(|| resolver.resource_dir().ok());
+                let paths = Paths { data, phone: files::phone_pages(resources), home: resolver.home_dir()? };
                 // 单实例插件在没有 D-Bus 时不起作用。恢复备份后重新启动时，须等先前的进程放开数据文件夹
                 let Some(lock) = shell::instance::acquire(&paths.data, Duration::from_secs(10)) else { std::process::exit(0) };
                 (App::start(sys::connect(&handle, events.clone(), false), paths), Some(lock))
@@ -157,6 +165,8 @@ pub fn run() {
                 app.shell.open_all(&app);
             } else if !options.background || backup::restore::outcome().is_some() {
                 app.shell.summon(&app);
+            } else if options.minimized {
+                app.shell.linger(&app);
             }
             Ok(())
         })
@@ -165,7 +175,7 @@ pub fn run() {
                 app.shell.window_event(&app, window, event);
             }
         })
-        .build(assets())
+        .build(context)
         .expect("无法启动 Sessions Helper"); // 不译
     #[cfg(target_os = "macos")]
     let app = {
@@ -198,5 +208,7 @@ mod tests {
         assert_eq!(typed, all, "commands.ts");
         let allowed: BTreeSet<String> = include_str!("../permissions/windows.toml").split('"').filter_map(|part| part.strip_prefix("allow-")).map(|name| name.replace('-', "_")).collect();
         assert_eq!(allowed.iter().map(String::as_str).collect::<BTreeSet<_>>(), all, "permissions/windows.toml");
+        // 更新只经由 updates_* 三个命令，页面没有插件自己的权限
+        assert!([include_str!("../capabilities/main.json"), include_str!("../capabilities/panel.json"), include_str!("../permissions/windows.toml")].iter().all(|text| !text.contains("updater")));
     }
 }

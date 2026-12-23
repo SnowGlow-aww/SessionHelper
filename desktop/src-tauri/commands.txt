@@ -71,3 +71,6 @@ sound_play
 login_item_get
 login_item_set
 data_folder_open
+updates_get
+updates_check
+updates_install

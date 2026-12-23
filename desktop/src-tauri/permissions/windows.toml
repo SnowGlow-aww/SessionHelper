@@ -15,6 +15,7 @@ permissions = [
   "allow-phone-save-certificate", "allow-phone-rename", "allow-phone-remove", "allow-phone-sign-out", "allow-phone-firewall", "allow-backup-get",
   "allow-backup-refresh", "allow-backup-create", "allow-backup-restore", "allow-backup-reveal", "allow-notify-get", "allow-notify-settings",
   "allow-notify-test", "allow-sound-play", "allow-login-item-get", "allow-login-item-set", "allow-data-folder-open",
+  "allow-updates-get", "allow-updates-check", "allow-updates-install",
 ]
 
 [[set]]

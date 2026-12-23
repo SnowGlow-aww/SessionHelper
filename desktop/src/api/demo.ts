@@ -24,6 +24,7 @@ import sessions from "../../fixtures/demo/sessions.json";
 import settings from "../../fixtures/demo/settings.json";
 import themeEditor from "../../fixtures/demo/theme-editor.json";
 import themes from "../../fixtures/demo/themes.json";
+import updates from "../../fixtures/demo/updates.json";
 import usageStatus from "../../fixtures/demo/usage-status.json";
 import { setLanguage } from "@/i18n";
 import type { Commands } from "./commands";
@@ -64,6 +65,7 @@ const state: Events = {
   "state/catalog": load(catalogState),
   "state/phone": load(phone),
   "state/backup": load(backup),
+  "state/updates": load(updates),
 };
 const list = load<Commands["settings_form"]["result"]>(form), listeners = new Map<string, Set<(value: never) => void>>();
 let ui: UiState = {
@@ -170,6 +172,7 @@ const commands: { [K in keyof Commands]: (args: Commands[K]["args"]) => Commands
   backup_get: () => state["state/backup"], backup_refresh: none, backup_create: () => { send("state/backup", { last: Date.now() }); return null; }, backup_restore: none, backup_reveal: none,
   notify_get: () => load(notify), notify_settings: none, notify_test: none, sound_play: none,
   login_item_get: () => ({ enabled: true, message: null }), login_item_set: ({ enabled }) => ({ enabled, message: null }), data_folder_open: none,
+  updates_get: () => state["state/updates"], updates_check: () => { send("state/updates", { last: Date.now() }); return null; }, updates_install: () => 0,
 };
 
 // 地址中的参数

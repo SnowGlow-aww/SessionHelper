@@ -106,6 +106,7 @@ pub fn defaults() -> AppSettings {
         },
         backups: Backups { schedule: BackupSchedule::Off, folder: String::new(), keep: 10, settings: true, usage: true, history: true },
         phone: Phone { enabled: false, port: 8443, login_days: 30, can_change: true, notify: PhoneNotify::Always },
+        updates: Updates { mode: UpdateMode::Install },
     }
 }
 

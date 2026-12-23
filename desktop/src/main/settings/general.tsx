@@ -1,4 +1,4 @@
-// 通用页：登录时打开、设置文件、数据文件夹与关于。
+// 通用页：登录时打开、更新、设置文件、数据文件夹与关于。
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { call, type ImportResult, type LoginItemState, type Outcome } from "@/api";
 import { useApp } from "@/app";
@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { Button, Switch } from "@/ui";
 import { Confirm } from "../modal";
 import { done, Notice, problem, Row, Shown, useTask, warning, type Result } from "../parts";
+import { Updates } from "./updates";
 
 /** 导出、导入与恢复默认之后的说明，离开该页即清除。语言随之改变时整个界面重建，因此记在组件之外；写成函数，按新的语言显示 */
 let said: (() => Result) | null = null, leaving: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +17,7 @@ const useSaid = () => useSyncExternalStore((notify) => { watchers.add(notify); r
 export function useGeneralSlots() {
   // 重建时先卸下、随即再装上，因此稍后仍未装上才算离开
   useEffect(() => { clearTimeout(leaving); return () => { leaving = setTimeout(() => say(null)); }; }, []);
-  return { loginItem: <><Login /><Quit /></>, settingsFile: <File />, dataFolder: <Folder />, about: <About /> };
+  return { loginItem: <><Login /><Quit /></>, updates: <Updates />, settingsFile: <File />, dataFolder: <Folder />, about: <About /> };
 }
 
 function Login() {

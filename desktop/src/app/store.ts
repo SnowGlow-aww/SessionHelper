@@ -12,6 +12,7 @@ type Name = keyof Events;
 const sources = {
   "state/app": ["app_info", "both"], "state/settings": ["settings_get", "both"], "state/theme": ["theme_get", "both"], "state/icons": ["icons_get", "both"], "state/sessions": ["sessions_get", "both"],
   "state/usage": ["usage_status", "both"], "state/navigation": ["navigation_get", "main"], "state/catalog": ["catalog_get", "main"], "state/phone": ["phone_get", "main"], "state/backup": ["backup_get", "main"],
+  "state/updates": ["updates_get", "main"],
   "state/panel": ["panel_get", "panel"], "state/performance": ["performance_get", "panel"],
 } as const satisfies { [K in Name]: readonly [keyof Commands, "both" | "main" | "panel"] };
 
@@ -62,7 +63,7 @@ function useChannel<K extends Name>(name: K): Events[K] {
   return useSyncExternalStore(subscribe, () => values.get(name) as Events[K]);
 }
 
-// 以下各项，主窗口没有 usePanel、usePerformance，面板没有 useNavigation、useCatalog、usePhone、useBackup
+// 以下各项，主窗口没有 usePanel、usePerformance，面板没有 useNavigation、useCatalog、usePhone、useBackup、useUpdates
 
 export const useApp = () => useChannel("state/app");
 export const useSettings = () => useChannel("state/settings");
@@ -74,6 +75,7 @@ export const useNavigation = () => useChannel("state/navigation");
 export const useCatalog = () => useChannel("state/catalog");
 export const usePhone = () => useChannel("state/phone");
 export const useBackup = () => useChannel("state/backup");
+export const useUpdates = () => useChannel("state/updates");
 export const usePanel = () => useChannel("state/panel");
 export const usePerformance = () => useChannel("state/performance");
 

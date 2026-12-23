@@ -2,7 +2,7 @@
 
 use super::table::EPOCH;
 use crate::contract::{PressureLevel, Tool};
-use crate::sys::Note;
+use crate::sys::{Note, Read};
 use crate::themes::colors;
 use chrono::{DateTime, TimeZone};
 use std::collections::HashMap;
@@ -34,6 +34,22 @@ pub fn is_elsewhere(domain: &str, machine: &str) -> bool {
         return true;
     }
     parts.iter().any(|part| guid(part)) && !parts.iter().any(|part| part.eq_ignore_ascii_case(machine))
+}
+
+// ───────────── 更新 ─────────────
+
+/// 是否为更新所启动的安装程序。更新插件把安装包写为临时文件夹中的 `Sessions Helper-<版本>-installer.exe`（或 .msi），后者由 msiexec 安装，
+/// 须看它的参数；无权读取的视为是，宁可多等
+pub fn is_installer(name: &str, arguments: impl FnOnce() -> Read<Vec<String>>) -> bool {
+    let ours = |file: &str, end: &str| file.starts_with("Sessions Helper-") && file.ends_with(end);
+    if !name.eq_ignore_ascii_case("msiexec.exe") {
+        return ours(name, "-installer.exe");
+    }
+    match arguments() {
+        Read::Value(arguments) => arguments.iter().any(|argument| ours(argument.rsplit('\\').next().unwrap_or_default(), "-installer.msi")),
+        Read::Missing => false,
+        Read::Denied => true,
+    }
 }
 
 // ───────────── 窗口 ─────────────
@@ -186,10 +202,11 @@ fn escaped(text: &str) -> String {
     result
 }
 
-/// 点按与按钮都以打开链接的方式转交，因此通知进入通知中心之后、本应用退出之后仍可点按
+/// 点按与按钮都以打开链接的方式转交，因此通知进入通知中心之后、本应用退出之后仍可点按。只打开网页的由系统直接打开
 pub fn toast(note: &Note) -> String {
     let texts: String = [Some(&note.title), note.subtitle.as_ref(), Some(&note.body)].into_iter().flatten().filter(|text| !text.is_empty()).map(|text| format!("<text>{}</text>", escaped(text))).collect();
-    let launch = note.open.as_ref().map(|token| format!(r#" activationType="protocol" launch="{SCHEME}{}""#, escaped(token))).unwrap_or_default();
+    let link = note.page.clone().or_else(|| note.open.as_ref().map(|token| format!("{SCHEME}{token}")));
+    let launch = link.map(|link| format!(r#" activationType="protocol" launch="{}""#, escaped(&link))).unwrap_or_default();
     // 要求作出选择的多停留一会儿
     let duration = if note.urgent { r#" duration="long""# } else { "" };
     let buttons: String = note.buttons.iter().take(5).map(|(title, token)| format!(r#"<action activationType="protocol" content="{}" arguments="{SCHEME}{}"/>"#, escaped(title), escaped(token))).collect();
@@ -424,6 +441,19 @@ mod tests {
     }
 
     #[test]
+    fn installers() {
+        let none = || -> Read<Vec<String>> { panic!("只有 msiexec 须看参数") };
+        assert!(is_installer("Sessions Helper-0.2.1-installer.exe", none) && !is_installer("sessions-helper.exe", none) && !is_installer("Sessions Helper_0.2.1_x64-setup.exe", none));
+        let msi = |read: Read<&str>| is_installer("msiexec.exe", || match read {
+            Read::Value(path) => Read::Value([r"C:\Windows\System32\msiexec.exe", "/i", path, "/passive"].map(String::from).to_vec()),
+            Read::Missing => Read::Missing,
+            Read::Denied => Read::Denied,
+        });
+        assert!(msi(Read::Value(r"C:\Users\x\AppData\Local\Temp\Sessions Helper-0.2.1-updater-AbCdEf\Sessions Helper-0.2.1-installer.msi")) && msi(Read::Denied));
+        assert!(!msi(Read::Value(r"C:\Users\x\Downloads\other.msi")) && !msi(Read::Missing));
+    }
+
+    #[test]
     fn toasts() {
         let token = "0123456789abcdef0123456789abcdef";
         let note = Note { title: "修复 <登录> & “测试”".into(), subtitle: Some(String::new()), body: "需要\u{1}操作".into(), sound: "Glass".into(), urgent: true, open: Some(token.into()), buttons: vec![("继续'运行'".into(), token.into())], ..Note::default() };
@@ -434,6 +464,8 @@ mod tests {
             )
         );
         assert_eq!(toast(&Note { title: "a".into(), ..Note::default() }), r#"<toast><visual><binding template="ToastGeneric"><text>a</text></binding></visual><audio silent="true"/></toast>"#);
+        let page = toast(&Note { title: "a".into(), open: Some(token.into()), page: Some("https://example.com/a?b&c".into()), ..Note::default() });
+        assert!(page.starts_with(r#"<toast activationType="protocol" launch="https://example.com/a?b&amp;c">"#), "{page}");
         assert_eq!(tag("action-1"), "action-1");
         let (long, other) = (tag(&"工".repeat(65)), tag(&"作".repeat(65)));
         assert!(long.len() == 64 && long != other);

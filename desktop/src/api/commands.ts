@@ -3,7 +3,7 @@
 import type {
   AppInfo, BackupState, CatalogConfig, CatalogPage, CatalogPick, CatalogQuery, CatalogState, CatalogSyncResult, CcSwitchResult, ControlResult, Form, FormValue, GlassBlock, ImportResult, LinkTarget,
   LoginItemState, MainPage, Navigation, NotifyState, Outcome, PanelState, PerformanceState, PhoneState, PricingRow, PricingTable, ProcessAction, ProcessTarget, RequestPage, SessionsState, SettingsState,
-  SyncReport, ThemeChange, ThemeEditor, ThemeState, ToolIcon, UiPatch, UiState, UsageQuery, UsageReport, UsageStatus,
+  SyncReport, ThemeChange, ThemeEditor, ThemeState, ToolIcon, UiPatch, UiState, UpdateState, UsageQuery, UsageReport, UsageStatus,
 } from "./types";
 
 /** 没有参数 */
@@ -98,4 +98,10 @@ export interface Commands {
   login_item_get: { args: None; result: LoginItemState };
   login_item_set: { args: { enabled: boolean }; result: LoginItemState };
   data_folder_open: { args: None; result: null };
+
+  // 更新
+  updates_get: { args: None; result: UpdateState };
+  updates_check: { args: None; result: null };
+  /** 开始安装时为 0。有已暂停的进程而 force 为假的，不进行，返回其数量 */
+  updates_install: { args: { force: boolean }; result: number };
 }

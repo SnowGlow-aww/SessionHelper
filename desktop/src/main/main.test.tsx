@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { call, type PricingRow } from "@/api";
+import { call, type PricingRow, type UpdateState } from "@/api";
 import { start } from "@/app";
 import MainWindow from ".";
 import { flaw, isPrice } from "./pricing/Editor";
@@ -209,4 +209,51 @@ it("价格表的查找与排序", () => {
   expect([ids(sorted(rows, { column: "input", ascending: true })), ids(sorted(rows, null))]).toEqual([["x-opus", "gpt-5", "claude-opus-5-6", "gpt-5-codex"], ids(rows)]);
   expect(["0", "1.25", " 3 ", "-1", "+1", "1e3", ".5", "1.", ""].map(isPrice)).toEqual([true, true, true, false, false, false, false, false, false]);
   expect([flaw(blank()), flaw(blank("a")), flaw({ ...blank("a"), name: "b" })]).toEqual(["请填写模型 ID", "请填写显示名称", ""]);
+});
+
+it("更新：检查、下载与失败的说明；有已暂停的进程时先确认", async () => {
+  const user = await show("general"), notes = { version: "0.2.1", date: null, changes: { "zh-Hans": ["修正一处问题"], en: ["Fixed a problem"] } };
+  const base = { version: "0.2.0", way: "quiet", phase: "idle", progress: 0, last: 1, problem: null, available: null, ready: false, installed: null } as const;
+  const tell = async (patch: Partial<UpdateState>) => { act(() => emit("state/updates", { ...base, ...patch })); await settled(); };
+  const button = (name: string) => screen.queryByRole("button", { name });
+  expect([screen.queryByText("已是最新版本") !== null, button("立即更新"), button("打开下载页")]).toEqual([true, null, null]);
+  await user.click(button("检查更新")!);
+  await settled();
+  expect(sent("updates_check")).toHaveLength(1);
+
+  // 从未检查成功，而手动检查失败
+  await tell({ last: null, problem: "更新信息无法识别" });
+  expect([screen.queryByText("尚未检查更新") !== null, screen.queryByText("未能更新：更新信息无法识别") !== null]).toEqual([true, true]);
+  await tell({ last: null });
+  instead.set("updates_check", () => Promise.reject({ code: "busy", message: "正在进行同类操作，请稍候" }));
+  await user.click(button("检查更新")!);
+  expect(await screen.findByText("正在进行同类操作，请稍候")).toBeTruthy();
+
+  await tell({ available: notes });
+  expect(["0.2.1 可用", "将在空闲时自动安装。", "修正一处问题"].filter((text) => !screen.queryByText(text))).toEqual([]);
+  instead.set("updates_install", ({ force }: { force: boolean }) => (force ? 0 : 2));
+  await user.click(button("立即更新")!);
+  const ask = await screen.findByRole("alertdialog");
+  expect(ask.textContent).toContain("由它暂停的进程将随之继续运行");
+  await user.click(within(ask).getByRole("button", { name: "立即更新" }));
+  await vi.waitFor(() => expect(sent("updates_install")).toEqual([{ force: false }, { force: true }]));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+  await tell({ available: notes, phase: "downloading", progress: 42 });
+  // 屏幕阅读器读出状态的改变，但不逐次读出百分比
+  const live = screen.getAllByRole("status").map((element) => element.textContent), bar = screen.getByRole("progressbar");
+  expect([live.includes("正在下载…"), bar.getAttribute("aria-valuenow"), bar.textContent, bar.closest("[role=status]"), (button("检查更新") as HTMLButtonElement).disabled]).toEqual([true, "42", " 42%", null, true]);
+  await tell({ available: notes, problem: "下载的文件与更新信息不符" });
+  expect([screen.queryByText("未能更新：下载的文件与更新信息不符") !== null, screen.queryByText("将在空闲时自动安装。"), button("打开下载页") !== null]).toEqual([true, null, true]);
+  await tell({ available: notes, ready: true, way: "asks" });
+  expect([screen.queryByText("0.2.1 已安装，重新启动后生效") !== null, button("重新启动") !== null, button("立即更新"), button("打开下载页")]).toEqual([true, true, null, null]);
+  // 以留下的一份运行，而用户已重新安装：不知其版本
+  await tell({ ready: true, way: "locked" });
+  expect([screen.queryByText("已重新安装，重新启动后生效") !== null, screen.queryByText("将在空闲时自动重新启动。") !== null, button("重新启动") !== null, button("打开下载页")]).toEqual([true, true, true, null]);
+  await tell({ available: notes, way: "unknown" });
+  expect([button("立即更新"), screen.queryByText("无法得知应用的安装方式，只提醒，不自动安装。") !== null]).toEqual([null, true]);
+  await user.click(button("打开下载页")!);
+  expect(sent("link_open")).toEqual([{ target: "download" }]);
+  await tell({ installed: { ...notes, version: "0.2.0" } });
+  expect([screen.queryByText("已是最新版本") !== null, screen.queryByText("修正一处问题") !== null]).toEqual([true, true]);
 });

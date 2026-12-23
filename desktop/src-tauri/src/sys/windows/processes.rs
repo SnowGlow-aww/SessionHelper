@@ -6,7 +6,7 @@ use super::{gpu, holders, rules, table};
 use crate::contract::ProcessKey;
 use crate::sys::{ProcessInfo, Processes, Read};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use windows::core::{link, BOOL, PCWSTR, PWSTR};
@@ -15,7 +15,9 @@ use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE
 use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
-use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_VM_READ};
+use windows::Win32::System::Threading::{
+    QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, PROCESS_VM_READ,
+};
 use windows::Win32::UI::Shell::CommandLineToArgvW;
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE};
 
@@ -160,26 +162,7 @@ impl Processes for Native {
     }
 
     fn arguments(&self, key: ProcessKey) -> Read<Vec<String>> {
-        self.with(key, PROCESS_ACCESS_RIGHTS(0), |process| {
-            let Some(buffer) = query(process, PROCESS_COMMAND_LINE_INFORMATION, 1024) else { return Read::Missing };
-            // 内容为 UNICODE_STRING，其文字紧随其后
-            let Some(mut line) = table::text_at(bytes(&buffer), 0, buffer.as_ptr() as u64) else { return Read::Missing };
-            // 空的命令行交给系统拆分，会得到本应用自己的路径
-            if line.is_empty() {
-                return Read::Value(vec![]);
-            }
-            line.push(0);
-            let mut count = 0;
-            // SAFETY: 命令行以零结尾；成功时得到 count 个以零结尾的字符串，与指针数组同在一块内存中，读完之前由 Allocated 保持
-            unsafe {
-                let list = CommandLineToArgvW(PCWSTR(line.as_ptr()), &mut count);
-                if list.is_null() {
-                    return Read::Missing;
-                }
-                let _owner = Allocated(list.cast());
-                Read::Value(std::slice::from_raw_parts(list, count as usize).iter().map(|text| String::from_utf16_lossy(text.as_wide())).collect())
-            }
-        })
+        self.with(key, PROCESS_ACCESS_RIGHTS(0), arguments)
     }
 
     fn environment(&self, key: ProcessKey, names: &[&str]) -> Read<HashMap<String, String>> {
@@ -256,6 +239,27 @@ unsafe extern "system" fn owner(window: HWND, found: LPARAM) -> BOOL {
     true.into()
 }
 
+fn arguments(process: &Handle) -> Read<Vec<String>> {
+    let Some(buffer) = query(process, PROCESS_COMMAND_LINE_INFORMATION, 1024) else { return Read::Missing };
+    // 内容为 UNICODE_STRING，其文字紧随其后
+    let Some(mut line) = table::text_at(bytes(&buffer), 0, buffer.as_ptr() as u64) else { return Read::Missing };
+    // 空的命令行交给系统拆分，会得到本应用自己的路径
+    if line.is_empty() {
+        return Read::Value(vec![]);
+    }
+    line.push(0);
+    let mut count = 0;
+    // SAFETY: 命令行以零结尾；成功时得到 count 个以零结尾的字符串，与指针数组同在一块内存中，读完之前由 Allocated 保持
+    unsafe {
+        let list = CommandLineToArgvW(PCWSTR(line.as_ptr()), &mut count);
+        if list.is_null() {
+            return Read::Missing;
+        }
+        let _owner = Allocated(list.cast());
+        Read::Value(std::slice::from_raw_parts(list, count as usize).iter().map(|text| String::from_utf16_lossy(text.as_wide())).collect())
+    }
+}
+
 /// 可执行文件的完整路径
 pub fn image(process: &Handle) -> Option<String> {
     let mut buffer = vec![0u16; 32_768];
@@ -263,6 +267,40 @@ pub fn image(process: &Handle) -> Option<String> {
     // SAFETY: 句柄有效；缓冲区可写，长度（字符）如实给出，成功后改为实际的长度
     unsafe { QueryFullProcessImageNameW(process.raw(), PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut length) }.ok()?;
     Some(String::from_utf16_lossy(buffer.get(..length as usize)?))
+}
+
+/// 其中以此程序运行的，本进程除外
+fn instances(entries: &[table::Entry], program: &Path, access: PROCESS_ACCESS_RIGHTS) -> Vec<Handle> {
+    // 路径的写法可能不同，如短的 8.3 名称，因此都换为完整的再比较。在别处的同名程序不算
+    let Ok(program) = std::fs::canonicalize(program) else { return vec![] };
+    let name = program.file_name().unwrap_or_default().to_string_lossy();
+    let named = entries.iter().filter(|entry| entry.threads > 0 && entry.key.pid != std::process::id() && entry.name.eq_ignore_ascii_case(&name));
+    let opened = named.filter_map(|entry| open_pid(entry.key.pid, access).ok());
+    opened.filter(|process| image(process).and_then(|image| std::fs::canonicalize(image).ok()).is_some_and(|image| image == program)).collect()
+}
+
+/// 结束以此程序运行的全部进程：更新后的版本没有起来时，换回原来的程序之前调用
+pub fn end(program: &Path) {
+    for process in instances(&entries(), program, PROCESS_TERMINATE | PROCESS_SYNCHRONIZE) {
+        // SAFETY: 句柄有效，具有结束与等待的权限。退出之后，其程序文件才可以替换
+        unsafe {
+            let _ = TerminateProcess(process.raw(), 1);
+            WaitForSingleObject(process.raw(), 5000);
+        }
+    }
+}
+
+/// 更新所启动的安装程序，或它装好的程序，是否正在运行。msiexec 另有一个常驻的系统服务，因此只看本登录会话中的
+pub fn installing(program: &Path) -> bool {
+    let mut entries = entries();
+    let own = entries.iter().find(|entry| entry.key.pid == std::process::id()).map(|entry| entry.session);
+    entries.retain(|entry| entry.threads > 0 && Some(entry.session) == own);
+    let given = |key| match open(key, PROCESS_ACCESS_RIGHTS(0)) {
+        Read::Value(process) => arguments(&process),
+        Read::Missing => Read::Missing,
+        Read::Denied => Read::Denied,
+    };
+    entries.iter().any(|entry| rules::is_installer(&entry.name, || given(entry.key))) || !instances(&entries, program, PROCESS_ACCESS_RIGHTS(0)).is_empty()
 }
 
 /// 表的开头为行数，其后各行长 row 字节，进程号在行内 pid 处

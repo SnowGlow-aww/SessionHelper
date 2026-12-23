@@ -88,7 +88,7 @@ names! {
     }
 
     /// 应用中固定的外部地址；页面不能打开其他地址
-    pub enum LinkTarget { Repository, RateProvider, ModelsDev, ModelInfoDev, CcBy }
+    pub enum LinkTarget { Repository, Download, RateProvider, ModelsDev, ModelInfoDev, CcBy }
 }
 
 wire! {
@@ -184,6 +184,8 @@ names! {
     pub enum Response { Ignore, Notify, LowerPriority, Pause, Terminate }
     pub enum BackupSchedule { Off, Hourly, Daily, Weekly }
     pub enum PhoneNotify { Always, Away, Off }
+    /// 自动更新：安装、仅提醒、不检查
+    pub enum UpdateMode { Install, Notify, Off }
     pub enum Currency {
         #[serde(rename = "USD")] Usd, #[serde(rename = "CNY")] Cny, #[serde(rename = "EUR")] Eur, #[serde(rename = "JPY")] Jpy,
         #[serde(rename = "TWD")] Twd, #[serde(rename = "TRY")] Try, #[serde(rename = "KRW")] Krw, #[serde(rename = "THB")] Thb,
@@ -204,6 +206,7 @@ wire! {
         pub watch: Watch,
         pub backups: Backups,
         pub phone: Phone,
+        pub updates: Updates,
     }
 
     pub struct Appearance {
@@ -329,6 +332,8 @@ wire! {
 
     pub struct Phone { pub enabled: bool, pub port: i32, pub login_days: i32, pub can_change: bool, pub notify: PhoneNotify }
 
+    pub struct Updates { pub mode: UpdateMode }
+
     pub struct UsageSettings {
         pub auto_sync: bool,
         pub refresh_interval: i32,
@@ -417,7 +422,7 @@ wire! {
 }
 
 names! {
-    pub enum FormSlot { NotifyStatus, ThemeActions, ThemeEditor, UsageActions, RateStatus, PhoneStatus, PhoneDevices, BackupActions, BackupItems, LoginItem, SettingsFile, DataFolder, About }
+    pub enum FormSlot { NotifyStatus, ThemeActions, ThemeEditor, UsageActions, RateStatus, PhoneStatus, PhoneDevices, BackupActions, BackupItems, LoginItem, Updates, SettingsFile, DataFolder, About }
 }
 
 // ───────────── 主题与图标 ─────────────
@@ -1013,4 +1018,44 @@ wire! {
     pub struct NotifyState { pub permission: Permission, pub can_open_settings: bool, pub sounds: Vec<Choice> }
 
     pub struct LoginItemState { pub enabled: bool, pub message: Option<String> }
+}
+
+// ───────────── 更新 ─────────────
+
+names! {
+    /// 本机的安装方式能怎样更新
+    pub enum UpdateWay {
+        /// 可在后台安装
+        Quiet,
+        /// 安装时系统会请求管理员权限，因此只在点按后进行
+        Asks,
+        /// 程序所在的位置不可写，只能到下载页取得
+        Locked,
+        /// 得不出安装方式，如由源码构建的，同样只能到下载页取得
+        Unknown,
+    }
+    pub enum UpdatePhase { Idle, Checking, Downloading, Installing }
+}
+
+wire! {
+    pub struct UpdateState {
+        /// 本应用的版本
+        pub version: String,
+        pub way: UpdateWay,
+        pub phase: UpdatePhase,
+        /// 下载的百分比
+        pub progress: u32,
+        /// 上次检查成功的时刻
+        pub last: Option<Millis>,
+        /// 手动检查或安装失败的原因；再次检查时清除
+        pub problem: Option<String>,
+        pub available: Option<UpdateNotes>,
+        /// available 已经装好，重新启动后生效（.deb）。以留下的一份运行而用户已重新安装的，没有 available
+        pub ready: bool,
+        /// 由更新换上现在这一版时，这一版的更新内容
+        pub installed: Option<UpdateNotes>,
+    }
+
+    /// changes 的键为界面语言（zh-Hans、en）
+    pub struct UpdateNotes { pub version: String, pub date: Option<Millis>, pub changes: BTreeMap<String, Vec<String>> }
 }

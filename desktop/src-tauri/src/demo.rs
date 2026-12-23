@@ -89,6 +89,7 @@ fixture! {
     phone: PhoneState = "phone.json";
     phone_codes: PhoneCodes = "phone-codes.json";
     backup: BackupState = "backup.json";
+    updates: UpdateState = "updates.json";
     notify: NotifyState = "notify.json";
 }
 

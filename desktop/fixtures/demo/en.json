@@ -416,5 +416,9 @@
   "须先在手机的页面中允许通知；iPhone 须从主屏幕打开页面。内容加密后经 Apple 或 Google 的推送服务转交，对方无法读取。" : "Allow notifications on the phone’s page first; on iPhone, open the page from the Home Screen. Content is encrypted and relayed by Apple’s or Google’s push service, which can’t read it.",
   "预计多久内用尽时视为必要" : "Necessary if memory would run out within",
   "高对比" : "High Contrast",
-  "默认展开 workflow" : "Expand workflows by default"
+  "默认展开 workflow" : "Expand workflows by default",
+  "更新" : "Updates",
+  "自动安装" : "Install Automatically",
+  "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。" : "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Checking only fetches version information from sakimizuki.accr.cc; no data is sent.",
+  "自动更新" : "Automatic updates"
 }

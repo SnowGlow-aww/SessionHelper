@@ -6,7 +6,7 @@ pub mod notes;
 pub mod tokens;
 pub mod tracker;
 
-use crate::contract::{InterventionKind, Language, Millis, Permission, ProcessAction, ProcessKey, SettingsState, Tool};
+use crate::contract::{InterventionKind, Language, MainPage, Millis, Permission, ProcessAction, ProcessKey, SettingsState, Tool};
 use crate::settings::{in_quiet_hours, Store};
 use crate::sources::Snapshot;
 use crate::sys::{Note, System};
@@ -42,10 +42,12 @@ pub trait Relay: Send + Sync {
 /// 用户点按通知或其中按钮的含义，由 `shell` 执行
 #[derive(Clone, Debug, PartialEq)]
 pub enum Meaning {
-    /// 在对应应用中打开会话的链接
+    /// 打开会话在对应应用中的链接，或下载页
     Link(String),
     /// 打开面板的性能页
     Performance,
+    /// 打开主窗口的一页
+    Page(MainPage),
     /// 转交 `Monitor::act`。session 为中文原文
     Control { action: ProcessAction, keys: Vec<ProcessKey>, session: String, process: String },
 }
@@ -76,7 +78,8 @@ enum Purpose<'a> {
     Performance,
     /// 已暂停：附“继续运行”与“结束进程”
     Paused { keys: Vec<ProcessKey>, session: &'a str, process: &'a str },
-    Other,
+    /// 其他，点按后的动作由调用方给出
+    Other(Option<Meaning>),
 }
 
 impl Alerts {
@@ -158,11 +161,20 @@ impl Alerts {
 
     /// 其他通知，如自动备份失败、已添加手机。文字已译；always 为免打扰时段内也发出，只是不出声
     pub fn plain(&self, id: &str, title: String, body: String, always: bool) {
+        self.simple(id, title, body, always, None);
+    }
+
+    /// 与 [`Alerts::plain`] 相同，另写明点按后的动作
+    pub fn leading(&self, id: &str, title: String, body: String, to: Meaning) {
+        self.simple(id, title, body, false, Some(to));
+    }
+
+    fn simple(&self, id: &str, title: String, body: String, always: bool, to: Option<Meaning>) {
         let Some(live) = &self.live else { return };
         let (settings, now) = (live.settings.get(), crate::demo::now());
         let silent = always && in_quiet_hours(&settings.app.alerts, now);
         let sound = if silent { String::new() } else { settings.app.alerts.performance_sound.clone() };
-        self.send(live, &settings, Note { id: id.into(), title, body, sound, ..Note::default() }, Purpose::Other, always, now);
+        self.send(live, &settings, Note { id: id.into(), title, body, sound, ..Note::default() }, Purpose::Other(to), always, now);
     }
 
     /// 试发一条，只在电脑上显示
@@ -208,7 +220,10 @@ impl Alerts {
                 let titles = i18n::with(settings.language, || (t!("继续运行"), t!("结束进程")));
                 note.buttons = vec![(titles.0, control(ProcessAction::Resume)), (titles.1, control(ProcessAction::Terminate))];
             }
-            Purpose::Other => {}
+            Purpose::Other(to) => {
+                note.page = to.as_ref().and_then(|to| if let Meaning::Link(link) = to { Some(link.clone()) } else { None });
+                note.open = to.map(tokens::issue);
+            }
         }
         live.system.notifications.post(note);
     }

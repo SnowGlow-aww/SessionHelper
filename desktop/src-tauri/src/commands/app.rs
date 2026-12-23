@@ -24,6 +24,7 @@ pub async fn link_open(app: State<'_, App>, target: LinkTarget) -> Reply<()> {
     let provider = app.usage.status().borrow().rate.provider.clone();
     let link = match target {
         LinkTarget::Repository => "https://github.com/SnowGlow-aww/SessionHelper",
+        LinkTarget::Download => crate::updates::PAGE,
         // 汇率只取自两处，署名由来源决定
         LinkTarget::RateProvider if provider.as_deref().is_some_and(|provider| provider.contains("floatrates")) => "https://www.floatrates.com",
         LinkTarget::RateProvider => "https://www.exchangerate-api.com",

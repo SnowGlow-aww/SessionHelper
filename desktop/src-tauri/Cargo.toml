@@ -29,6 +29,8 @@ tauri-plugin-autostart = "2.7.0"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-window-state = "2.5.1"
+# 只用于核对签名与安装，不经由它联网（见 updates/fetch.rs），但缺少 TLS 时不能编译。不含 zip：只接受未经压缩的安装包
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 
 serde = { version = "1.0.230", features = ["derive"] }
 # preserve_order 与核心库一致，否则由 Cargo 合并特性后同样会开启
@@ -66,6 +68,8 @@ ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-pro
 [dev-dependencies]
 # 测试中核对读取的字节数，以及代替无法设定的创建时间
 usage-core = { path = "../../core", features = ["test-hooks"] }
+# 以没有窗口的运行时核对更新插件
+tauri = { version = "2.13.1", features = ["test"] }
 
 [target.'cfg(windows)'.dependencies]
 # 只在 Windows 上开启 tauri 的 tray-icon，原因见其中的 Cargo.toml
@@ -96,6 +100,8 @@ nvml-wrapper = "0.13.0"
 [features]
 # 供集成测试启动真实进程；发布构建不含
 process-tests = []
+# 端到端的更新测试：以环境变量代替更新的地址与公钥，见 src/updates/mod.rs。发布构建不含
+update-test = []
 
 [profile.release]
 opt-level = 3

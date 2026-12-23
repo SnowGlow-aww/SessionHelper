@@ -11,6 +11,7 @@ pub mod pricing;
 pub mod sessions;
 pub mod settings;
 pub mod theme;
+pub mod updates;
 pub mod usage;
 
 use crate::context::Reply;

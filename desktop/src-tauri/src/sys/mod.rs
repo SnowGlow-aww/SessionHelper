@@ -201,7 +201,7 @@ pub trait Tray: Send + Sync {
     fn update(&self, content: TrayContent);
 }
 
-/// token 由 alerts 签发，只能使用一次；系统接口中只出现 token，不出现进程号与链接
+/// token 由 alerts 签发，只能使用一次；系统接口中只出现 token，不出现进程号与会话的链接
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Note {
     /// 相同的后来取代先前
@@ -214,6 +214,8 @@ pub struct Note {
     pub sound: String,
     pub urgent: bool,
     pub open: Option<String>,
+    /// 点按后只是打开这一网页。Windows 上由系统直接打开，不经由 token：它转交给安装后的程序，而那时可能正是它不能启动
+    pub page: Option<String>,
     /// 按钮的文字与 token；系统不支持按钮时略去，点按正文即打开性能页
     pub buttons: Vec<(String, String)>,
 }

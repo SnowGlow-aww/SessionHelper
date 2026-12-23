@@ -55,7 +55,7 @@ memory: number, demo: boolean, abilities: Abilities, };
 
 export type AppName = { app: string, name: string, };
 
-export type AppSettings = { appearance: Appearance, menuBar: MenuBar, panel: Panel, sessions: SessionOptions, tools: ToolOptions, alerts: Alerts, watch: Watch, backups: Backups, phone: Phone, };
+export type AppSettings = { appearance: Appearance, menuBar: MenuBar, panel: Panel, sessions: SessionOptions, tools: ToolOptions, alerts: Alerts, watch: Watch, backups: Backups, phone: Phone, updates: Updates, };
 
 export type Appearance = { language: LanguageChoice, mode: AppearanceMode, 
 /**
@@ -222,7 +222,7 @@ export type FormKind = { "kind": "toggle" } | { "kind": "number", min: number, m
 
 export type FormSection = { id: string, title: string, summary: string, groups: Array<FormGroup>, };
 
-export type FormSlot = "notifyStatus" | "themeActions" | "themeEditor" | "usageActions" | "rateStatus" | "phoneStatus" | "phoneDevices" | "backupActions" | "backupItems" | "loginItem" | "settingsFile" | "dataFolder" | "about";
+export type FormSlot = "notifyStatus" | "themeActions" | "themeEditor" | "usageActions" | "rateStatus" | "phoneStatus" | "phoneDevices" | "backupActions" | "backupItems" | "loginItem" | "updates" | "settingsFile" | "dataFolder" | "about";
 
 /**
  * 设置项的值。写回时 Rust 端按 kind 核对类型与范围，真假、数字与文字不互相代替
@@ -258,7 +258,7 @@ export type LanguageChoice = "system" | "zh-Hans" | "en";
 /**
  * 应用中固定的外部地址；页面不能打开其他地址
  */
-export type LinkTarget = "repository" | "rateProvider" | "modelsDev" | "modelInfoDev" | "ccBy";
+export type LinkTarget = "repository" | "download" | "rateProvider" | "modelsDev" | "modelInfoDev" | "ccBy";
 
 export type LoginItemState = { enabled: boolean, message: string | null, };
 
@@ -607,6 +607,51 @@ export type UiState = { panelPage: PanelPage, windowPage: MainPage, performanceO
 requestPageSize: number, };
 
 export type UnpricedModel = { model: string, name: string, tokens: number, };
+
+/**
+ * 自动更新：安装、仅提醒、不检查
+ */
+export type UpdateMode = "install" | "notify" | "off";
+
+/**
+ * changes 的键为界面语言（zh-Hans、en）
+ */
+export type UpdateNotes = { version: string, date: number | null, changes: { [key in string]: Array<string> }, };
+
+export type UpdatePhase = "idle" | "checking" | "downloading" | "installing";
+
+export type UpdateState = { 
+/**
+ * 本应用的版本
+ */
+version: string, way: UpdateWay, phase: UpdatePhase, 
+/**
+ * 下载的百分比
+ */
+progress: number, 
+/**
+ * 上次检查成功的时刻
+ */
+last: number | null, 
+/**
+ * 手动检查或安装失败的原因；再次检查时清除
+ */
+problem: string | null, available: UpdateNotes | null, 
+/**
+ * available 已经装好，重新启动后生效（.deb）。以留下的一份运行而用户已重新安装的，没有 available
+ */
+ready: boolean, 
+/**
+ * 由更新换上现在这一版时，这一版的更新内容
+ */
+installed: UpdateNotes | null, };
+
+/**
+ * 本机的安装方式能怎样更新
+ */
+export type UpdateWay = "quiet" | "asks" | "locked" | "unknown";
+
+export type Updates = { mode: UpdateMode, };
 
 export type UsageBar = { 
 /**
