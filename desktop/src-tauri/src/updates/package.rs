@@ -313,7 +313,9 @@ mod tests {
                 data
             }
         };
-        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        configure(context.config_mut());
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let feed = get(&source.manifest.parse().unwrap(), manifest::MAXIMUM_MANIFEST);
         for kind in Kind::ALL {
             let platform = if matches!(kind, Kind::Nsis | Kind::Msi) { "windows-x86_64" } else { "linux-x86_64" };
