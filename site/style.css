@@ -20,12 +20,12 @@ ul { list-style: none; padding: 0; } a { color: inherit; text-decoration: none; 
 
 /* 悬浮的玻璃导航栏：能用 WebGL 时由 glass.js 绘制，否则为以下外观 */
 .bar { position: fixed; z-index: 20; top: 12px; left: 50%; translate: -50% 0; width: min(980px, calc(100% - 24px)); height: 52px; padding: 0 10px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-radius: 26px; background: #ffffffb8; -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px #ffffff99, 0 6px 26px #0000001f; font-size: 14px; }
-.brand { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 600; } .brand img { border-radius: 6px; }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 600; }
 .bar > span { display: flex; align-items: center; gap: 22px; } .bar span a:not(.pill):hover { color: var(--link); } .bar.night { color: #f5f5f7; background: #1c1c1eb8; box-shadow: inset 0 0 0 1px #ffffff24, 0 6px 26px #00000066; } .bar.night span a:not(.pill):hover { color: #2997ff; }
 
 /* 首屏 */
 .hero { padding: clamp(118px, 14vw, 168px) 0 0; text-align: center; }
-.hero > :not(.scene) { margin-inline: auto; padding-inline: var(--gutter); } .hero .mark { display: block; width: 92px; height: 92px; padding: 0; border-radius: 21px; margin-bottom: 26px; }
+.hero > :not(.scene) { margin-inline: auto; padding-inline: var(--gutter); } .hero .mark { display: block; width: 92px; height: 92px; padding: 0; margin-bottom: 26px; }
 .lead { margin-top: 20px; font-size: clamp(19px, 2.2vw, 27px); line-height: 1.38; color: var(--secondary); max-width: 34em; text-wrap: balance; }
 .act { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 28px; margin-top: 30px; } .act + .small { margin-top: 18px; }
 .scene { width: min(1440px, 100% - 2 * clamp(12px, 2.6vw, 36px)); margin: clamp(44px, 6vw, 76px) auto 0; border-radius: var(--round); overflow: hidden; } .scene img { display: block; width: 100%; height: auto; }
@@ -41,7 +41,7 @@ ul { list-style: none; padding: 0; } a { color: inherit; text-decoration: none; 
 .layer.system { fill: #1d1d1f; } .layer.others { fill: #2b2b31; } .layer.node { fill: url(#hot); } .edge { fill: none; stroke: #ff6db6; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 14px #ff4fa88c); }
 .pin text { fill: #86868b; font-size: 14px; } .pin .limit { stroke: #ff6961; stroke-width: 1.5; stroke-dasharray: 2 7; stroke-linecap: round; } .pin .limit-text { fill: #ff8a80; }
 .pin .size { fill: #fff; font-size: clamp(44px, 6vw, 84px); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .pin .unit { fill: #ff9fcf; font-size: clamp(17px, 1.8vw, 24px); font-weight: 600; } .tip { fill: #fff; }
-.toast { display: flex; gap: 12px; width: min(350px, calc(100vw - 40px)); padding: 14px 16px; border-radius: 22px; background: #ffffffd9; color: var(--text); text-align: left; font-size: 14px; line-height: 1.42; box-shadow: 0 14px 44px #00000040, inset 0 0 0 1px #ffffff80; } .toast img { flex: none; border-radius: 9px; } .toast b, .toast span { display: block; font-weight: 600; } .toast p { color: #48484c; }
+.toast { display: flex; gap: 12px; width: min(350px, calc(100vw - 40px)); padding: 14px 16px; border-radius: 22px; background: #ffffffd9; color: var(--text); text-align: left; font-size: 14px; line-height: 1.42; box-shadow: 0 14px 44px #00000040, inset 0 0 0 1px #ffffff80; } .toast img { flex: none; } .toast b, .toast span { display: block; font-weight: 600; } .toast p { color: #48484c; }
 .pin .whose { fill: #a1a1a6; font-size: clamp(15px, 1.5vw, 19px); }
 .stack { display: grid; gap: 12px; justify-items: center; margin: auto 0; } .stack .toast { width: min(380px, 100%); box-shadow: 0 10px 34px #7a2a5a26, inset 0 0 0 1px #ffffff8c; }
 .pin .toast { position: absolute; z-index: 2; right: clamp(16px, 3vw, 44px); bottom: calc(60% - 34px); opacity: 0; translate: 60px 0; transition: opacity .35s, translate .6s cubic-bezier(.2, .8, .2, 1); } .pin .toast.on { opacity: 1; translate: 0 0; }

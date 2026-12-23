@@ -68,7 +68,7 @@ for path in files.values():
 sums = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files.values()}
 (target / "files/SHA256.txt").write_text("".join(f"{value}  {name}\n" for name, value in sums.items()))
 
-ICON, ICONS = publish((root / "phone/apple-touch-icon.png").read_bytes(), "icon", ".png"), icons()
+ICON, ICONS = publish((here / "images/icon.png").read_bytes(), "icon", ".png"), icons()
 template, style, script = ((here / name).read_text() for name in ("page.html", "style.css", "demo.js"))
 
 GLASS = {f"glass{kind}": publish((root / "phone" / name).read_bytes(), "glass", suffix) for kind, name, suffix in (("Script", "glass.js", ".js"), ("Style", "glass.css", ".css"))}

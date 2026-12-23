@@ -6,6 +6,7 @@
 	<key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 	<key>CFBundleExecutable</key><string>SessionHelper</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundleIdentifier</key><string>com.amia.sessionhelper</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>Sessions Helper</string>

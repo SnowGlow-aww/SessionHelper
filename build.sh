@@ -49,19 +49,6 @@ if [[ "$MODE" == "--test" ]]; then
   exit $failed
 fi
 
-# 图标已提交在仓库里；删掉 AppIcon.icns 再运行会重新生成
-if [[ ! -f "$DIR/AppIcon.icns" ]]; then
-  swiftc $FLAGS -o "$BUILD/make-icon" "$DIR/make-icon.swift"
-  "$BUILD/make-icon" "$BUILD/icon-1024.png"
-  iconset="$BUILD/AppIcon.iconset"
-  rm -rf "$iconset" && mkdir "$iconset"
-  for s in 16 32 128 256 512; do
-    sips -z $s $s "$BUILD/icon-1024.png" --out "$iconset/icon_${s}x${s}.png" >/dev/null
-    sips -z $((s * 2)) $((s * 2)) "$BUILD/icon-1024.png" --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
-  done
-  iconutil -c icns -o "$DIR/AppIcon.icns" "$iconset"
-fi
-
 ARCHS=(${=SESSIONHELPER_ARCHS:-$(uname -m)})
 binaries=()
 for arch in $ARCHS; do
@@ -76,6 +63,9 @@ rm -rf "$BUILD/stage"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
 lipo -create -output "$STAGE/Contents/MacOS/SessionHelper" $binaries
 cp "$DIR/Info.plist" "$STAGE/Contents/"
+# macOS 26 起的图标资源，随明暗与着色变化；Xcode 较旧而不能编译时，只用 AppIcon.icns（由 make-icon.sh 生成）
+xcrun actool "$DIR/AppIcon.icon" --compile "$STAGE/Contents/Resources" --app-icon AppIcon --platform macosx --minimum-deployment-target 15.0 \
+  --output-partial-info-plist "$BUILD/icon.plist" > "$BUILD/icon.log" 2>&1 || echo "未能编译图标资源，改用 AppIcon.icns" >&2
 cp "$DIR/AppIcon.icns" "$DIR/LICENSE" "$DIR/NOTICE" "$DIR/THIRD-PARTY.md" "$DIR/core/LICENSES.txt" "$STAGE/Contents/Resources/"
 cp -R "$DIR/phone" "$STAGE/Contents/Resources/"
 
