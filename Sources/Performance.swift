@@ -339,7 +339,7 @@ struct PerformanceView: View {
                         }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { panel.performanceHeight = $0 }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollBounceBehavior(.basedOnSize).thinScroller(rounded: .bottom)
                     .frame(height: panel.visibleHeight(of: panel.performanceHeight, limit: limit))
                 }
             }
@@ -402,7 +402,7 @@ struct PerformanceView: View {
             .buttonStyle(.plain)
             .accessibilityValue(showsAll ? L("已展开") : L("已收起"))
             if showsAll {
-                ScrollView { LazyVStack(alignment: .leading, spacing: 5) { ForEach(model.interventions) { entry($0) } } }.frame(maxHeight: 220)
+                ScrollView { LazyVStack(alignment: .leading, spacing: 5) { ForEach(model.interventions) { entry($0) } } }.thinScroller(outside: true).frame(maxHeight: 220)
             } else {
                 ForEach(model.interventions.prefix(2)) { entry($0) }
             }
