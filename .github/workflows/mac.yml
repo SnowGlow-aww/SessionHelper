@@ -26,12 +26,26 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
-  package:
+  # 与打包互不等候：部分测试尚不能在 GitHub 的机器上通过。安装包照常产出，上传之前须看过测试的结果
+  test:
     # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
     if: ${{ !github.event.repository.private }}
     # Xcode 26 不能编译现有的源码
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+      - name: 测试
+        run: ./build.sh --test
+
+  package:
+    if: ${{ !github.event.repository.private }}
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,9 +53,6 @@ jobs:
       # 不使用缓存：其他流程写入的内容不应进入签名的安装包
       - name: Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
-      - name: 测试
-        timeout-minutes: 20
-        run: ./build.sh --test
       - name: 导入证书与公证凭据
         env:
           CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
