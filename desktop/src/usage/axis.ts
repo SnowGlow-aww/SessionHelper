@@ -14,16 +14,26 @@ export function labelled(count: number, step: number, axis: number, widest: numb
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** 每一层一条路径，段数再多也只有几个元素。最上面有数值的一层顶端为圆角；层与层之间留出细缝。y 把数值换算为位置 */
+/** 柱中的一段：整根柱子以 crown 为顶，顶端两角的半径为 radius，取其 high 到 low 的部分。弧线为二次曲线，按这一段的高度截取 */
+function slice(x: number, width: number, radius: number, crown: number, high: number, low: number): string {
+  // 在弧线上的位置：0 为下端，1 为柱顶
+  const turn = (y: number) => 1 - Math.sqrt(Math.min(1, Math.max(0, y - crown) / radius)), a = turn(low), b = turn(high);
+  if (!(b > 0)) return `M${round(x)} ${round(low)}V${round(high)}H${round(x + width)}V${round(low)}z`;
+  const left = (s: number, t: number) => round(x + radius * s * t), right = (s: number, t: number) => round(x + width - radius * s * t), at = (s: number, t: number) => round(crown + radius * (1 - s) * (1 - t));
+  return `M${left(a, a)} ${round(low)}V${at(a, a)}Q${left(a, b)} ${at(a, b)} ${left(b, b)} ${at(b, b)}H${right(b, b)}Q${right(a, b)} ${at(a, b)} ${right(a, a)} ${at(a, a)}V${round(low)}z`;
+}
+
+/** 每一层一条路径，段数再多也只有几个元素。圆角按整根柱子算，最上面一层很薄时弧线延续到下一层；层与层之间留出细缝。y 把数值换算为位置 */
 export function columns(values: number[][], layers: number, floor: number, step: number, left: number, y: (value: number) => number): string[] {
-  const width = Math.max(1, Math.min(42, step * 0.7)), radius = Math.min(6, width / 2.5), gap = width > 8 ? 1 : 0, paths = Array.from({ length: layers }, () => "");
+  const width = Math.max(1, Math.min(42, step * 0.7)), gap = width > 8 ? 1 : 0, paths = Array.from({ length: layers }, () => "");
   values.forEach((bar, index) => {
-    const x = round(left + (index + 0.5) * step - width / 2), top = bar.reduce((found, value, layer) => (value > 0 ? layer : found), -1);
+    const x = left + (index + 0.5) * step - width / 2, top = bar.reduce((found, value, layer) => (value > 0 ? layer : found), -1);
+    const crown = y(bar.reduce((sum, value) => sum + value, floor)), radius = Math.min(4, width / 4, y(floor) - crown);
     let from = floor;
     for (let layer = 0; layer <= top; layer++) {
       if (!(bar[layer]! > 0)) continue;
-      const to = from + bar[layer]!, high = y(to), low = y(from), slit = layer < top && low - high > 3 ? gap : 0, r = layer === top ? Math.min(radius, low - high) : 0, up = high + slit;
-      paths[layer] += `M${x} ${round(low)}V${round(up + r)}${r ? `q0 ${round(-r)} ${round(r)} ${round(-r)}` : ""}h${round(width - 2 * r)}${r ? `q${round(r)} 0 ${round(r)} ${round(r)}` : ""}V${round(low)}z`;
+      const to = from + bar[layer]!, high = y(to), low = y(from), slit = layer < top && low - high > 3 ? gap : 0;
+      paths[layer] += slice(x, width, radius, crown, high + slit, low);
       from = to;
     }
   });
