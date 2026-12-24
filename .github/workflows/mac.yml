@@ -40,6 +40,7 @@ jobs:
       - name: Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
       - name: 测试
+        timeout-minutes: 20
         run: ./build.sh --test
       - name: 导入证书与公证凭据
         env:

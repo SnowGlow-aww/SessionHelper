@@ -53,7 +53,8 @@ func pageTests() async {
     const pushManager = { getSubscription: async () => subscription, subscribe: async ({ applicationServerKey }) => { const endpoint = "https://web.push.apple.com/" + ++made; return subscription = { endpoint, options: { applicationServerKey }, toJSON: () => ({ endpoint, keys: { p256dh: "\(P256.KeyAgreement.PrivateKey().publicKey.x963Representation.base64URL)", auth: "\(Data(count: 16).base64URL)" } }), unsubscribe: async () => { subscription = null; return true; } }; } };
     Object.defineProperty(navigator, "serviceWorker", { value: { register: async () => {}, ready: Promise.resolve({ pushManager }), getRegistration: async () => ({ pushManager }) } });
     const pause = (time) => new Promise((done) => setTimeout(done, time)), one = (rule) => document.querySelector(`main:not(.leaving) ${rule}`), key = (name) => one(`[data-key="${name}"]`), title = () => one("h1")?.textContent;
-    const until = async (test) => { for (let i = 0; i < 150; i++) { const found = test(); if (found) return found; await pause(20); } return null; };
+    // 以时间而不以次数为限：页面不在前台时，定时器会放慢到每秒一次或更久
+    const until = async (test) => { for (const end = performance.now() + 5000; performance.now() < end;) { const found = test(); if (found) return found; await pause(20); } return null; };
     const press = async (name) => { (await until(() => key(name))).click(); await pause(80); }, tab = async (i) => { document.querySelectorAll("nav button")[i].click(); await pause(80); };
     const enter = async () => { (await until(() => document.querySelector(".gate .primary"))).click(); await until(() => document.querySelector("[data-session]")); await pause(80); };
     return { pause, one, key, title, until, press, tab, enter };

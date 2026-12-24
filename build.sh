@@ -40,11 +40,13 @@ if [[ "$MODE" == "--test" ]]; then
   swiftc $FLAGS $LINK -o "$BUILD/tests-usage" "$DIR"/tests/usage/*.swift & usage=$!
   wait $main
   wait $usage
+  # 测试以中文界面核对，不随系统的语言与地区改变
+  CHINESE=(-AppleLanguages '(zh-Hans)' -AppleLocale zh_CN)
   # 各组互不相关，同时运行；任一失败即为失败
-  "$BUILD/tests-usage" > "$BUILD/tests-usage.log" 2>&1 & usage=$!
-  "$BUILD/tests" --processes > "$BUILD/tests-processes.log" 2>&1 & processes=$!
+  "$BUILD/tests-usage" $CHINESE > "$BUILD/tests-usage.log" 2>&1 & usage=$!
+  "$BUILD/tests" --processes $CHINESE > "$BUILD/tests-processes.log" 2>&1 & processes=$!
   failed=0
-  "$BUILD/tests" || failed=1
+  "$BUILD/tests" $CHINESE || failed=1
   wait $processes || failed=1
   wait $usage || failed=1
   cat "$BUILD/tests-processes.log" "$BUILD/tests-usage.log"
