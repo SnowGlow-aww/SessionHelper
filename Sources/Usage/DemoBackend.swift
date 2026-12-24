@@ -174,11 +174,19 @@ final class DemoBackend: UsageBackend, @unchecked Sendable {
 
     private func logs(_ a: [String: Any]) -> [String: Any] {
         let f = a["filters"] as? [String: Any] ?? [:], page = a["page"] as? Int ?? 0, size = a["pageSize"] as? Int ?? 20
-        let all = (0..<1200).map(log).filter { row in
-            (f["appType"] as? String).map { $0 == row["appType"] as? String } ?? true && (f["model"] as? String).map { $0 == row["model"] as? String } ?? true
-                && (f["providerName"] as? String).map { $0 == row["providerName"] as? String } ?? true && (f["statusCode"] as? Int).map { $0 == row["statusCode"] as? Int } ?? true
+        // 条数与同一范围的统计一致；演示中的请求都已成功
+        let found = f["statusCode"] as? Int ?? 200 == 200 ? cells(f) : [], total = found.reduce(0) { $0 + $1.requests }
+        let kinds = Set(found.map { $0.profile.model + $0.profile.effort }), wanted = page * size ..< min((page + 1) * size, max(total, page * size))
+        var rows: [[String: Any]] = [], passed = 0, index = 0
+        // 每六条左右有一条属于某一模型；index 有上限，不会无休止地取下去
+        while passed < wanted.upperBound, !wanted.isEmpty, index < (total + 100) * 20 {
+            let row = log(index)
+            index += 1
+            guard kinds.contains((row["model"] as? String ?? "") + (row["reasoningEffort"] as? String ?? "")) else { continue }
+            if wanted.contains(passed) { rows.append(row) }
+            passed += 1
         }
-        return ["data": Array(all.dropFirst(page * size).prefix(size)), "total": all.count, "page": page, "pageSize": size]
+        return ["data": rows, "total": total, "page": page, "pageSize": size]
     }
 
     private func log(_ i: Int) -> [String: Any] {

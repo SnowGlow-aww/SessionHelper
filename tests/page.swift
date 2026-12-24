@@ -10,6 +10,14 @@ func pageTests() async {
     write(path, text(["user": Data(count: 32).base64EncodedString(), "certificates": [String: Any](), "logins": [Any](), "devices": [["id": UUID().uuidString, "name": "手机", "host": host, "added": 0,
         "credential": ["id": mobile.id.base64EncodedString(), "key": mobile.key.publicKey.rawRepresentation.base64EncodedString(), "counter": 0, "synced": true] as [String: Any]] as [String: Any]]]))
     let settings = SettingsStore(defaults: nil), store = UsageStore(client: UsageClient(backend: DemoBackend()))
+    // 演示数据：明细的条数与同一范围的请求数一致，配图上两处才对得上
+    let shown = UsageClient(backend: DemoBackend()), end = 1_798_000_000, start = end - 7 * 86400
+    for app in [nil, "codex"] {
+        let filters = LogFilters(appType: app, startDate: start, endDate: end), count = try? await shown.summary(start: start, end: end, app: app).totalRequests
+        let first = try? await shown.logs(filters, page: 0, pageSize: 50), last = try? await shown.logs(filters, page: Int(count ?? 0) / 50, pageSize: 50), past = try? await shown.logs(filters, page: 9_999, pageSize: 50)
+        check(count.map { $0 > 100 } == true && first.map { Int($0.total) } == count.map { Int($0) } && first?.data.count == 50 && last?.data.count == Int(count ?? 0) % 50 && past?.data.isEmpty == true
+            && first?.data.allSatisfy { app == nil || $0.appType == app } == true, "演示数据的明细条数与请求数一致 \(count.map { Int($0) } ?? -1)")
+    }
     settings.value.phone.enabled = true
     let data = PhoneData(settings: settings, store: store, monitor: DemoPerformance.model(settings))
     data.receive(DemoSessions.snapshot())
