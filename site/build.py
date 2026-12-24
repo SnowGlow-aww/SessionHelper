@@ -19,6 +19,15 @@ TOOLS = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity", "openc
 LIVE = ["claude", "codex", "agy", "opencode", "pi", "dsh", "ftai", "grokbuild"]
 
 
+
+def count(tools, language):
+    """工具的数目，由上面的列表得出，以免增减工具时与文字不符"""
+    n = len(tools)
+    if language == "zh":
+        return ("" if n < 20 else "一二三四五六七八九"[n // 10 - 1]) + ("十" if n >= 10 else "") + ("一二三四五六七八九"[n % 10 - 1] if n % 10 else "")
+    return ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"][n - 1]
+
+
 def size(path):
     n = path.stat().st_size / 1e6
     return f"{n:.0f} MB" if n >= 10 else f"{n:.1f} MB"
@@ -75,7 +84,8 @@ template, style, script = ((here / name).read_text() for name in ("page.html", "
 
 GLASS = {f"glass{kind}": publish((root / "phone" / name).read_bytes(), "glass", suffix) for kind, name, suffix in (("Script", "glass.js", ".js"), ("Style", "glass.css", ".css"))}
 for language in ("zh", "en"):
-    w = json.loads((here / f"{language}.json").read_text())
+    text, live, every = (here / f"{language}.json").read_text(), count(LIVE, language), count(TOOLS, language)
+    w = json.loads(text.replace("{liveCount}", live).replace("{LiveCount}", live.capitalize()).replace("{allCount}", every))
     systems = ""
     for system, (name, needs) in w["systems"].items():
         main, *others = [(kind, files[system, kind]) for each, _, kind in KINDS if each == system]

@@ -236,11 +236,11 @@
       "运行已结束，历时 26 分。"
     ]
   ],
-  "toolsTitle": "七种工具。",
+  "toolsTitle": "{liveCount}种工具。",
   "tools": "显示其打开着的会话。",
   "usageTitle": "用量与费用。",
   "usage": "按模型、工具或会话统计 Token、费用、缓存命中率、TPS 与首字延迟，并列出每次请求的明细。",
-  "usageTools": "支持十七种工具的用量记录",
+  "usageTools": "支持{allCount}种工具的用量记录",
   "usageNote": "费用按各模型的 API 单价估算。",
   "phoneTitle": "手机访问。",
   "phone": "在同一局域网内以通行密钥登录，查看会话、性能与用量，并修改设置。",

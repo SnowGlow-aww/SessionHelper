@@ -236,11 +236,11 @@
       "Finished after 26m."
     ]
   ],
-  "toolsTitle": "Seven tools.",
+  "toolsTitle": "{LiveCount} tools.",
   "tools": "Open sessions are shown for each.",
   "usageTitle": "Usage and cost.",
   "usage": "Tokens, cost, cache hit rate, TPS, and time to first token by model, tool, or session, down to individual requests.",
-  "usageTools": "Usage records from seventeen tools",
+  "usageTools": "Usage records from {allCount} tools",
   "usageNote": "Costs are estimated from each model’s API prices.",
   "phoneTitle": "Phone access.",
   "phone": "Sign in with a passkey on the same local network to view sessions, performance, and usage, and to change settings.",
