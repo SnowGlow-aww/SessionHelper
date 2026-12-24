@@ -27,9 +27,10 @@ Model and effort are read from the requests the agents actually make, not from t
 | OpenCode (1.x and 2.x) | ✓ | ✓ | — | Alerts only |
 | Pi | ✓ | ✓ | — | Alerts only |
 | DeepSeek Harness | ✓ | ✓ | — | Alerts only |
+| FtAi (desktop, CLI) | ✓ | ✓ | — | Alerts only |
 | Grok Build | ✓ | ✓ | — | Alerts only |
 
-Some states aren’t written to a tool’s records and can only be inferred, or not known at all. In OpenCode, waiting for permission is inferred from a command marked as running that hasn’t started, so it shows about three seconds late; Pi has no permission step. Usage statistics cover more tools; see below.
+Some states aren’t written to a tool’s records and can only be inferred, or not known at all. In OpenCode, waiting for permission is inferred from a command marked as running that hasn’t started, so it shows about three seconds late; Pi has no permission step; commands FtAi runs in the background aren’t recorded, so the session shows as idle meanwhile, and its sessions are no longer listed after five or six idle minutes with no window showing them. Usage statistics cover more tools; see below.
 
 Cloud sessions started from a session on this Mac are listed too. Their names and states come from the Claude desktop app's cache; when the desktop app isn't running, only the names are shown.
 
@@ -58,7 +59,7 @@ Ending a process loses its unsaved results. Keep that in mind before you turn th
 
 ![Usage](docs/en/usage.png)
 
-Totals and trends for tokens, cost, requests, cache hit rate, TPS, TTFT and time per request, broken down by model and effort, by tool or by session, with every request available for inspection. The statistics core is ported from [cc-switch](https://github.com/farion1231/cc-switch) and reads the session logs of 16 tools. Currency, exchange rates and model prices are configurable, and history can be imported from CC Switch. Costs are estimated from each model's API prices; they are not what a subscription charges you.
+Totals and trends for tokens, cost, requests, cache hit rate, TPS, TTFT and time per request, broken down by model and effort, by tool or by session, with every request available for inspection. The statistics core is ported from [cc-switch](https://github.com/farion1231/cc-switch) and reads the session logs of 17 tools. Currency, exchange rates and model prices are configurable, and history can be imported from CC Switch. Costs are estimated from each model's API prices; they are not what a subscription charges you.
 
 ### Phone access
 

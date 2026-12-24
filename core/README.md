@@ -8,7 +8,7 @@
 
 ## 支持的工具
 
-Claude Code、Codex、Gemini CLI、OpenCode、Grok Build、Pi、Oh My Pi、MiniMax Code、Antigravity、Kimi Code、ZCode、Qoder CLI、GitHub Copilot CLI、WorkBuddy、CodeBuddy（CLI 与 IDE）、DeepSeek Harness。日志只读取，不修改。
+Claude Code、Codex、Gemini CLI、OpenCode、Grok Build、Pi、Oh My Pi、MiniMax Code、Antigravity、Kimi Code、ZCode、Qoder CLI、GitHub Copilot CLI、WorkBuddy、CodeBuddy（CLI 与 IDE）、DeepSeek Harness、FtAi。日志只读取，不修改。
 
 ## 与上游的差别
 
@@ -28,6 +28,7 @@ Claude Code、Codex、Gemini CLI、OpenCode、Grok Build、Pi、Oh My Pi、MiniM
 - Windows 上替换文件遇到拒绝访问时稍候再试；Oh My Pi 在 Windows 上不看 `XDG_DATA_HOME`。
 - 价格目录的自动同步默认关闭；内置价格增补了 Claude Opus 5.6 与 Sonnet 5.6。
 - 每日维护时补算此前因缺少价格而按 0 计入的明细。
+- DeepSeek Harness 的导入拆为共用的 `session_usage_dsh_like` 与它自己的 `session_usage_dsh`，另增格式相同的 FtAi；没有核对过的格式版本不导入。同步上游时须分别对应。
 
 新增的命令：
 

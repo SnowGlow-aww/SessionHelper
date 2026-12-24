@@ -201,6 +201,7 @@ struct AppSettings: Codable, Equatable {
         var opencode = true
         var pi = true
         var dsh = true
+        var ftai = true
         /// Claude Code 的数据目录；为空时使用默认位置。其他工具的目录由正在运行的进程得出，无需设置。
         var claudeFolder = ""
 
@@ -214,6 +215,7 @@ struct AppSettings: Codable, Equatable {
             case .opencode: return \.opencode
             case .pi: return \.pi
             case .dsh: return \.dsh
+            case .ftai: return \.ftai
             }
         }
     }

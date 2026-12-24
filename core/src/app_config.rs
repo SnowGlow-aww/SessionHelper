@@ -19,6 +19,7 @@ pub enum AppType {
     Mcode,
     Kimi,
     Dsh,
+    Ftai,
     Agy,
     Omp,
     Copilot,
@@ -43,6 +44,7 @@ impl AppType {
             AppType::Mcode => "mcode",
             AppType::Kimi => "kimi",
             AppType::Dsh => "dsh",
+            AppType::Ftai => "ftai",
             AppType::Agy => "agy",
             AppType::Omp => "omp",
             AppType::Copilot => "copilot",
@@ -78,6 +80,7 @@ impl FromStr for AppType {
             "mcode" => Ok(AppType::Mcode),
             "kimi" | "kimi-code" => Ok(AppType::Kimi),
             "dsh" | "deepseek-harness" => Ok(AppType::Dsh),
+            "ftai" => Ok(AppType::Ftai),
             "agy" | "antigravity" | "antigravity-cli" => Ok(AppType::Agy),
             "omp" | "oh-my-pi" | "oh_my_pi" | "ohmypi" => Ok(AppType::Omp),
             "copilot" | "copilot-cli" | "github-copilot" | "github-copilot-cli" => {
@@ -89,8 +92,8 @@ impl FromStr for AppType {
             "qoder" | "qoder-cli" | "qodercli" => Ok(AppType::Qoder),
             other => Err(AppError::localized(
                 "unsupported_app",
-                format!("不支持的应用标识: '{other}'。可选值: claude, claude-desktop, codex, gemini, grokbuild, opencode, openclaw, hermes, pi, mcode, kimi, dsh, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder。"),
-                format!("Unsupported app id: '{other}'. Allowed: claude, claude-desktop, codex, gemini, grokbuild, opencode, openclaw, hermes, pi, mcode, kimi, dsh, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder."),
+                format!("不支持的应用标识: '{other}'。可选值: claude, claude-desktop, codex, gemini, grokbuild, opencode, openclaw, hermes, pi, mcode, kimi, dsh, ftai, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder。"),
+                format!("Unsupported app id: '{other}'. Allowed: claude, claude-desktop, codex, gemini, grokbuild, opencode, openclaw, hermes, pi, mcode, kimi, dsh, ftai, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder."),
             )),
         }
     }
@@ -142,6 +145,7 @@ mod tests {
             "mcode",
             "kimi",
             "dsh",
+            "ftai",
             "agy",
             "omp",
             "copilot",

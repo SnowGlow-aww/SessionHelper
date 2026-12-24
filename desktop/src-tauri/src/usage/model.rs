@@ -41,7 +41,7 @@ pub fn previous(range: &UsageRange, start: i64, end: i64) -> Option<(i64, i64)> 
 }
 
 /// 有用量统计的工具，次序即筛选栏的次序，取自 cc-switch 的 KNOWN_APP_TYPES
-pub const APPS: [(&str, &str); 16] = [
+pub const APPS: [(&str, &str); 17] = [
     ("claude", "Claude Code"),
     ("codex", "Codex"),
     ("gemini", "Gemini CLI"),
@@ -51,6 +51,7 @@ pub const APPS: [(&str, &str); 16] = [
     ("mcode", "MiniMax Code"),
     ("kimi", "Kimi Code"),
     ("dsh", "DeepSeek Harness"),
+    ("ftai", "FtAi"),
     ("agy", "Antigravity"),
     ("omp", "Oh My Pi"),
     ("copilot", "GitHub Copilot CLI"),

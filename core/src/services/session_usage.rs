@@ -214,6 +214,10 @@ pub fn sync_all_unlocked(db: &Database) -> SessionSyncResult {
                 "DeepSeek Harness",
                 crate::services::session_usage_dsh::sync_dsh_usage,
             ),
+            (
+                "FtAi",
+                crate::services::session_usage_ftai::sync_ftai_usage,
+            ),
         ],
     );
     notify_sync_result(&result);

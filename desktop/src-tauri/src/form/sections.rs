@@ -9,7 +9,7 @@ use crate::{i18n, icons, sources, t, tc, themes};
 use serde_json::Value;
 
 /// 统计用量的全部工具，次序与原版的 `UsageApp` 相同
-const USAGE_APPS: [&str; 17] = ["claude", "claude-desktop", "codex", "gemini", "grokbuild", "opencode", "pi", "mcode", "kimi", "dsh", "agy", "omp", "copilot", "workbuddy", "codebuddy", "zcode", "qoder"];
+const USAGE_APPS: [&str; 18] = ["claude", "claude-desktop", "codex", "gemini", "grokbuild", "opencode", "pi", "mcode", "kimi", "dsh", "ftai", "agy", "omp", "copilot", "workbuddy", "codebuddy", "zcode", "qoder"];
 
 /// 在列出的一项上补充说明、是否可改
 trait Details: Sized {

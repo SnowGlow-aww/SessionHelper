@@ -582,14 +582,14 @@ export type TokenParts = { fresh: number, output: number, written: number, cache
 /**
  * 除 Antigravity 在用量统计中为 agy 以外，取值与用量统计的应用标识一致
  */
-export type Tool = "claude" | "codex" | "antigravity" | "opencode" | "pi" | "dsh" | "grokbuild";
+export type Tool = "claude" | "codex" | "antigravity" | "opencode" | "pi" | "dsh" | "ftai" | "grokbuild";
 
 /**
  * key 为 ToolIcons 中的名称；src 为 data: 地址
  */
 export type ToolIcon = { key: string, look: IconLook, src: string, };
 
-export type ToolOptions = { claude: boolean, codex: boolean, antigravity: boolean, grokbuild: boolean, opencode: boolean, pi: boolean, dsh: boolean, claudeFolder: string, };
+export type ToolOptions = { claude: boolean, codex: boolean, antigravity: boolean, grokbuild: boolean, opencode: boolean, pi: boolean, dsh: boolean, ftai: boolean, claudeFolder: string, };
 
 export type TrayKind = "click" | "menu" | "none";
 

@@ -83,6 +83,7 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         case .antigravity: return front.contains("antigravity")
         // 有桌面版的；其余只在终端中运行，无从判断，照常提醒
         case .opencode, .dsh: return front.contains(tool == .dsh ? "deepseek" : "opencode")
+        case .ftai: return front.contains("ftai")
         case .pi, .grokbuild: return false
         }
     }

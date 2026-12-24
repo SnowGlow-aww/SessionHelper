@@ -74,6 +74,9 @@ pub fn desktop_tool(path: &str) -> Option<Tool> {
     if within(&["\\windowsapps\\openai."]) || file == "codex.exe" && within(&["\\programs\\codex\\"]) {
         return Some(Tool::Codex);
     }
+    if file == "ftai desktop.exe" {
+        return Some(Tool::Ftai);
+    }
     (file.starts_with("antigravity") && file.ends_with(".exe")).then_some(Tool::Antigravity)
 }
 
@@ -397,6 +400,8 @@ mod tests {
             (r"C:\Users\x\AppData\Local\AnthropicClaude\claude-code\2.1.0\claude.exe", None),
             (r"C:\Program Files\WindowsApps\OpenAI.Codex_26.1.0.0_x64__2p2nqsd0c76g0\app\Codex.exe", Some(Tool::Codex)),
             (r"C:\Users\x\AppData\Local\Programs\Antigravity\Antigravity.exe", Some(Tool::Antigravity)),
+            (r"C:\Users\x\AppData\Local\Programs\FtAi Desktop\FtAi Desktop.exe", Some(Tool::Ftai)),
+            (r"C:\Users\x\AppData\Local\Programs\FtAi Desktop\resources\binaries\ftai-rust-host.exe", None),
             (r"C:\Windows\explorer.exe", None),
             ("", None),
         ] {

@@ -137,6 +137,7 @@
       "claudeFolder": "D:\\工作\\.claude",
       "codex": true,
       "dsh": true,
+      "ftai": true,
       "grokbuild": true,
       "opencode": true,
       "pi": true

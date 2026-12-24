@@ -237,7 +237,16 @@ fn last_component(path: &str) -> Option<String> {
 
 /// 工具的名称
 pub fn tool_name(tool: Tool) -> &'static str {
-    ["Claude Code", "Codex", "Antigravity", "OpenCode", "Pi", "DeepSeek Harness", "Grok Build"][tool as usize]
+    match tool {
+        Tool::Claude => "Claude Code",
+        Tool::Codex => "Codex",
+        Tool::Antigravity => "Antigravity",
+        Tool::Opencode => "OpenCode",
+        Tool::Pi => "Pi",
+        Tool::Dsh => "DeepSeek Harness",
+        Tool::Ftai => "FtAi",
+        Tool::Grokbuild => "Grok Build",
+    }
 }
 
 /// 区分模型的颜色序号：按首次出现的次序分配，运行期间不变。各来源与手机共用

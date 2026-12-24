@@ -25,7 +25,16 @@ fn tool(app: &App, name: &str) -> Value {
 }
 
 fn tool_key(tool: Tool) -> &'static str {
-    ["claude", "codex", "antigravity"][tool as usize]
+    match tool {
+        Tool::Claude => "claude",
+        Tool::Codex => "codex",
+        Tool::Antigravity => "antigravity",
+        Tool::Opencode => "opencode",
+        Tool::Pi => "pi",
+        Tool::Dsh => "dsh",
+        Tool::Ftai => "ftai",
+        Tool::Grokbuild => "grokbuild",
+    }
 }
 
 /// 颜色的序号 → 浅色与深色下的颜色
