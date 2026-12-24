@@ -106,7 +106,7 @@ struct PanelView: View {
                     SessionList(sessions: shown.sessions, panel: panel, options: options)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { panel.listHeight = $0 }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .scrollBounceBehavior(.basedOnSize).thinScroller(rounded: .all)
                 .frame(height: panel.visibleHeight(of: panel.listHeight, limit: settings.value.panel.maximumHeight))
                 .card(tones, translucent: true)
             }

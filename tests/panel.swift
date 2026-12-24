@@ -33,6 +33,8 @@ func panelTests() async {
     check(around == expected && !UpdateModel.Surroundings(paused: 1).isQuiet && UpdateModel.Surroundings().isQuiet, "开着面板、弹窗或添加手机的页面，有已暂停的进程，以及正在备份或处理用量时，不自动更新 \(around)")
     check(states == [true, true, true, true] && !panel.visible, "更换语言或字号后，面板仍随数据更新；离开窗口后停止 \(states)")
 
+    await scrollerTests(host, settle)
+
     // 主窗口：有弹窗时，弹窗关闭之后才换用新的语言
     struct Mark: View { var built: () -> Void; var body: some View { Color.clear.onAppear(perform: built) } }
     let settings = SettingsStore(defaults: nil), sheets = Windows.hasSheet
@@ -57,4 +59,24 @@ func panelTests() async {
     let kept = navigation.notice
     navigation.page = .theme
     check(kept != nil && navigation.notice == nil, "设置文件的操作结果在离开该页后清除")
+}
+
+/// 面板的细滑块。窗口不显示时 SwiftUI 不处理拖动，因此只核对换算与排版。
+@MainActor
+private func scrollerTests(_ host: (AnyView) -> NSWindow, _ settle: (NSWindow) async -> Void) async {
+    let short = ScrollExtent(content: 100, visible: 100), long = ScrollExtent(offset: 9900, content: 10000, visible: 100), extent = ScrollExtent(offset: -50, content: 400, visible: 200)
+    check(short.thumb(in: 92) == nil && long.thumb(in: 92).map { $0 == (64, 28) } == true && extent.thumb(in: 192).map { $0 == (0, 96) } == true,
+          "内容没有超出时没有滑块；内容很长时滑块不短于 28；滚动过头时停在一端")
+    let reached = [extent.offset(from: 0, dragged: 48, in: 192), extent.offset(from: 100, dragged: 24, in: 192), extent.offset(from: 100, dragged: 500, in: 192), extent.offset(from: 100, dragged: -500, in: 192), short.offset(from: 0, dragged: 48, in: 92)]
+    check(reached == [100, 150, 200, 0, 0], "拖动滑块时内容按比例滚动，到两端为止 \(reached)")
+
+    let app = AppModel(demo: { DemoSessions.snapshot() }, expandAll: true, language: .chinese)
+    app.settings.value.panel.maximumHeight = 240
+    let window = host(AnyView(Themed(settings: app.settings, translucent: true) { PanelView(app: app, panel: app.panel, settings: app.settings) }))
+    for _ in 0..<3 { await settle(window) }
+    func lists(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(lists) }
+    guard let list = lists(window.contentView!).first, let content = list.documentView else { return check(false, "面板中有可滚动的列表") }
+    // 接有鼠标时，系统改用占去宽度的传统样式
+    list.scrollerStyle = .legacy; await settle(window)
+    check(!list.hasVerticalScroller && content.frame.width == list.frame.width && content.frame.height > list.frame.height, "列表不显示系统的滚动条，内容占满宽度 \(content.frame.size) \(list.frame.size)")
 }

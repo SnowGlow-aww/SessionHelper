@@ -423,6 +423,78 @@ private struct Slide<ID: Hashable, Mark: View>: ViewModifier {
     }
 }
 
+// MARK: 滚动
+
+extension View {
+    /// 以细滑块代替系统的滚动条，滚动或鼠标移入时显示，可拖动。系统的滚动条随所接的鼠标与触控板更换样式，其中传统的一种占去内容的宽度，列表便与上方的卡片不齐。
+    /// 滑块浮在内容右侧 Layout.inset 宽的留白中；留白在滚动区域之外时，outside 为真。rounded 为紧邻卡片圆角的一端，滑块在此多让出一些。
+    func thinScroller(rounded: VerticalEdge.Set = [], outside: Bool = false) -> some View { modifier(ThinScroller(rounded: rounded, outside: outside)) }
+}
+
+/// 滚动的位置，及其与滑块的换算。track 为滑块可移动的范围。
+struct ScrollExtent: Equatable {
+    var offset: CGFloat = 0, content: CGFloat = 0, visible: CGFloat = 0
+
+    private var range: CGFloat { content - visible }
+
+    /// 内容没有超出时为 nil。滚动过头时停在两端。
+    func thumb(in track: CGFloat) -> (start: CGFloat, length: CGFloat)? {
+        guard range >= 1, track > 0 else { return nil }
+        let length = min(max(track * visible / content, 28), track)
+        return ((track - length) * min(max(offset / range, 0), 1), length)
+    }
+
+    /// 自 start 起把滑块拖动 distance，内容应到的位置
+    func offset(from start: CGFloat, dragged distance: CGFloat, in track: CGFloat) -> CGFloat {
+        guard let thumb = thumb(in: track), track > thumb.length else { return start }
+        return min(max(start + distance * range / (track - thumb.length), 0), range)
+    }
+}
+
+private struct ThinScroller: ViewModifier {
+    var rounded: VerticalEdge.Set
+    var outside: Bool
+    @State private var position = ScrollPosition()
+    @State private var extent = ScrollExtent()
+    @State private var scrolling = false
+    @State private var inside = false
+    @State private var over = false
+    /// 拖动开始时内容的位置；没有拖动时为 nil
+    @GestureState private var held: CGFloat?
+    @Environment(\.tones) private var tones
+
+    func body(content: Content) -> some View {
+        content
+            .scrollIndicators(.never)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: ScrollExtent.self) { .init(offset: $0.contentOffset.y, content: $0.contentSize.height, visible: $0.containerSize.height) } action: { extent = $1 }
+            .onScrollPhaseChange { scrolling = $1.isScrolling }
+            .overlay(alignment: .topTrailing) { thumb }
+            // 在滑块之外层，移到滑块上也算在内
+            .onHover { inside = $0 }
+    }
+
+    @ViewBuilder private var thumb: some View {
+        let corner = max(4, tones.corner * 0.75), top = rounded.contains(.top) ? corner : 4
+        let track = extent.visible - top - (rounded.contains(.bottom) ? corner : 4)
+        if let (start, length) = extent.thumb(in: track) {
+            let shown = scrolling || inside || held != nil
+            Capsule().fill(tones.text.opacity(over || held != nil ? 0.4 : 0.24))
+                .frame(width: 5, height: length)
+                .frame(width: Layout.inset - 4, alignment: .trailing).padding(.trailing, 4)
+                .contentShape(Rectangle())
+                .onHover { over = $0 }
+                // 滑块随内容移动，距离须以窗口为准
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($held) { _, held, _ in held = held ?? extent.offset }
+                    .onChanged { position.scrollTo(y: extent.offset(from: held ?? extent.offset, dragged: $0.translation.height, in: track)) })
+                .animation(shown ? .easeOut(duration: 0.12) : .easeOut(duration: 0.3).delay(0.5)) { $0.opacity(shown ? 1 : 0) }
+                .offset(x: outside ? Layout.inset : 0, y: top + start)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 // MARK: 页面
 
 /// 一页的顶栏与正文：标题与操作浮在滚动的正文之上。窄窗口中操作另起一行。
