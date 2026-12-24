@@ -351,7 +351,10 @@ function usage(d, stale) {
   if (state.trouble && (stale || !d)) return { title: T("用量"), side, body: [blank(T("未能读取此范围的用量"))] };
   if (!d || d.problem) return { title: T("用量"), side, body: [d ? blank(d.problem) : reading()] };
   if (d.empty) return { title: T("用量"), side, stale, body: [blank(T("暂无用量"))] };
-  const now = metrics.indexOf(state.metric), name = (i) => T(i === 3 ? "命中率" : d.tiles[i].title), price = (m) => parseFloat(m.cost.replace(/[^\d.]/g, "")) || 0;
+  const now = metrics.indexOf(state.metric), name = (i) => T(i === 3 ? "命中率" : d.tiles[i].title);
+  // 可以相加的指标，送来时已按它排好；比率与时间在此按显示的数值从大到小排，没有的在最后，相同的保持原有次序
+  const rate = { hitRate: "hitRate", speed: "speed", firstToken: "first" }[state.metric], size = (x) => { const n = parseFloat(x[rate].replace("≈", "")); return Number.isNaN(n) ? -1 : n; };
+  const ranked = (list) => (rate ? [...list].sort((a, b) => size(b) - size(a)) : list);
   const tile = (i) => { const [value, unit] = d.tiles[i].value.split(" "); return button({ "data-key": `metric/${metrics[i]}`, "data-id": metrics[i], "aria-pressed": String(i === now), on: { click: () => metrics[i] !== state.metric && choose({ metric: metrics[i] }) } }, h("small", null, name(i)), h("span", { class: "num" }, value, unit && h("small", null, ` ${unit}`))); };
   const figures = (x) => h("span", { class: "figures num" }, [x.tokens, x.requests, x.hitRate, x.speed, x.first].map((v) => h("span", null, v)));
   const money = (x) => h("span", { class: "money num" }, h("span", null, x.share), h("span", null, x.cost));
@@ -359,8 +362,8 @@ function usage(d, stale) {
     title: T("用量"), side, stale,
     body: [paper("trend", h("div", { class: "metrics", role: "group", "aria-label": T("走势图的指标") }, metrics.map((_, i) => tile(i))), chart(d), d.parts && h("dl", { class: "parts num" }, d.parts.map(([title, value]) => h("div", null, h("dt", null, title), h("dd", null, value))))),
       h("section", { class: "part", "data-id": "models" }, h("h2", null, h("span", null, T("模型")), h("span", { class: "money" }, h("span", null, T("占比")), h("span", null, T("费用")))), h("div", { class: "paper models" }, h("div", { class: "figures head", "aria-hidden": "true" }, ["Tokens", T("请求数"), T("命中率"), "TPS", "TTFT"].map((x) => h("span", null, x))),
-        [...d.models].sort((a, b) => price(b) - price(a)).map((m) => { const efforts = m.efforts.filter((e) => e.known !== false), one = efforts.length === 1 && m.efforts.length === 1 && T(efforts[0].name), title = [m.name, one && " ", one && h("small", null, one)];
-          return m.efforts.length > 1 ? row("item", `m/${m.id}`, dot(m.color), title, money(m), () => m.efforts.map((e) => h("div", { class: "leaf", "data-id": e.name }, h("div", { class: "main" }, h("span", { class: "name" }, T(e.name)), h("span", { class: "right" }, money(e))), figures(e))), null, figures(m))
+        ranked(d.models).map((m) => { const efforts = m.efforts.filter((e) => e.known !== false), one = efforts.length === 1 && m.efforts.length === 1 && T(efforts[0].name), title = [m.name, one && " ", one && h("small", null, one)];
+          return m.efforts.length > 1 ? row("item", `m/${m.id}`, dot(m.color), title, money(m), () => ranked(m.efforts).map((e) => h("div", { class: "leaf", "data-id": e.name }, h("div", { class: "main" }, h("span", { class: "name" }, T(e.name)), h("span", { class: "right" }, money(e))), figures(e))), null, figures(m))
             : h("div", { class: "item", "data-id": `m/${m.id}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(m.color), h("span", { class: "name" }, title), h("span", { class: "right" }, money(m))), figures(m))); })))],
   };
 }

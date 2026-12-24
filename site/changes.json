@@ -2,10 +2,12 @@
   "mac": {
     "1.1.3": {
       "zh-Hans": [
-        "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。"
+        "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。",
+        "手机页面的模型按所选的指标排列，不再固定按费用。"
       ],
       "en": [
-        "When the update server is slow or a download fails, the package is also fetched from GitHub. Whichever finishes first is used, and it’s verified the same way."
+        "When the update server is slow or a download fails, the package is also fetched from GitHub. Whichever finishes first is used, and it’s verified the same way.",
+        "On the phone page, models are ordered by the metric you select, not always by cost."
       ]
     },
     "1.1.2": {
@@ -54,10 +56,12 @@
   "desktop": {
     "0.2.3": {
       "zh-Hans": [
-        "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。"
+        "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。",
+        "手机页面的模型按所选的指标排列，不再固定按费用。"
       ],
       "en": [
-        "When the update server is slow or a download fails, the package is also fetched from GitHub. Whichever finishes first is used, and it’s verified the same way."
+        "When the update server is slow or a download fails, the package is also fetched from GitHub. Whichever finishes first is used, and it’s verified the same way.",
+        "On the phone page, models are ordered by the metric you select, not always by cost."
       ]
     },
     "0.2.2": {
