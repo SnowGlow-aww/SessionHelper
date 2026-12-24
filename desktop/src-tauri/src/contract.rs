@@ -76,7 +76,7 @@ names! {
     pub enum PanelPage { Sessions, Performance, Usage }
 
     /// 除 Antigravity 在用量统计中为 agy 以外，取值与用量统计的应用标识一致
-    pub enum Tool { Claude, Codex, Antigravity, Opencode, Pi, Dsh, Grokbuild }
+    pub enum Tool { Claude, Codex, Antigravity, Opencode, Pi, Dsh, Ftai, Grokbuild }
 
     pub enum TrayKind {
         /// 图标可点按，面板贴近图标打开
@@ -270,6 +270,7 @@ wire! {
         pub opencode: bool,
         pub pi: bool,
         pub dsh: bool,
+        pub ftai: bool,
         pub claude_folder: String,
     }
 

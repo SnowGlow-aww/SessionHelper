@@ -102,6 +102,7 @@
       "claudeFolder" : "",
       "codex" : true,
       "dsh" : true,
+      "ftai" : true,
       "grokbuild" : true,
       "opencode" : true,
       "pi" : true

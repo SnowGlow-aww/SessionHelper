@@ -10,7 +10,7 @@ import { List } from "./list";
 const active = (state: Activity) => state !== "idle";
 const dot = (state: Activity) => (state === "busy" || state === "other" ? "running" : state);
 const toolName: Record<Tool, string> = {
-  claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi", dsh: "DeepSeek Harness", grokbuild: "Grok Build",
+  claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi", dsh: "DeepSeek Harness", ftai: "FtAi", grokbuild: "Grok Build",
 };
 
 export function SessionsPage() {

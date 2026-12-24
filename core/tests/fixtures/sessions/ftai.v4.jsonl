@@ -1,0 +1,36 @@
+{"type":"session","version":4,"id":"session-00000000-0000-4000-8000-000000000001","createdAt":1792746600000,"cwd":"/work","isSeeded":false,"delegationDepth":0,"agentPreset":"ftai"}
+{"type":"permission/preset","seq":0,"time":1792746600010,"data":{"preset":"default"}}
+{"type":"sandbox/mode","seq":1,"time":1792746600010,"data":{"mode":"workspace-write"}}
+{"type":"approval/policy","seq":2,"time":1792746600010,"data":{"policy":"ask"}}
+{"type":"agent/inbox/spliced","seq":3,"time":1792746600020,"data":{"target":"next","start":0,"inserted":[{"content":[{"type":"text","text":"整理本周的记录"}],"source":{"kind":"user"},"role":"user","id":"u-1"}]}}
+{"type":"turn/start","seq":4,"time":1792746601000,"data":{"turn":1}}
+{"type":"working-directory/change","seq":5,"time":1792746601010,"data":{"cwd":"/work/site"}}
+{"type":"user/message","seq":6,"time":1792746601020,"data":{"content":[{"type":"text","text":"<context>示例</context>"}],"source":{"kind":"runtime-context"},"role":"user","id":"u-0"},"surfaceOp":"append"}
+{"type":"user/message","seq":7,"time":1792746601030,"data":{"content":[{"type":"text","text":"整理本周的记录"}],"source":{"kind":"user"},"role":"user","id":"u-1"},"surfaceOp":"append"}
+{"type":"session/title","seq":8,"time":1792746601100,"data":{"title":"整理本周的记录","messageSeqs":[7],"source":{"kind":"fallback"}}}
+{"type":"step/start","seq":9,"time":1792746602000,"data":{"turn":1,"step":1}}
+{"type":"request/header","seq":10,"time":1792746602005,"data":{"header":{"config":{"provider":"custom-1","model":"vendor/model-a","reasoningEffort":"high"},"tools":[{"name":"ask_user_question","description":"示例","parameters":{"type":"object"}}]},"reason":"initial"}}
+{"type":"assistant/message","seq":11,"time":1792746605000,"data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"先看文件"}],"source":{"kind":"model","provider":"custom-1","model":"vendor/model-a","replayState":{"response":{"kind":"pi-ai","version":1}}},"id":"m-1"},"usage":{"inputTokens":1200,"outputTokens":80,"totalTokens":9280,"cacheReadTokens":8000},"stream":[]},"surfaceOp":"append"}
+{"type":"tool/call","seq":12,"time":1792746605010,"data":{"turn":1,"step":1,"callId":"c-1","name":"bash","arguments":"{\"command\": \"ls\", \"name\": \"ask_user_question\"}"}}
+{"type":"approval/asked","seq":13,"time":1792746605020,"data":{"id":"p-1","toolName":"bash","callId":"c-1","reason":"示例"}}
+{"type":"approval/decided","seq":14,"time":1792746609000,"data":{"id":"p-1","outcome":"allowed-once"}}
+{"type":"tool/result","seq":15,"time":1792746609500,"data":{"turn":1,"step":1,"message":{"role":"tool","source":{"kind":"tool","callId":"c-1"},"toolCallId":"c-1","content":[{"type":"text","text":"a.md"}],"isError":false,"id":"r-c-1"}},"sourceEventSeqs":[14],"surfaceOp":"append"}
+{"type":"step/end","seq":16,"time":1792746609510,"data":{"turn":1,"step":1}}
+{"type":"step/start","seq":17,"time":1792746609520,"data":{"turn":1,"step":2}}
+{"type":"request/header","seq":18,"time":1792746609525,"data":{"header":{"config":{"provider":"custom-1","model":"other/vendor/model-a","reasoningEffort":"xhigh"},"tools":[]},"reason":"change"}}
+{"type":"assistant/message","seq":19,"time":1792746612000,"data":{"turn":1,"step":2,"message":{"role":"assistant","content":[{"type":"text","text":"请选择"}],"source":{"kind":"model","provider":"custom-1","model":"other/vendor/model-a","replayState":{"response":{"kind":"pi-ai","version":1}}},"id":"m-2"},"usage":{"inputTokens":300,"outputTokens":40,"totalTokens":9640,"cacheReadTokens":9200,"cacheWriteTokens":100},"stream":[]},"surfaceOp":"append"}
+{"type":"tool/call","seq":20,"time":1792746612010,"data":{"turn":1,"step":2,"callId":"c-2","name":"ask_user_question","arguments":"{\"questions\": [{\"id\": \"q\", \"question\": \"按日期还是按主题？\"}]}"}}
+{"type":"tool/result","seq":21,"time":1792746620000,"data":{"turn":1,"step":2,"message":{"role":"tool","source":{"kind":"tool","callId":"c-2"},"toolCallId":"c-2","content":[{"type":"text","text":"按日期"}],"isError":false,"id":"r-c-2"}},"sourceEventSeqs":[19],"surfaceOp":"append"}
+{"type":"step/end","seq":22,"time":1792746620010,"data":{"turn":1,"step":2}}
+{"type":"model/selection","seq":23,"time":1792746620015,"data":{"provider":"custom-1","model":"vendor/model-b"}}
+{"type":"step/start","seq":24,"time":1792746620020,"data":{"turn":1,"step":3}}
+{"type":"request/header","seq":25,"time":1792746620025,"data":{"header":{"config":{"provider":"custom-1","model":"vendor/model-b","reasoningEffort":"medium"},"tools":[]},"reason":"change"}}
+{"type":"assistant/message","seq":26,"time":1792746622000,"data":{"turn":1,"step":3,"message":{"role":"assistant","content":[{"type":"text","text":"交给另一模型"}],"source":{"kind":"model","provider":"custom-1","model":"vendor/model-b","replayState":{"response":{"kind":"pi-ai","version":1}}},"id":"m-3"},"usage":{"inputTokens":500,"outputTokens":60,"totalTokens":560},"stream":[]},"surfaceOp":"append"}
+{"type":"tool/call","seq":27,"time":1792746622010,"data":{"turn":1,"step":3,"callId":"c-3","name":"exit_plan_mode","arguments":"{\"plan\": \"按日期整理\"}"}}
+{"type":"tool/result","seq":28,"time":1792746622020,"data":{"turn":1,"step":3,"message":{"role":"tool","source":{"kind":"tool","callId":"c-3"},"toolCallId":"c-3","content":[{"type":"text","text":"已交接"}],"isError":false,"id":"r-c-3"}},"sourceEventSeqs":[25],"surfaceOp":"append"}
+{"type":"step/end","seq":29,"time":1792746622030,"data":{"turn":1,"step":3}}
+{"type":"session/title","seq":30,"time":1792746622100,"data":{"title":"周报","messageSeqs":[7],"source":{"kind":"llm"}}}
+{"type":"turn/end","seq":31,"time":1792746623000,"data":{"turn":1,"reason":{"kind":"completed"}}}
+{"type":"compaction/start","seq":32,"time":1792746630000,"data":{"compactionId":"k-1","sourceCommandId":"cmd-1","turn":null}}
+{"type":"compaction/summary","seq":33,"time":1792746634000,"data":{"compactionId":"k-1","sourceCommandId":"cmd-1","summary":[{"type":"text","text":"摘要"}],"llmStreamCall":true,"provider":"custom-1","model":"vendor/model-b","maxTokens":8192,"usage":{"inputTokens":900,"outputTokens":70,"totalTokens":970}}}
+{"type":"compaction/end","seq":34,"time":1792746634010,"data":{"compactionId":"k-1","sourceCommandId":"cmd-1","turn":null}}

@@ -50,6 +50,7 @@ pub fn defaults() -> AppSettings {
             opencode: true,
             pi: true,
             dsh: true,
+            ftai: true,
             claude_folder: String::new(),
         },
         alerts: Alerts {

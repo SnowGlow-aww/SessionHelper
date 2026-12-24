@@ -11,7 +11,7 @@ use std::sync::Arc;
 use usage_core::live::{self, Live, State, Waiting};
 
 /// 标识与 [`Tool`] 的对应
-pub const TOOLS: [(&str, Tool); 4] = [("opencode", Tool::Opencode), ("pi", Tool::Pi), ("dsh", Tool::Dsh), ("grokbuild", Tool::Grokbuild)];
+pub const TOOLS: [(&str, Tool); 5] = [("opencode", Tool::Opencode), ("pi", Tool::Pi), ("dsh", Tool::Dsh), ("ftai", Tool::Ftai), ("grokbuild", Tool::Grokbuild)];
 
 /// 本机有数据的工具。演示与测试的内容不应随所在的电脑而不同，因此视为没有
 pub fn found(demo: bool) -> Vec<(&'static str, Tool)> {

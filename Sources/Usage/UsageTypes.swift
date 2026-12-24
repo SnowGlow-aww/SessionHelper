@@ -191,7 +191,7 @@ struct UsageScope: Hashable {
 
 /// 有用量统计的工具。顺序即筛选栏的顺序，取自 cc-switch 的 KNOWN_APP_TYPES。
 enum UsageApp: String, CaseIterable, Identifiable {
-    case claude, codex, gemini, grokbuild, opencode, pi, mcode, kimi, dsh, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder
+    case claude, codex, gemini, grokbuild, opencode, pi, mcode, kimi, dsh, ftai, agy, omp, copilot, workbuddy, codebuddy, zcode, qoder
 
     var id: String { rawValue }
 
@@ -206,6 +206,7 @@ enum UsageApp: String, CaseIterable, Identifiable {
         case .mcode: return "MiniMax Code"
         case .kimi: return "Kimi Code"
         case .dsh: return "DeepSeek Harness"
+        case .ftai: return "FtAi"
         case .agy: return "Antigravity"
         case .omp: return "Oh My Pi"
         case .copilot: return "GitHub Copilot CLI"

@@ -19,7 +19,7 @@ macro_rules! built_in {
 }
 
 /// 内置的矢量图标，键为图标名称
-pub const BUILT_IN: &[(&str, &str)] = built_in!("claude" "codex" "gemini" "grokbuild" "opencode" "pi" "mcode" "kimi" "dsh" "agy" "omp" "copilot" "workbuddy" "codebuddy" "qoder");
+pub const BUILT_IN: &[(&str, &str)] = built_in!("claude" "codex" "gemini" "grokbuild" "opencode" "pi" "mcode" "kimi" "dsh" "ftai" "agy" "omp" "copilot" "workbuddy" "codebuddy" "qoder");
 const ZCODE: &[u8] = include_bytes!("../../assets/icons/zcode.png");
 /// 单色，显示时随文字颜色
 const MONO: [&str; 6] = ["opencode", "codex", "grokbuild", "copilot", "codebuddy", "qoder"];
@@ -49,13 +49,14 @@ pub fn all_built_in() -> Vec<ToolIcon> {
 }
 
 /// 可选择图标的工具，次序与设置页相同
-pub const TOOLS: [(&str, Tool); 7] = [
+pub const TOOLS: [(&str, Tool); 8] = [
     ("claude", Tool::Claude),
     ("codex", Tool::Codex),
     ("agy", Tool::Antigravity),
     ("opencode", Tool::Opencode),
     ("pi", Tool::Pi),
     ("dsh", Tool::Dsh),
+    ("ftai", Tool::Ftai),
     ("grokbuild", Tool::Grokbuild),
 ];
 /// 其中图标可取自桌面应用的：前三种
@@ -203,7 +204,7 @@ mod tests {
 
     #[test]
     fn built_in_icons() {
-        assert_eq!(all_built_in().len(), 16);
+        assert_eq!(all_built_in().len(), 17);
         assert_eq!(built_in("antigravity").unwrap().key, "agy");
         assert!(built_in("codex").unwrap().look == IconLook::Mono && built_in("none").is_none());
         assert_eq!(crate::demo::icons(), all_built_in());

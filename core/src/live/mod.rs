@@ -1,10 +1,13 @@
 //! 打开着的会话：读取各工具写在本机的记录，得出哪些会话开着、在做什么。只读文件与进程信息，不与工具通信。
 //!
-//! Claude Code、Codex 与 Antigravity 由两版应用各自读取；其余工具在这里读取一次，两版共用。每种工具一个文件，登记在 [`TOOLS`]。
+//! Claude Code、Codex 与 Antigravity 由两版应用各自读取；其余工具在这里读取一次，两版共用。每种工具一个文件，登记在 [`TOOLS`]；
+//! 格式相同的 DeepSeek Harness 与 FtAi 另有共用的部分，见 [`dsh_like`]。
 //! 进程信息由应用提供（[`Host`]）：macOS 版经由 C 接口，桌面版直接实现。
 
 mod grokbuild;
 mod dsh;
+mod dsh_like;
+mod ftai;
 mod opencode;
 mod pi;
 pub mod sqlite;
@@ -240,6 +243,7 @@ pub const TOOLS: &[Tool] = &[
     Tool { id: "opencode", folders: &[".local/share/opencode"], reader: || Box::new(opencode::OpenCode::default()) },
     Tool { id: "pi", folders: &[".pi/agent"], reader: || Box::new(pi::Pi::default()) },
     Tool { id: "dsh", folders: &[".dsh"], reader: || Box::new(dsh::Dsh::default()) },
+    Tool { id: "ftai", folders: &[".ftai/harness"], reader: || Box::new(ftai::Ftai::default()) },
     Tool { id: "grokbuild", folders: &[".grok"], reader: || Box::new(grokbuild::GrokBuild::default()) },
 ];
 

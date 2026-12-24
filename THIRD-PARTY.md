@@ -6,7 +6,7 @@
 
 - `core/` 中的用量统计核心库，按会话的统计查询除外
 - `Sources/Usage/` 中的数据类型与显示格式，以及 `Sources/Usage/Settings/` 中的用量设置、汇率、模型定价与价格目录同步
-- `desktop/` 中与之相应的部分（`src-tauri/src/usage/`、`src/lib/format.ts`），由以上改写为 Rust 与 TypeScript；其中的工具图标取自 cc-switch 的 `src/icons`，标志归各自的权利人所有
+- `desktop/` 中与之相应的部分（`src-tauri/src/usage/`、`src/lib/format.ts`），由以上改写为 Rust 与 TypeScript；其中的工具图标除 FtAi 以外取自 cc-switch 的 `src/icons`，标志归各自的权利人所有
 
 界面为本项目自行编写，版式的层次参考了 cc-switch 的用量页、设置页与托盘面板；走势图纵轴刻度的取法移植自 cc-switch。
 
@@ -66,7 +66,7 @@ SOFTWARE.
 
 ## 工具图标
 
-`Sources/ToolIcons.swift` 与 `desktop/src-tauri/assets/icons/` 中的图标经由 cc-switch 取得，两处相同，其中 Claude、OpenAI、Gemini、Grok、MiniMax、Kimi、DeepSeek、Antigravity、GitHub Copilot、WorkBuddy、CodeBuddy 与 Qoder 的图标出自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。
+`Sources/ToolIcons.swift` 与 `desktop/src-tauri/assets/icons/` 中的图标两处相同，FtAi 的取自 [FtAi Desktop](https://github.com/nonconvex-tech/FtAi-Desktop)，其余经由 cc-switch 取得；Claude、OpenAI、Gemini、Grok、MiniMax、Kimi、DeepSeek、Antigravity、GitHub Copilot、WorkBuddy、CodeBuddy 与 Qoder 的图标出自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。
 
 各工具的名称与标志归各自的权利人所有，此处仅用于指明对应的工具，不表示与其存在关联或获得其认可。
 

@@ -420,5 +420,7 @@
   "自动更新" : "Automatic updates",
   "占用一个核心的比例超过" : "Share of one core exceeds",
   "启动进程的命令已经结束，进程仍占用处理器，且没有写入文件。会话正在执行的编译、测试等命令不在此列。" : "The command that started the process has finished, yet the process keeps using the CPU and writes no files. Builds, tests, and other commands a session is running don’t count.",
-  "处理器空转" : "Runaway Processes"
+  "处理器空转" : "Runaway Processes",
+  "目录留空时使用默认位置，其他工具的目录自动识别。只读取，不修改其中任何内容。用过后自动列出：OpenCode、Pi、DeepSeek Harness、FtAi、Grok Build。" : "Leave the folder empty to use the default location. Other tools’ folders are detected automatically. Their contents are only read, never changed. Listed here once you’ve used them: OpenCode, Pi, DeepSeek Harness, FtAi, Grok Build.",
+  "覆盖 18 个应用：Claude Code、Claude Desktop、Codex、Gemini CLI、Grok Build、OpenCode、Pi、MiniMax Code、Kimi Code、DeepSeek Harness、FtAi、Antigravity、Oh My Pi、GitHub Copilot CLI、WorkBuddy、CodeBuddy、ZCode、Qoder CLI。启动时与打开用量窗口时各扫描一次，之后按以下间隔扫描。" : "Covers 18 apps: Claude Code, Claude Desktop, Codex, Gemini CLI, Grok Build, OpenCode, Pi, MiniMax Code, Kimi Code, DeepSeek Harness, FtAi, Antigravity, Oh My Pi, GitHub Copilot CLI, WorkBuddy, CodeBuddy, ZCode, Qoder CLI. Logs are scanned at launch and when the usage window opens, then at the intervals below."
 }
