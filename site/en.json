@@ -37,7 +37,7 @@
   "mirror": "If the download is slow, get the same files from <a class=\"link\" href=\"{repo}/releases/latest\">GitHub</a>.",
   "notes": [
     "The Windows and Linux installers aren’t code-signed, so your system will warn about an unknown source. Download only from this page or the GitHub page linked above.",
-    "<b>macOS</b>: versions 1.1.1 and earlier aren’t notarized by Apple; after the first attempt is blocked, choose Open Anyway in System Settings › Privacy &amp; Security.",
+    "<b>macOS</b>: the app is notarized by Apple. Unzip it, move it to Applications, and open it.",
     "<b>Windows</b>: when “Windows protected your PC” appears, choose More info, then Run anyway. It can’t run on PCs with Smart App Control turned on.",
     "The app keeps itself up to date; you can change this in Settings › General. If you installed the .msi or .deb, you confirm each update. macOS 1.0.0 and Windows and Linux 0.1.0 can’t update themselves, so please download and install again.",
     "The Windows and Linux versions are new and have only been checked on test machines. On Windows 10 the app alerts you but can’t pause processes. Please report problems on <a href=\"{repo}/issues\">GitHub</a>."
@@ -240,7 +240,7 @@
   "tools": "Open sessions are shown for each.",
   "usageTitle": "Usage and cost.",
   "usage": "Tokens, cost, cache hit rate, TPS, and time to first token by model, tool, or session, down to individual requests.",
-  "usageTools": "Usage records from sixteen tools",
+  "usageTools": "Usage records from seventeen tools",
   "usageNote": "Costs are estimated from each model’s API prices.",
   "phoneTitle": "Phone access.",
   "phone": "Sign in with a passkey on the same local network to view sessions, performance, and usage, and to change settings.",

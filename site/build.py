@@ -14,9 +14,9 @@ REPO = "https://github.com/SnowGlow-aww/SessionHelper"
 # 系统、识别所用的结尾、类别；每个系统的第一项为主要的
 KINDS = [("mac", "-mac-arm64.zip", "zip"), ("windows", "-setup.exe", "exe"), ("windows", ".msi", "msi"), ("linux", ".deb", "deb"), ("linux", ".AppImage", "AppImage")]
 # 用量统计所支持的工具，次序与应用相同；LIVE 为能显示打开着的会话的
-TOOLS = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity", "opencode": "OpenCode", "pi": "Pi", "dsh": "DeepSeek Harness", "grokbuild": "Grok Build", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI",
+TOOLS = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity", "opencode": "OpenCode", "pi": "Pi", "dsh": "DeepSeek Harness", "ftai": "FtAi", "grokbuild": "Grok Build", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI",
          "kimi": "Kimi Code", "omp": "Oh My Pi", "mcode": "MiniMax Code", "qoder": "Qoder CLI", "codebuddy": "CodeBuddy", "workbuddy": "WorkBuddy", "zcode": "ZCode"}
-LIVE = ["claude", "codex", "agy", "opencode", "pi", "dsh", "grokbuild"]
+LIVE = ["claude", "codex", "agy", "opencode", "pi", "dsh", "ftai", "grokbuild"]
 
 
 def size(path):
