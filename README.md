@@ -85,7 +85,7 @@ Token、费用、请求数、缓存命中率、TPS、TTFT 与单次耗时的合�
 
 ## 安装
 
-在[下载页](https://sakimizuki.accr.cc/web/index.html)或 [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest) 取得应用，解压后拖入“应用程序”。需要 macOS 15 及以上与 Apple 芯片。应用没有经过 Apple 公证，首次打开会被拦下，须在“系统设置 › 隐私与安全性”中选择“仍要打开”。
+在[下载页](https://sakimizuki.accr.cc/web/index.html)或 [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest) 取得应用，解压后拖入“应用程序”。需要 macOS 15 及以上与 Apple 芯片。1.1.1 及更早的版本没有经过 Apple 公证，首次打开会被拦下，须在“系统设置 › 隐私与安全性”中选择“仍要打开”。
 
 也可从源码构建，需要 Xcode 与 [Rust](https://rustup.rs) 1.89 及以上：
 

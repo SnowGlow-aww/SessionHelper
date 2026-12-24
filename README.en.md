@@ -85,7 +85,7 @@ Turn it on in Settings › Phone Access, and a phone on the same local network c
 
 ## Installation
 
-Get the app from the [download page](https://sakimizuki.accr.cc/web/en.html) or [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest), unzip it, and drag it to Applications. It requires macOS 15 or later and Apple silicon. The app isn’t notarized by Apple, so the first launch is blocked; choose Open Anyway in System Settings › Privacy & Security.
+Get the app from the [download page](https://sakimizuki.accr.cc/web/en.html) or [GitHub](https://github.com/SnowGlow-aww/SessionHelper/releases/latest), unzip it, and drag it to Applications. It requires macOS 15 or later and Apple silicon. Versions 1.1.1 and earlier aren’t notarized by Apple, so their first launch is blocked; choose Open Anyway in System Settings › Privacy & Security.
 
 To build it from source instead, you need Xcode and [Rust](https://rustup.rs) 1.89 or later:
 

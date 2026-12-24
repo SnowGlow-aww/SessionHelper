@@ -1,0 +1,83 @@
+# macOS 版：测试、打包、签名与公证。只由手动或版本标签触发；不发布，安装包由维护者自运行结果中下载后手动上传。
+# 使用仓库的四项 Secrets：
+#   MACOS_CERTIFICATE           Developer ID Application 证书与私钥（.p12），以 base64 写出
+#   MACOS_CERTIFICATE_PASSWORD  .p12 的密码
+#   APPLE_ID                    公证所用的 Apple 账户
+#   APPLE_APP_PASSWORD          该账户的 App 专用密码
+name: mac
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [v*]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
+    if: ${{ !github.event.repository.private }}
+    # 图标资源须以 Xcode 26 及以上编译
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 不使用缓存：其他流程写入的内容不应进入签名的安装包
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
+      - name: 测试
+        run: ./build.sh --test
+      - name: 导入证书与公证凭据
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          TEAM_ID: GLFD8764VU
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -base64 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -f pkcs12 -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          # 不设定时，codesign 会弹出窗口等候许可
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application/ { print $2; exit }')"
+          if [[ -z "$identity" ]]; then
+            echo "::error::MACOS_CERTIFICATE 中没有有效的 Developer ID Application 证书"
+            exit 1
+          fi
+          xcrun notarytool store-credentials sessionhelper --keychain "$keychain" --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          echo "SESSIONHELPER_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "SESSIONHELPER_NOTARY=--keychain-profile sessionhelper --keychain $keychain" >> "$GITHUB_ENV"
+      - name: 打包、签名与公证
+        run: ./build.sh --package
+      # 名称与 site/updates.py 所查找的一致
+      - name: 安装包的摘要
+        run: |
+          version="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          mkdir -p .build/packages
+          mv .build/SessionHelper.zip ".build/packages/SessionsHelper-$version-mac-arm64.zip"
+          cd .build/packages && shasum -a 256 -- *.zip | tee SHA256-macOS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-macOS
+          path: .build/packages
+          retention-days: 14
+          if-no-files-found: error

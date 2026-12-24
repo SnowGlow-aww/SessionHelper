@@ -1,14 +1,16 @@
 #!/bin/zsh
 # 编译 Sessions Helper。
 #   ./build.sh            编译、签名，安装到 /Applications 并打开
-#   ./build.sh --package  打包出 SessionHelper.zip，不安装；临时签名，不含开发者信息
+#   ./build.sh --package  打包出 SessionHelper.zip，不安装；默认临时签名，不含开发者信息
 #   ./build.sh --test     运行测试
 #
 # 需要 Xcode 与 Rust（https://rustup.rs）。
 #
 # 环境变量：
 #   SESSIONHELPER_BUILD_DIR      编译产物目录，默认是仓库里的 .build
-#   SESSIONHELPER_SIGN_IDENTITY  签名身份。安装到本机时默认使用钥匙串里第一张 Apple Development 证书，没有则临时签名
+#   SESSIONHELPER_SIGN_IDENTITY  签名身份。安装到本机时默认使用钥匙串里第一张 Apple Development 证书，没有则临时签名。
+#                                打包时给出的须为 Developer ID Application 证书，且须同时给出下一项
+#   SESSIONHELPER_NOTARY         公证所用的凭据，为传给 xcrun notarytool 的参数，如 "--keychain-profile 名称"
 #   SESSIONHELPER_ARCHS          要编译的架构，默认为本机架构；"arm64 x86_64" 为通用二进制
 set -e
 setopt extended_glob
@@ -49,6 +51,13 @@ if [[ "$MODE" == "--test" ]]; then
   exit $failed
 fi
 
+IDENTITY="${SESSIONHELPER_SIGN_IDENTITY:-}"
+NOTARY=(${=SESSIONHELPER_NOTARY:-})
+if [[ "$MODE" == "--package" && -n "$IDENTITY" && ${#NOTARY} -eq 0 ]]; then
+  echo "以开发者证书打包须经公证，请给出 SESSIONHELPER_NOTARY" >&2
+  exit 1
+fi
+
 ARCHS=(${=SESSIONHELPER_ARCHS:-$(uname -m)})
 binaries=()
 for arch in $ARCHS; do
@@ -72,21 +81,45 @@ cp -R "$DIR/phone" "$STAGE/Contents/Resources/"
 # 自动更新只替换公开的安装包，自行构建的只提醒（见 UpdateInstaller.published）
 if [[ "$MODE" == "--package" ]]; then plutil -insert SessionHelperPackage -bool true "$STAGE/Contents/Info.plist"; fi
 
-IDENTITY="${SESSIONHELPER_SIGN_IDENTITY:-}"
 # Apple Development 证书的名称含开发者邮箱，只用于安装到本机，不用于对外分发的安装包。
 if [[ -z "$IDENTITY" && "$MODE" != "--package" ]]; then
   IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ { print $2; exit }')"
 fi
-codesign --force --sign "${IDENTITY:--}" "$STAGE"
+if [[ "$MODE" == "--package" && -n "$IDENTITY" ]]; then
+  # 公证要求强化运行时与时间戳
+  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$STAGE"
+else
+  codesign --force --sign "${IDENTITY:--}" "$STAGE"
+fi
 
 if [[ "$MODE" == "--package" ]]; then
   if strings -a "$STAGE/Contents/MacOS/SessionHelper" | grep -F -m 3 -e "$HOME" -e "$DIR"; then
     echo "可执行文件中含有本机路径，已停止打包" >&2
     exit 1
   fi
-  rm -f "$BUILD/SessionHelper.zip"
+  rm -f "$BUILD/SessionHelper.zip" "$BUILD/notary.zip"
   # 不写入 ._ 文件：以 unzip 解压时，它们会使签名失效
-  ditto -c -k --norsrc --noextattr --keepParent "$STAGE" "$BUILD/SessionHelper.zip"
+  pack() { ditto -c -k --norsrc --noextattr --keepParent "$STAGE" "$1"; }
+  if [[ -n "$IDENTITY" ]]; then
+    # 自动更新只接受源码中写明的团队，以其他证书签名的安装包会使已安装的应用不再更新
+    TEAM="$(sed -n 's/.*static let publisher = "\(.*\)"$/\1/p' "$DIR/Sources/Update/UpdateInstaller.swift")"
+    codesign --verify --strict -R="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$TEAM\"" "$STAGE"
+    pack "$BUILD/notary.zip"
+    # 是否通过以写出的状态为准，不看退出码
+    xcrun notarytool submit "$BUILD/notary.zip" $NOTARY --wait --timeout 30m --output-format plist > "$BUILD/notary.plist" || true
+    rm -f "$BUILD/notary.zip"
+    if [[ "$(plutil -extract status raw "$BUILD/notary.plist" 2>/dev/null)" != Accepted ]]; then
+      echo "未通过公证，已停止打包" >&2
+      cat "$BUILD/notary.plist" >&2
+      if id="$(plutil -extract id raw "$BUILD/notary.plist" 2>/dev/null)"; then xcrun notarytool log "$id" $NOTARY >&2; fi
+      exit 1
+    fi
+    # 票据随应用一起分发，没有网络时也能通过系统的核对
+    xcrun stapler staple -q "$STAGE"
+    xcrun stapler validate -q "$STAGE"
+    spctl --assess --type execute "$STAGE"
+  fi
+  pack "$BUILD/SessionHelper.zip"
   echo "已打包 $BUILD/SessionHelper.zip"
   exit 0
 fi
