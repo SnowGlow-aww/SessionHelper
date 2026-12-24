@@ -167,8 +167,6 @@ struct UsageTrend: View {
     /// 一层中的一点。命中率没有数据处断开，series 为所属的连续区段
     private struct Mark: Identifiable {
         var x: Int, layer: Int, series: Int, from: Double, to: Double
-        /// 该时段最上面的一层，顶端为圆角
-        var isTop = true
         var id: String { "\(series)|\(x)" }
     }
 
@@ -185,17 +183,29 @@ struct UsageTrend: View {
         func measure(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
         let axis = (labels.map(measure).max() ?? 0) + 8, step = max(width - axis, 1) / CGFloat(max(bars.count, 1))
         let smooth = style == .area && bars.count > 1
-        return Chart(marks(floor)) { mark in
+        let column = max(1, min(42, step * 0.7)), radius = min(4, column / 4)
+        return Chart {
             if smooth {
-                AreaMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), series: .value("层", mark.series)) // 不译
-                    .foregroundStyle(tones.series(mark.layer).opacity(0.24)).interpolationMethod(.monotone)
-                LineMark(x: .value("时段", mark.x), y: .value("止", mark.to), series: .value("层", mark.series)) // 不译
-                    .foregroundStyle(tones.series(mark.layer)).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round)).interpolationMethod(.monotone)
-            } else if mark.to > mark.from {
-                let width = max(1, min(42, step * 0.7)), radius = mark.isTop ? min(6, width / 2.5) : 0
-                BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(width)) // 不译
-                    .foregroundStyle(tones.series(mark.layer))
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous))
+                ForEach(marks(floor)) { mark in
+                    AreaMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), series: .value("层", mark.series)) // 不译
+                        .foregroundStyle(tones.series(mark.layer).opacity(0.24)).interpolationMethod(.monotone)
+                    LineMark(x: .value("时段", mark.x), y: .value("止", mark.to), series: .value("层", mark.series)) // 不译
+                        .foregroundStyle(tones.series(mark.layer)).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round)).interpolationMethod(.monotone)
+                }
+            } else {
+                // 各层平直相接，再按整根柱子的轮廓裁切：只有柱顶两角为圆角，最上面一层很薄时弧线延续到下一层。BarMark 默认带圆角，须关掉
+                ForEach(marks(floor).filter { $0.to > $0.from }) { mark in
+                    BarMark(x: .value("时段", mark.x), yStart: .value("起", mark.from), yEnd: .value("止", mark.to), width: .fixed(column)) // 不译
+                        .foregroundStyle(tones.series(mark.layer)).cornerRadius(0)
+                }
+                .mask {
+                    ForEach(bars.indices, id: \.self) { index in
+                        if let top = top(bars[index]), top > floor {
+                            BarMark(x: .value("时段", index), yStart: .value("起", floor), yEnd: .value("止", top), width: .fixed(column)).cornerRadius(0) // 不译
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous))
+                        }
+                    }
+                }
             }
         }
         .chartXScale(domain: -0.5...(Double(max(bars.count, 1)) - 0.5))
@@ -243,7 +253,7 @@ struct UsageTrend: View {
         return groups.indices.reversed().flatMap { layer in
             bars.enumerated().map { index, bar in
                 let below = bar.values[..<layer].reduce(0, +) * scale
-                return Mark(x: index, layer: layer, series: layer, from: below, to: below + bar.values[layer] * scale, isTop: !bar.values[(layer + 1)...].contains { $0 > 0 })
+                return Mark(x: index, layer: layer, series: layer, from: below, to: below + bar.values[layer] * scale)
             }
         }
     }

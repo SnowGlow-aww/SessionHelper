@@ -11,17 +11,26 @@ it("标出文字的时段：自最后一个往前，相隔不小于 12，且不�
   expect([labelled(0, 10, 40, 34), labelled(1, 500, 40, 34), labelled(2, 5, 0, 200)]).toEqual([[], [0], [1]]);
 });
 
-it("柱：每层一条路径，没有数值的不画，最上面一层为圆角", () => {
+it("柱：每层一条路径，没有数值的不画，柱顶两角为圆角", () => {
   const [a, b, c] = columns([[10, 0, 5], [0, 0, 0], [4, 6, 0]], 3, 0, 60, 0, (value) => 100 - value * 5);
   expect([a, b, c].map((path) => (path!.match(/z/g) ?? []).length)).toEqual([2, 1, 1]);
   // 宽 42，居于该段正中；第一根下层自 100 到 50，其上留 1 的细缝
-  expect(a).toContain("M9 100V51h42V100z");
-  expect(c).toContain("q0 -6 6 -6");
-  expect(b).toContain("q0 -6 6 -6");
+  expect(a).toContain("M9 100V51H51V100z");
+  expect(c).toBe("M9 50V29Q9 25 13 25H47Q51 25 51 29V50z");
+  expect(b).toBe("M129 80V54Q129 50 133 50H167Q171 50 171 54V80z");
   // 一千段仍只有三条路径
   expect(columns(Array.from({ length: 1000 }, () => [1, 2, 3]), 3, 0, 0.6, 0, (value) => 10 - value)).toHaveLength(3);
   // 不自零起算的，自下限画起
-  expect(columns([[0.02]], 1, 0.95, 60, 0, (value) => (1 - value) * 1000)[0]).toMatch(/^M9 50V36/);
+  expect(columns([[0.02]], 1, 0.95, 60, 0, (value) => (1 - value) * 1000)[0]).toMatch(/^M9 50V34Q9 30 13 30/);
+});
+
+it("圆角按整根柱子算：最上面一层很薄时，弧线延续到下一层", () => {
+  // 柱顶在 50，上层只到 52；弧线自 54 起，下层在细缝之下的 53 处接着画
+  const [below, above] = columns([[48, 2]], 2, 0, 60, 0, (value) => 100 - value);
+  expect(above).toBe("M9.34 52V52Q10.17 50 13 50H47Q49.83 50 50.66 52V52z");
+  expect(below).toBe("M9 100V54Q9 53.46 9.07 53H50.93Q51 53.46 51 54V100z");
+  // 整根不足 4 高时，圆角随之缩小
+  expect(columns([[2]], 1, 0, 60, 0, (value) => 100 - value)[0]).toBe("M9 100V100Q9 98 11 98H49Q51 98 51 100V100z");
 });
 
 it("曲线不越过各点的数值，两点为直线", () => {

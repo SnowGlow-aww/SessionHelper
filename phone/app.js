@@ -312,15 +312,19 @@ function chart(d) {
   const cut = floor !== 0, peak = cut && ticks.length > 1 ? ticks[ticks.length - 1].value : Math.max(...d.bars.map((b) => (d.layered ? b.values.reduce((n, v) => n + v, 0) : Math.max(0, ...b.values)))) || floor + 1, foot = 28 * u, top = cut ? 24 * u : 0, H = 150 + foot + top;
   const y = (v) => top + (H - foot - top) * (1 - (v - floor) / (peak - floor || 1)), step = W / Math.max(1, d.bars.length), width = Math.max(1.5, Math.min(30, step * 0.62)), gap = width > 16 ? 2 : width > 5 ? 1 : 0.6;
   const place = (i) => (d.bars.length < 2 ? W / 2 : width / 2 + (i * (W - width)) / last), color = (i) => tone(d.groups[i]?.color);
+  // 圆角按整根柱子算：r 为半径，crown 为柱顶，各段截取其 a 到 z 的部分；最上面一段很薄时弧线延续到下一段
+  const slice = (x, r, crown, a, z) => {
+    const turn = (v) => 1 - Math.sqrt(Math.min(1, Math.max(0, v - crown) / r)), f = turn(z), t = turn(a), left = (m, n) => x + r * m * n, right = (m, n) => x + width - r * m * n, at = (m, n) => crown + r * (1 - m) * (1 - n);
+    return t > 0 ? `M${left(f, f)} ${z}V${at(f, f)}Q${left(f, t)} ${at(f, t)} ${left(t, t)} ${at(t, t)}H${right(t, t)}Q${right(f, t)} ${at(f, t)} ${right(f, f)} ${at(f, f)}V${z}Z` : `M${x} ${z}V${a}H${x + width}V${z}Z`;
+  };
   const bars = d.bars.map((b, i) => {
-    const x = place(i) - width / 2, crown = b.values.reduce((n, v, k) => (v > 0 ? k : n), -1); let base = floor;
-    return s("g", null, b.values.map((v, k) => {
-      if (!(v > 0)) return null;
+    let base = floor;
+    const parts = b.values.map((v, k) => {
       const from = d.layered ? base : floor, to = d.layered ? base + v : v; base = to;
-      const a = y(to), z = y(from) - (from > floor ? gap : 0); if (z - a < 0.4) return null;
-      const r = k === crown ? Math.min(6, width / 2, (z - a) / 2) : 0;
-      return s("path", { fill: d.layered ? color(k) : "var(--accent)", d: `M${x} ${z}V${a + r}Q${x} ${a} ${x + r} ${a}H${x + width - r}Q${x + width} ${a} ${x + width} ${a + r}V${z}Z` });
-    }));
+      return { k, a: y(to), z: y(from) - (from > floor ? gap : 0) };
+    }).filter(({ a, z }) => z - a >= 0.4);
+    const crown = Math.min(...parts.map(({ a }) => a)), r = Math.min(4, width / 4, y(floor) - crown);
+    return s("g", null, parts.map(({ k, a, z }) => s("path", { fill: d.layered ? color(k) : "var(--accent)", d: slice(place(i) - width / 2, r, crown, a, z) })));
   });
   const readout = h("div", { class: "fold", hidden: true });
   const point = () => {
