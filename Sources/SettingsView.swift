@@ -699,7 +699,7 @@ private struct UpdateSection: View {
                 .padding(.vertical, 3)
             }
         } header: { Text(L("更新")) } footer: {
-            Note(L("自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。"))
+            Note(L("自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。版本信息与安装包取自 sakimizuki.accr.cc，下载过慢时另从 GitHub 取得安装包；不发送任何数据。"))
         }
     }
 }

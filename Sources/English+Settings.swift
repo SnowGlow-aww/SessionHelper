@@ -296,7 +296,7 @@ extension English {
         "上次检查：{0}": "Last checked: {0}",
         "将在空闲时自动安装。": "Installs automatically when idle.",
         "未能更新：{0}": "Couldn’t update: {0}",
-        "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。": "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Checking only fetches version information from sakimizuki.accr.cc; no data is sent.",
+        "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。版本信息与安装包取自 sakimizuki.accr.cc，下载过慢时另从 GitHub 取得安装包；不发送任何数据。": "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Version information and the package come from sakimizuki.accr.cc; if the download is too slow, the package is also fetched from GitHub. No data is sent.",
         "更新并恢复已暂停的进程？": "Update and resume paused processes?",
         "更新须重新启动 Sessions Helper，由它暂停的进程将随之继续运行，之后重新开始监测。": "Updating restarts Sessions Helper. Processes it has paused will start running again, and monitoring begins anew.",
         "已更新到 {0}": "Updated to {0}",

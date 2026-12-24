@@ -27,7 +27,7 @@ private func problem(_ body: () async throws -> Void) async -> UpdateProblem? { 
 /// 代替网络的假服务器：按地址给出答复，没有备好的视为无法连接。
 private final class FakeServer: URLProtocol, @unchecked Sendable {
     /// cut：发出内容之后连接中断；hangs：不再作声
-    struct Answer { var status = 200, headers: [String: String] = [:], body = Data(), pieces = 1, moved: String?, cut = false, hangs = false }
+    struct Answer { var status = 200, headers: [String: String] = [:], body = Data(), pieces = 1, moved: String?, cut = false, hangs = false, slow = 0.0 }
     nonisolated(unsafe) static var answers: [String: Answer] = [:]
     nonisolated(unsafe) static var asked: [URLRequest] = []
     private var stopped = false
@@ -47,6 +47,16 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
     private func reply(_ response: HTTPURLResponse, _ answer: Answer) {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let step = max(1, answer.body.count / answer.pieces)
+        // 每隔 slow 秒发出一段
+        if answer.slow > 0 {
+            var sent = 0
+            return RunLoop.current.add(Timer(timeInterval: answer.slow, repeats: true) { [self] timer in
+                if stopped { return timer.invalidate() }
+                client?.urlProtocol(self, didLoad: answer.body[sent..<min(sent + step, answer.body.count)])
+                sent += step
+                if sent >= answer.body.count { timer.invalidate(); client?.urlProtocolDidFinishLoading(self) }
+            }, forMode: .default)
+        }
         for start in stride(from: 0, to: answer.body.count, by: step) where !stopped { client?.urlProtocol(self, didLoad: answer.body[start..<min(start + step, answer.body.count)]) }
         if answer.hangs { return }
         guard answer.cut else { client?.urlProtocolDidFinishLoading(self); return }
@@ -136,6 +146,8 @@ func checkReleased(_ folder: String?) async -> Never {
     let never = await problem { try await before.value }
     check(cancelled == .interrupted && never == .network && started.duration(to: .now) < .seconds(10), "下载可随时取消，尚未开始的亦然 \([cancelled, never])")
 
+    await mirrorTests(target)
+
     // 设置
     var settings = AppSettings(); settings.updates.mode = .off
     check(AppSettings().updates.mode == .install && AppSettings.merge(try! JSONEncoder().encode(settings)) == settings, "更新方式默认为自动安装，导出后可原样导入")
@@ -151,6 +163,66 @@ func checkReleased(_ folder: String?) async -> Never {
         check(heard && !notifier.post(.updated("1.1.3")) && sent == ["已更新到 1.1.1", "Sessions Helper 1.1.2 可用"], "更新的通知，免打扰时段内暂不发送 \(sent)")
         check(notifier.post(.stopped("1.1.2", .paused)) && sent.last == "Sessions Helper 1.1.2", "用户要求的更新没有进行时，免打扰时段内照常告知")
     }
+}
+
+/// 备用的下载处：只在更新服务器过慢或失败时启用，核对与前者相同
+@MainActor private func mirrorTests(_ target: String) async {
+    let body = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }), github = "https://github.com/SnowGlow-aww/SessionHelper/releases/download/v1.1.1/a.zip", store = "https://release-assets.githubusercontent.com/a?token=1"
+    func read(_ mirror: Any) -> Release? { try? UpdateFeed.read(manifest("1.1.1", body, changes(["mirror": mirror])), key: key) }
+    let outside = ["http://github.com/SnowGlow-aww/SessionHelper/releases/download/a.zip", "https://github.com/other/SessionHelper/releases/download/a.zip", "https://github.com/SnowGlow-aww/SessionHelper/releases/download/../../../../other/a.zip", "https://github.com.example.com/SnowGlow-aww/SessionHelper/releases/download/a.zip", "https://github.com@example.com/a.zip", "https://github.com:8443/SnowGlow-aww/SessionHelper/releases/download/a.zip", store, "", "a.zip"]
+    let release = read(github)!, main = release.url.absoluteString
+    check(release.mirror?.absoluteString == github && outside.allSatisfy { read($0).map { $0.mirror == nil } == true }, "备用处只接受本项目在 GitHub 上发布的文件，不符合的不用，更新照常")
+
+    let fm = FileManager.default, patience = UpdateTransfer.Patience(first: 0.3, every: 0.1, most: 5)
+    var parts: [Double] = []
+    func download(_ first: FakeServer.Answer?, _ second: FakeServer.Answer?) async -> UpdateProblem? {
+        (FakeServer.answers, FakeServer.asked, parts) = ([:], [], [])
+        FakeServer.answers[main] = first
+        FakeServer.answers[github] = .init(moved: store)
+        FakeServer.answers[store] = second
+        try? fm.removeItem(atPath: target)
+        let shown = Shown(), found = await problem { try await UpdateTransfer.package(release, to: target, handlers: [FakeServer.self], patience: patience) { shown.add($0) } }
+        parts = shown.parts
+        return found
+    }
+    func asked(_ url: String) -> Bool { FakeServer.asked.contains { $0.url?.absoluteString == url } }
+    var whole: Bool { fm.contents(atPath: target) == body && !fm.fileExists(atPath: target + ".mirror") && (try? fm.attributesOfItem(atPath: target)[.posixPermissions] as? Int) == 0o600 }
+    let good = FakeServer.Answer(body: body, pieces: 4), slow = FakeServer.Answer(body: body, pieces: 1000, slow: 0.1)
+    let quick = await download(good, good)
+    check(quick == nil && whole && !asked(github), "更新服务器正常时，不向备用处取数")
+    let steady = await download(.init(body: body, pieces: 10, slow: 0.1), good)
+    check(steady == nil && whole && !asked(github), "稍慢而不久即可完成的，同样不用 \(FakeServer.asked.count)")
+    let began = ContinuousClock.now, late = await download(slow, good)
+    check(late == nil && whole && asked(store) && began.duration(to: .now) < .seconds(5) && parts == parts.sorted() && parts.last == 1, "过慢时同时从备用处下载，先完成的为准，进度不倒退 \(parts.suffix(3))")
+    let silent = await download(.init(body: body.prefix(9000), hangs: true), good)
+    check(silent == nil && whole, "没有进展的同样如此")
+    let results = [await download(nil, good), await download(.init(status: 404), good), await download(.init(body: body.prefix(9000), cut: true), good), await download(.init(body: body.dropLast()), good), await download(.init(moved: "https://example.com/a.zip"), good)]
+    check(results.allSatisfy { $0 == nil } && whole, "无法连接、不存在、中断与内容不符时，随即改用备用处 \(results)")
+
+    var changed = body; changed[9] ^= 1
+    let forged = await download(.init(body: body, pieces: 70, slow: 0.1), .init(body: changed))
+    check(forged == nil && whole && asked(store), "备用处的内容不符时不采用，仍以更新服务器的为准 \(String(describing: forged))")
+    let endless = await download(nil, .init(body: body + Data(count: 900_000), pieces: 100))
+    check(endless == .network && fm.contents(atPath: target)?.isEmpty != false, "备用处的内容过长时同样不采用 \(String(describing: endless))")
+    let both = [await download(.init(status: 404), nil), await download(.init(body: changed), .init(status: 404)), await download(nil, nil)]
+    check(both == [.unavailable, .digest, .network] && !fm.fileExists(atPath: target + ".mirror"), "两处都失败时，报告更新服务器的原因 \(both)")
+    FakeServer.answers[store] = .init(moved: "https://example.com/a.zip")
+    FakeServer.answers["https://example.com/a.zip"] = good
+    let led = await problem { try await UpdateTransfer.package(release, to: target, handlers: [FakeServer.self], patience: patience) { _ in } }
+    check(led == .network && !FakeServer.asked.contains { $0.url?.host == "example.com" }, "备用处不跟随到其他主机")
+
+    FakeServer.answers = [main: .init(body: body.prefix(9000), hangs: true), github: .init(moved: store), store: .init(body: body.prefix(9000), hangs: true)]
+    let transfer = Task { try await UpdateTransfer.package(release, to: target, handlers: [FakeServer.self], patience: patience) { _ in } }
+    try? await Task.sleep(for: .milliseconds(900)); let from = ContinuousClock.now; transfer.cancel()
+    let cancelled = await problem { try await transfer.value }
+    check(cancelled == .interrupted && from.duration(to: .now) < .seconds(3) && !fm.fileExists(atPath: target + ".mirror"), "两处同时下载时也可随时取消 \(String(describing: cancelled))")
+}
+
+private final class Shown: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [Double] = []
+    var parts: [Double] { lock.withLock { all } }
+    func add(_ part: Double) { lock.withLock { all.append(part) } }
 }
 
 private func changes(_ values: [String: Any]) -> [String: Any] { values }

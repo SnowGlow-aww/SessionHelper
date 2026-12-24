@@ -693,7 +693,7 @@ impl List<'_> {
             UpdateMode::Off => tc!("关闭", "状态"),
         });
         let updates = group(t!("更新"), vec![self.choice("updates.mode", t!("自动更新"), modes), slot(FormSlot::Updates)])
-            .note(t!("自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。"));
+            .note(t!("自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。版本信息与安装包取自 sakimizuki.accr.cc，下载过慢时另从 GitHub 取得安装包；不发送任何数据。"));
         self.section("general", t!("通用"), String::new(), vec![one(t!("启动"), FormSlot::LoginItem), updates, file, one(t!("数据"), FormSlot::DataFolder), one(t!("关于"), FormSlot::About)])
     }
 }

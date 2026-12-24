@@ -21,6 +21,9 @@ pub const MAXIMUM_PACKAGE: u64 = 300 << 20;
 pub struct Source {
     pub manifest: String,
     pub host: String,
+    /// 备用的下载处，安装包的地址须以此开头；它会转到 store 之下的主机。见 [`super::fetch::package`]
+    pub mirror: String,
+    pub store: String,
     /// 只用 HTTPS；只有测试以本机的地址代替
     pub secure: bool,
     /// 核对 `proof`：base64 的 32 字节
@@ -34,6 +37,8 @@ impl Source {
         Source {
             manifest: "https://sakimizuki.accr.cc/web/updates/desktop.json".into(),
             host: "sakimizuki.accr.cc".into(),
+            mirror: "https://github.com/SnowGlow-aww/SessionHelper/releases/download/".into(),
+            store: ".githubusercontent.com".into(),
             secure: true,
             key: "5IHlcwAKYF67wdCARlWwRIaPZ3jFJ+oJ2SCyCMV9ryU=".into(),
             minisign: "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENENzQxMzE5MjlGRUY3MzIKUldReTkvNHBHUk4wemRqaWhweVQwTXVvTCtOK0lvaDlSQW1aUExrNVFDc3pLUTJxSC9QWndlQW4K".into(),
@@ -46,6 +51,17 @@ impl Source {
         // 协议的默认端口不会写出
         url.scheme() == scheme && url.host_str() == Some(&self.host) && (!self.secure || url.port().is_none()) && url.username().is_empty() && url.password().is_none()
     }
+
+    /// 解析之后的地址不含默认端口与 `..`，用户名则会写出，因此比较开头即可
+    pub fn mirrors(&self, url: &Url) -> bool {
+        !self.mirror.is_empty() && url.as_str().starts_with(&self.mirror)
+    }
+
+    /// 备用处跳转之后的地址
+    pub fn stores(&self, url: &Url) -> bool {
+        let stored = || url.scheme() == "https" && url.host_str().is_some_and(|host| host.ends_with(&self.store)) && url.port().is_none() && url.username().is_empty() && url.password().is_none();
+        self.mirrors(url) || !self.store.is_empty() && stored()
+    }
 }
 
 /// 可用的新版本，已核对过 `proof`
@@ -55,6 +71,8 @@ pub struct Offer {
     /// 清单中的平台键
     pub key: String,
     pub url: Url,
+    /// 备用处的同一文件
+    pub mirror: Option<Url>,
     pub size: u64,
     pub sha256: String,
     /// 安装包的 minisign 签名，由插件核对
@@ -79,6 +97,7 @@ struct Manifest {
 #[derive(Deserialize)]
 struct Entry {
     url: Url,
+    mirror: Option<String>,
     signature: String,
     sha256: String,
     size: u64,
@@ -134,8 +153,10 @@ pub fn read(data: &[u8], source: &Source, current: &str, platform: &str, kind: O
     if !source.trusts(&entry.url) {
         return Err(Problem::Address);
     }
+    // 备用处不在 proof 之内。不符合的不用，不影响更新
+    let mirror = entry.mirror.and_then(|url| Url::parse(&url).ok()).filter(|url| source.mirrors(url));
     let date = manifest.pub_date.and_then(|date| chrono::DateTime::parse_from_rfc3339(&date).ok()).map(|date| date.timestamp_millis());
-    Ok(Some(Offer { version: manifest.version, key, url: entry.url, size: entry.size, sha256: entry.sha256, signature: entry.signature, date, changes: changes(manifest.changes) }))
+    Ok(Some(Offer { version: manifest.version, key, url: entry.url, mirror, size: entry.size, sha256: entry.sha256, signature: entry.signature, date, changes: changes(manifest.changes) }))
 }
 
 /// 更新内容不在 `proof` 之内，只作文字显示，并限制长短

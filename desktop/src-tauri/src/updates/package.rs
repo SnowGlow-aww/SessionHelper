@@ -290,7 +290,7 @@ mod tests {
         configure(context.config_mut());
         let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let source = Source { minisign: PUBLIC.into(), ..Source::released() };
-        let offer = Offer { version: "99.0.0".into(), key: "windows-x86_64-nsis".into(), url: "https://sakimizuki.accr.cc/a.exe".parse().unwrap(), size: 8, sha256: String::new(), signature: SIGNED.into(), date: None, changes: Default::default() };
+        let offer = Offer { version: "99.0.0".into(), key: "windows-x86_64-nsis".into(), url: "https://sakimizuki.accr.cc/a.exe".parse().unwrap(), mirror: None, size: 8, sha256: String::new(), signature: SIGNED.into(), date: None, changes: Default::default() };
         let check = |source: &Source, offer: &Offer, data: &[u8]| prepare(app.handle(), source, Kind::Nsis, offer, data, true, || ()).map(|update| update.version);
         assert_eq!(check(&source, &offer, b"MZ setup"), Ok("99.0.0".into()));
         assert_eq!(check(&source, &offer, b"MZ sETup"), Err(Problem::Signature));
@@ -308,22 +308,29 @@ mod tests {
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let (source, folder) = (Source::released(), std::env::var_os("RELEASED").map(PathBuf::from));
-        let get = |url: &tauri::Url, limit: u64| match &folder {
-            Some(folder) => fs::read(folder.join(url.path().strip_prefix("/web/").unwrap())).unwrap(),
-            None => {
-                let mut data = Vec::new();
-                fetch::get(&source, url, limit, Duration::from_secs(300 + limit / 10_000), &mut data, |_| true).unwrap();
-                data
-            }
-        };
+        let given = |url: &tauri::Url| folder.as_ref().map(|folder| fs::read(folder.join(url.path().strip_prefix("/web/").unwrap())).unwrap());
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         configure(context.config_mut());
         let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
-        let feed = get(&source.manifest.parse().unwrap(), manifest::MAXIMUM_MANIFEST);
+        let address = source.manifest.parse().unwrap();
+        let feed = given(&address).unwrap_or_else(|| {
+            let mut data = Vec::new();
+            fetch::get(&source, &address, manifest::MAXIMUM_MANIFEST, Duration::from_secs(60), &mut data, |_| true).unwrap();
+            data
+        });
         for kind in Kind::ALL {
             let platform = if matches!(kind, Kind::Nsis | Kind::Msi) { "windows-x86_64" } else { "linux-x86_64" };
             let offer = manifest::read(&feed, &source, "0.1.0", platform, Some(kind)).unwrap().unwrap();
-            let data = get(&offer.url, offer.size);
+            // 与应用相同，过慢时同时从备用处下载
+            let data = given(&offer.url).unwrap_or_else(|| {
+                let (folder, known) = (self::folder(), offer.clone());
+                let check = move |file: &PathBuf| manifest::verify(&known, kind, &fs::read(file).unwrap());
+                let file = fetch::package(&source, &offer, ["a", "b"].map(|name| folder.join(name)), Default::default(), std::sync::Arc::new(check), |_| true).unwrap();
+                println!("取自{}", if file.ends_with("a") { "更新服务器" } else { "备用处" });
+                let data = fs::read(file).unwrap();
+                let _ = fs::remove_dir_all(folder);
+                data
+            });
             assert_eq!((offer.key.as_str(), manifest::verify(&offer, kind, &data)), (format!("{platform}-{}", kind.name()).as_str(), Ok(())));
             assert_eq!(prepare(app.handle(), &source, kind, &offer, &data, true, || ()).map(|update| update.version), Ok(offer.version.clone()));
             println!("{} {}：{} 字节，{:?}", offer.key, offer.version, data.len(), offer.changes);

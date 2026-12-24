@@ -151,14 +151,16 @@ struct Server {
     refused: Arc<Mutex<Vec<String>>>,
     /// 应答之前执行
     hook: Arc<Mutex<Option<Hook>>>,
+    /// 缓慢发出的：先发出多少字节，此后每 0.1 秒多少
+    slow: Arc<Mutex<HashMap<String, (usize, usize)>>>,
 }
 
 impl Server {
     fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
-        let server = Server { address, pages: Arc::default(), seen: Arc::default(), refused: Arc::default(), hook: Arc::default() };
-        let (pages, seen, refused, hook) = (server.pages.clone(), server.seen.clone(), server.refused.clone(), server.hook.clone());
+        let server = Server { address, pages: Arc::default(), seen: Arc::default(), refused: Arc::default(), hook: Arc::default(), slow: Arc::default() };
+        let (pages, seen, refused, hook, slow) = (server.pages.clone(), server.seen.clone(), server.refused.clone(), server.hook.clone(), server.slow.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
@@ -169,6 +171,14 @@ impl Server {
                     hook(&path);
                 }
                 let answer = pages.lock().unwrap().get(&path).cloned().unwrap_or_else(|| b"HTTP/1.1 302 Found\r\nLocation: /index.html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+                if let Some((start, step)) = slow.lock().unwrap().get(&path).copied() {
+                    let sent = stream.write_all(&answer[..start]).is_ok();
+                    let _ = sent && answer[start..].chunks(step).all(|part| {
+                        std::thread::sleep(Duration::from_millis(100));
+                        stream.write_all(part).is_ok()
+                    });
+                    continue;
+                }
                 // 分段写入：Windows 会一次收下整段内容，因而无从得知对方已经断开
                 if answer.chunks(64 << 10).any(|part| stream.write_all(part).is_err()) {
                     refused.lock().unwrap().push(path);
@@ -233,6 +243,133 @@ fn downloads_are_limited() {
     // 中途作罢
     let stopped = fetch::get(&server.source(), &server.url("/a").parse().unwrap(), 10, Duration::from_secs(10), &mut vec![], |_| false);
     assert_eq!(stopped, Err(Problem::Busy));
+}
+
+/// 备用处只接受本项目在 GitHub 上发布的文件；不符合的不用，更新照常
+#[test]
+fn mirrors_are_ours() {
+    const MIRROR: &str = "https://github.com/SnowGlow-aww/SessionHelper/releases/download/v1.1.3/app.AppImage";
+    let given = |mirror: Value| {
+        let mut entry = entry(KEY, "0.2.1", URL, &image());
+        entry["mirror"] = mirror;
+        decide(&feed("0.2.1", KEY, entry), Some(Kind::AppImage)).unwrap().unwrap().mirror
+    };
+    assert_eq!(given(json!(MIRROR)).unwrap().as_str(), MIRROR);
+    for url in ["http://github.com/SnowGlow-aww/SessionHelper/releases/download/a", "https://github.com/other/SessionHelper/releases/download/a", "https://github.com/SnowGlow-aww/SessionHelper/releases/download/../../../../other/a", "https://github.com/SnowGlow-aww/SessionHelper/releases/download/%2e%2e/%2e%2e/a", "https://github.com.example.com/SnowGlow-aww/SessionHelper/releases/download/a", "https://x@github.com/SnowGlow-aww/SessionHelper/releases/download/a", "https://github.com:8443/SnowGlow-aww/SessionHelper/releases/download/a", "https://release-assets.githubusercontent.com/a", "", "a"] {
+        assert_eq!(given(json!(url)), None, "{url}");
+    }
+    let (source, stores) = (Source::released(), |url: &str| Source::released().stores(&url.parse().unwrap()));
+    assert!(source.mirrors(&MIRROR.parse().unwrap()) && !source.trusts(&MIRROR.parse().unwrap()) && stores(MIRROR) && stores("https://release-assets.githubusercontent.com/a?b=c"));
+    assert!(!stores("http://release-assets.githubusercontent.com/a") && !stores("https://githubusercontent.com.example.com/a") && !stores("https://example.com/a") && !stores("https://x@a.githubusercontent.com/"));
+}
+
+/// 两处各为一个服务器
+struct Pair {
+    main: Server,
+    mirror: Server,
+    folder: PathBuf,
+    body: Vec<u8>,
+    /// 各次报告的字节数
+    shown: Mutex<Vec<u64>>,
+}
+
+impl Pair {
+    fn new() -> Self {
+        let folder = std::env::temp_dir().join(format!("sessions-helper-mirror-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&folder).unwrap();
+        Pair { main: Server::start(), mirror: Server::start(), folder, body: (0..200_000u32).map(|n| (n * 31) as u8).collect(), shown: Mutex::default() }
+    }
+
+    fn files(&self) -> [PathBuf; 2] {
+        ["a.partial", "a.mirror"].map(|name| self.folder.join(name))
+    }
+
+    /// 返回采用的是哪一处；each 返回假即作罢
+    fn fetch(&self, each: impl Fn(u64) -> bool) -> Result<usize, Problem> {
+        let source = Source { mirror: self.mirror.url("/"), ..self.main.source() };
+        let digest = digest(&self.body);
+        let offer = Offer { version: NEW.into(), key: KEY.into(), url: self.main.url("/a").parse().unwrap(), mirror: self.mirror.url("/b").parse().ok(), size: self.body.len() as u64, sha256: digest.clone(), signature: String::new(), date: None, changes: Default::default() };
+        let check = move |file: &PathBuf| if self::digest(&fs::read(file).unwrap()) == digest { Ok(()) } else { Err(Problem::Package) };
+        self.shown.lock().unwrap().clear();
+        let patience = fetch::Patience { first: Duration::from_millis(400), most: Duration::from_secs(5) };
+        let file = fetch::package(&source, &offer, self.files(), patience, Arc::new(check), |count| {
+            self.shown.lock().unwrap().push(count);
+            each(count)
+        })?;
+        assert_eq!(fs::read(&file).unwrap(), self.body);
+        fs::remove_file(&file).unwrap();
+        Ok(self.files().iter().position(|known| *known == file).unwrap())
+    }
+
+    /// 发出 start 之后，每 0.1 秒发出 step 字节
+    fn slowly(&self, server: &Server, path: &str, start: usize, step: usize) {
+        server.slow.lock().unwrap().insert(path.into(), (start, step));
+        server.page(path, &self.body);
+    }
+
+    /// 没有采用的一份稍后也会删去
+    fn is_tidy(&self) -> bool {
+        (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            fs::read_dir(&self.folder).unwrap().count() == 0
+        })
+    }
+}
+
+impl Drop for Pair {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[test]
+fn slow_downloads_try_the_mirror_too() {
+    let pair = Pair::new();
+    pair.mirror.page("/b", &pair.body);
+    pair.main.page("/a", &pair.body);
+    assert_eq!((pair.fetch(|_| true), pair.mirror.seen("/b")), (Ok(0), 0), "正常时不向备用处取数");
+    pair.slowly(&pair.main, "/a", 0, 20_000);
+    assert_eq!((pair.fetch(|_| true), pair.mirror.seen("/b")), (Ok(0), 0), "稍慢而不久即可完成的，同样不用");
+    let began = std::time::Instant::now();
+    pair.slowly(&pair.main, "/a", 9000, 100);
+    assert_eq!((pair.fetch(|_| true), pair.mirror.seen("/b")), (Ok(1), 1), "过慢时同时从备用处下载，先完成的为准");
+    assert!(began.elapsed() < Duration::from_secs(5) && pair.shown.lock().unwrap().is_sorted() && pair.is_tidy());
+}
+
+#[test]
+fn failed_downloads_turn_to_the_mirror() {
+    let pair = Pair::new();
+    pair.mirror.page("/b", &pair.body);
+    let mut damaged = pair.body.clone();
+    damaged[9] ^= 1;
+    let missing = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec();
+    let cut = [b"HTTP/1.1 200 OK\r\nContent-Length: 200000\r\nConnection: close\r\n\r\n".as_slice(), &pair.body[..9000]].concat();
+    pair.main.page("/damaged", &damaged);
+    let altered = pair.main.pages.lock().unwrap()["/damaged"].clone();
+    for (answer, problem) in [(&missing, Problem::Network), (&cut, Problem::Interrupted), (&altered, Problem::Package)] {
+        pair.main.raw("/a", answer.clone());
+        pair.mirror.page("/b", &pair.body);
+        assert_eq!(pair.fetch(|_| true), Ok(1), "{problem:?}");
+        pair.mirror.raw("/b", missing.clone());
+        assert_eq!(pair.fetch(|_| true), Err(problem), "两处都失败时，报告更新服务器的原因");
+    }
+    // 备用处的内容不符时不采用，仍以更新服务器的为准
+    pair.mirror.page("/b", &damaged);
+    pair.slowly(&pair.main, "/a", 0, 3200);
+    let before = pair.mirror.seen("/b");
+    let patient = pair.fetch(|_| true);
+    assert_eq!((patient, pair.mirror.seen("/b") - before, pair.is_tidy()), (Ok(0), 1, true));
+}
+
+#[test]
+fn both_downloads_can_be_stopped() {
+    let pair = Pair::new();
+    pair.slowly(&pair.main, "/a", 9000, 100);
+    pair.slowly(&pair.mirror, "/b", 9000, 100);
+    let began = std::time::Instant::now();
+    assert_eq!(pair.fetch(|_| began.elapsed() < Duration::from_millis(1500)), Err(Problem::Busy));
+    assert!(began.elapsed() < Duration::from_secs(5) && pair.mirror.seen("/b") == 1);
+    assert_eq!(fs::read_dir(&pair.folder).unwrap().count(), 0, "返回时两处都已停下");
 }
 
 type Around = Box<dyn FnMut() -> Surroundings + Send>;
@@ -437,6 +574,36 @@ async fn leftovers_are_removed_once() {
     scene.step(0).await;
     // 其他测试清理的是同一处，因此以标记得知此后不再进行
     assert!(!left.exists() && scene.parts().core.lock().unwrap().swept);
+}
+
+/// 上次退出时没有下载完的，下次启动时删去；已核对的留着
+#[tokio::test]
+async fn partial_downloads_are_removed_on_starting() {
+    let mut scene = Scene::new();
+    let package = package_path(&scene.paths.data);
+    fs::create_dir_all(package.parent().unwrap()).unwrap();
+    for file in partial(&package).iter().chain([&package]) {
+        fs::write(file, "").unwrap();
+    }
+    scene.reopen();
+    assert!(partial(&package).iter().all(|file| !file.exists()) && package.exists());
+}
+
+/// 更新服务器没有安装包时，自清单所写的备用处取得并安装
+#[tokio::test]
+async fn updates_install_from_the_mirror() {
+    let mut scene = Scene::new();
+    let mirror = Server::start();
+    mirror.page("/setup.exe", SETUP);
+    Arc::get_mut(&mut scene.updates).unwrap().parts.as_mut().unwrap().source.mirror = mirror.url("/");
+    let key = format!("{}-nsis", scene.parts().platform);
+    let mut entry = entry(&key, NEW, &scene.server.url("/setup.exe"), SETUP);
+    entry["mirror"] = json!(mirror.url("/setup.exe"));
+    scene.server.page("/desktop.json", &serde_json::to_vec(&feed(NEW, &key, entry)).unwrap());
+    scene.server.raw("/setup.exe", b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+    scene.step(0).await;
+    assert_eq!((scene.downloads(), mirror.seen("/setup.exe"), scene.performed()), (1, 1, 1));
+    assert!(partial(&package_path(&scene.paths.data)).iter().all(|file| !file.exists()));
 }
 
 /// 哪些情形使自动安装等候，哪些连手动更新也不进行

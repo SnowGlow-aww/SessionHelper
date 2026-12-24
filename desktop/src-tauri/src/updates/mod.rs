@@ -59,11 +59,13 @@ struct Pace {
     step: Duration,
     /// 两次检查之间
     interval: Millis,
+    /// 何时同时从备用处下载
+    patience: fetch::Patience,
 }
 
 impl Pace {
     fn usual() -> Self {
-        Pace { settle: Duration::from_secs(10), first: Duration::from_secs(120), step: Duration::from_secs(60), interval: 6 * 60 * MINUTE }
+        Pace { settle: Duration::from_secs(10), first: Duration::from_secs(120), step: Duration::from_secs(60), interval: 6 * 60 * MINUTE, patience: Default::default() }
     }
 }
 
@@ -77,9 +79,9 @@ fn origin() -> (Source, Pace) {
 fn origin() -> (Source, Pace) {
     let Some(given) = std::env::var("SESSIONS_HELPER_UPDATE_TEST").ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok()) else { return (Source::released(), Pace::usual()) };
     let text = |key: &str| given[key].as_str().unwrap_or_default().to_string();
-    let source = Source { manifest: text("manifest"), host: "127.0.0.1".into(), secure: false, key: text("key"), minisign: text("minisign") };
+    let source = Source { manifest: text("manifest"), host: "127.0.0.1".into(), mirror: String::new(), store: String::new(), secure: false, key: text("key"), minisign: text("minisign") };
     let second = Duration::from_secs(1);
-    (source, Pace { settle: second, first: second * 2, step: second, interval: 2000 })
+    (source, Pace { settle: second, first: second * 2, step: second, interval: 2000, patience: Default::default() })
 }
 
 /// 应用此刻的情形
@@ -226,6 +228,10 @@ impl Updates {
 
     #[allow(clippy::too_many_arguments)]
     fn build(paths: &Paths, source: Source, pace: Pace, kind: Option<Kind>, aside: bool, settings: Arc<Store>, alerts: Arc<Alerts>, clock: Box<dyn Fn() -> Millis + Send + Sync>) -> Self {
+        // 上次退出时尚未停下的下载
+        for file in partial(&package_path(&paths.data)) {
+            let _ = fs::remove_file(file);
+        }
         let mut record = Record::read(&paths.data);
         let before = record.clone();
         let newer = |version: &str| manifest::version(version) > manifest::version(VERSION);
@@ -679,30 +685,21 @@ impl Updates {
             return Ok(());
         }
         self.phase(UpdatePhase::Downloading, 0);
-        let (data, source, settings, offer, state) = (parts.data.clone(), parts.source.clone(), parts.settings.clone(), offer.clone(), watch::Sender::new(0));
+        let (data, source, patience, settings, offer, state) = (parts.data.clone(), parts.source.clone(), parts.pace.patience, parts.settings.clone(), offer.clone(), watch::Sender::new(0));
         let mut progress = state.subscribe();
         let work = blocking(move || {
-            let partial = path.with_extension("partial");
-            let result = guard::folder(&data).map_err(|_| Problem::Disk).and_then(|_| {
-                let _ = fs::remove_file(&partial);
-                let mut options = fs::OpenOptions::new();
-                options.write(true).create_new(true);
-                #[cfg(unix)]
-                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-                let mut file = options.open(&partial).map_err(|_| Problem::Disk)?;
-                // 时限随大小而定，每秒 10 KB 的网络也能下载完；没有进展的由各次读取的时限中断
-                let total = Duration::from_secs(300 + offer.size / 10_000);
-                fetch::get(&source, &offer.url, offer.size, total, &mut file, |received| {
-                    let percent = (received * 100 / offer.size) as u32;
-                    state.send_if_modified(|known| percent != std::mem::replace(known, percent));
-                    asked || settings.get().app.updates.mode == UpdateMode::Install
-                })?;
-                drop(file);
-                manifest::verify(&offer, kind, &fs::read(&partial).map_err(|_| Problem::Disk)?)?;
-                fs::rename(&partial, &path).map_err(|_| Problem::Disk)
-            });
-            let _ = fs::remove_file(&partial);
-            result
+            guard::folder(&data).map_err(|_| Problem::Disk)?;
+            let known = offer.clone();
+            let check = move |file: &PathBuf| fs::read(file).map_err(|_| Problem::Disk).and_then(|data| manifest::verify(&known, kind, &data));
+            let file = fetch::package(&source, &offer, partial(&path), patience, Arc::new(check), |received| {
+                let percent = (received * 100 / offer.size) as u32;
+                state.send_if_modified(|known| percent != std::mem::replace(known, percent));
+                asked || settings.get().app.updates.mode == UpdateMode::Install
+            })?;
+            fs::rename(&file, &path).map_err(|_| {
+                let _ = fs::remove_file(&file);
+                Problem::Disk
+            })
         });
         tokio::pin!(work);
         loop {
@@ -719,6 +716,11 @@ impl Updates {
 
 fn package_path(data: &Path) -> PathBuf {
     data.join("update").join("package")
+}
+
+/// 核对之前的两份，分别取自更新服务器与备用处
+fn partial(package: &Path) -> [PathBuf; 2] {
+    ["partial", "mirror"].map(|name| package.with_extension(name))
 }
 
 /// 返回是否已写下

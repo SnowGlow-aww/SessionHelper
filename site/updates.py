@@ -12,6 +12,8 @@
 import base64, datetime, hashlib, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tempfile, zipfile
 
 SITE = "https://sakimizuki.accr.cc/web"
+# 备用的下载处：网站过慢或取不到时，应用同时从 GitHub Release 下载同一文件。标签取 Mac 版的版本号
+MIRROR = "https://github.com/SnowGlow-aww/SessionHelper/releases/download"
 # 桌面版：清单中的平台键与安装包名称的结尾。先为区分安装方式的，后为通用的；须与 desktop/src-tauri/src/updates/ 所查找的一致
 DESKTOP = {
     "windows-x86_64-nsis": "-windows-x64-setup.exe",
@@ -66,8 +68,8 @@ class Package:
         data = path.read_bytes()
         self.size, self.sha256, self.blake = len(data), hashlib.sha256(data).hexdigest(), hashlib.blake2b(data).digest()
 
-    def entry(self):
-        return {"url": f"{SITE}/files/{self.name}", "sha256": self.sha256, "size": self.size}
+    def entry(self, tag):
+        return {"url": f"{SITE}/files/{self.name}", "mirror": f"{MIRROR}/{tag}/{self.name}", "sha256": self.sha256, "size": self.size}
 
 
 def find(source, end):
@@ -141,6 +143,7 @@ def main():
         if copy.exists() and hashlib.sha256(copy.read_bytes()).hexdigest() != package.sha256:
             sys.exit(f"{copy} 与 {package.path} 内容不同，请先运行 site/build.py")
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tag = f"v{mac.version}"
     notes = {"mac": changes("mac", mac.version), "desktop": changes("desktop", version)}
 
     with tempfile.TemporaryDirectory(prefix="sessions-helper-updates-") as folder:
@@ -157,9 +160,9 @@ def main():
         signatures = {package.name: minisign(package, (keys / "tauri.key").resolve(), folder) for package in {package.name: package for package in desktop.values()}.values()}
 
         feeds = {
-            "mac.json": {"version": mac.version, "minimum": info["LSMinimumSystemVersion"], "arch": MAC_ARCH, **mac.entry(), "date": now, "notes": notes["mac"], "proof": proofs["mac"]},
+            "mac.json": {"version": mac.version, "minimum": info["LSMinimumSystemVersion"], "arch": MAC_ARCH, **mac.entry(tag), "date": now, "notes": notes["mac"], "proof": proofs["mac"]},
             "desktop.json": {"version": version, "notes": "\n".join(notes["desktop"]["en"]), "pub_date": now, "changes": notes["desktop"],
-                             "platforms": {key: {"signature": signatures[package.name], **package.entry(), "proof": proofs[key]} for key, package in desktop.items()}},
+                             "platforms": {key: {"signature": signatures[package.name], **package.entry(tag), "proof": proofs[key]} for key, package in desktop.items()}},
         }
         (target / "updates").mkdir(parents=True, exist_ok=True)
         for name, feed in feeds.items():
@@ -171,7 +174,7 @@ def main():
         checks, trusted = [], base64.b64decode(public["update.pub"])
         for key, version, entry in claims:
             package = targets[key]
-            if entry["url"] != f"{SITE}/files/{package.name}" or (entry["sha256"], entry["size"]) != (package.sha256, package.path.stat().st_size):
+            if (entry["url"], entry["mirror"]) != (f"{SITE}/files/{package.name}", f"{MIRROR}/{tag}/{package.name}") or (entry["sha256"], entry["size"]) != (package.sha256, package.path.stat().st_size):
                 sys.exit(f"{key} 的内容与安装包不符")
             checks.append((trusted, base64.b64decode(entry["proof"]), statement(key, version, entry["sha256"], entry["size"])))
             if "signature" in entry:

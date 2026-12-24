@@ -43,7 +43,7 @@
  "现有已暂停的进程，请再次点按“立即更新”": "a process has been paused in the meantime; click Update Now again",
  "系统不允许替换程序": "the system didn’t allow the app to be replaced",
  "自动安装": "Install Automatically",
- "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。检查时只向 sakimizuki.accr.cc 取得版本信息，不发送任何数据。": "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Checking only fetches version information from sakimizuki.accr.cc; no data is sent.",
+ "自动安装时，等到没有打开的面板与窗口、没有已暂停的进程，再更换应用并重新启动。版本信息与安装包取自 sakimizuki.accr.cc，下载过慢时另从 GitHub 取得安装包；不发送任何数据。": "Automatic installation waits until the panel and windows are closed and no process is paused, then replaces the app and restarts it. Version information and the package come from sakimizuki.accr.cc; if the download is too slow, the package is also fetched from GitHub. No data is sent.",
  "自动更新": "Automatic updates",
  "重新启动": "Relaunch"
 }
