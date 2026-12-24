@@ -22,13 +22,15 @@ env:
   RUST_VERSION: 1.95.0
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
+  # 固定版本，不随机器的默认版本改变
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
   package:
     # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
     if: ${{ !github.event.repository.private }}
-    # 图标资源须以 Xcode 26 及以上编译
-    runs-on: macos-26
+    # Xcode 26 不能编译现有的源码
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
