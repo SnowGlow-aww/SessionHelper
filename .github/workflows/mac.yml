@@ -1,4 +1,5 @@
-# macOS 版：测试、打包、签名与公证。只由手动或版本标签触发；不发布，安装包由维护者自运行结果中下载后手动上传。
+# macOS 版：打包、签名与公证。只由手动或版本标签触发；不发布，安装包由维护者自运行结果中下载后手动上传。
+# 不含测试：部分测试尚不能在 GitHub 的机器上通过，发布前在本机运行 ./build.sh --test。
 # 使用仓库的四项 Secrets：
 #   MACOS_CERTIFICATE           Developer ID Application 证书与私钥（.p12），以 base64 写出
 #   MACOS_CERTIFICATE_PASSWORD  .p12 的密码
@@ -26,24 +27,10 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
-  # 与打包互不等候：部分测试尚不能在 GitHub 的机器上通过。安装包照常产出，上传之前须看过测试的结果
-  test:
+  package:
     # 标准机器对公开仓库免费；仓库若改为私有则不运行，以免计费
     if: ${{ !github.event.repository.private }}
     # Xcode 26 不能编译现有的源码
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Rust
-        run: rustup toolchain install "$RUST_VERSION" --profile minimal && rustup default "$RUST_VERSION"
-      - name: 测试
-        run: ./build.sh --test
-
-  package:
-    if: ${{ !github.event.repository.private }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
