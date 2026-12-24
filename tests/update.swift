@@ -62,7 +62,9 @@ func checkReleased(_ folder: String?) async -> Never {
     var status: Int32 = 1
     do {
         let feed = if let folder { try Data(contentsOf: URL(fileURLWithPath: folder + "/updates/mac.json")) } else { try await UpdateTransfer.feed() }
-        let release = try UpdateFeed.read(feed), installer = UpdateInstaller(app: "/Applications/Sessions Helper.app", team: { _ in nil }), scratch = try installer.makeFolder()
+        let release = try UpdateFeed.read(feed), installed = "/Applications/Sessions Helper.app"
+        // 视为已安装有开发者签名的版本：安装包没有以同一团队签名的，不能通过
+        let installer = UpdateInstaller(app: installed, team: { $0 == installed ? UpdateInstaller.publisher : UpdateInstaller.team(of: $0) }), scratch = try installer.makeFolder()
         defer { installer.discard(scratch) }
         var archive = scratch + "/package.zip"
         if let folder {
@@ -283,6 +285,10 @@ private func testPackages() {
     var built = installer
     built.team = { $0 == installed ? "TEAM123456" : nil }
     check(verify(built) { makeApp($0 + name, "1.1.1") } == .team, "已安装的应用带有开发者签名时，不接受其他签名的")
+    var signed = installer, first = installer
+    signed.team = { _ in UpdateInstaller.publisher }
+    first.team = { $0 == installed ? nil : UpdateInstaller.publisher }
+    check([signed, first].allSatisfy { verify($0) { makeApp($0 + name, "1.1.1") } == nil } && signed.obstacle == nil, "以发布所用的证书签名的，可由同样签名的与以前没有开发者签名的版本更新")
 
     // 清单中没有写明系统与架构，或与应用不符时，以应用本身为准
     check(verify { makeApp($0 + name, "1.1.1", minimum: "99.0") } == .system && verify { makeApp($0 + name, "1.1.1", minimum: "不明") } == .system, "不能在本机的系统上运行的不接受")

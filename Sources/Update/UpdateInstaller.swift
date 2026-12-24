@@ -18,8 +18,9 @@ struct UpdateInstaller: Sendable {
     var team: @Sendable (String) -> String? = { UpdateInstaller.team(of: $0) }
 
     static let identifier = "com.amia.sessionhelper"
-    /// 公开的安装包没有开发者签名；带有开发者签名的，是在本机构建的
-    static let publisher: String? = nil
+    /// 公开的安装包以此团队的 Developer ID 证书签名（1.1.1 及更早的没有开发者签名）；带有其他团队签名的，是在本机构建的。
+    /// 不能更换：已安装的只接受同一团队的新版本。build.sh 打包时据此核对
+    static let publisher = "GLFD8764VU"
     /// Info.plist 中的标记，由 build.sh --package 写入。没有的是自行构建的，不以公开的版本替换
     static let published = "SessionHelperPackage"
     private static let prefix = "SessionHelper-update-"
