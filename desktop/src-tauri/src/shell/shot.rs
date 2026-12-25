@@ -8,6 +8,7 @@ use super::{MAIN, PANEL};
 use crate::context::App;
 use crate::contract::*;
 use crate::i18n;
+use crate::settings::UiStore;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -143,7 +144,9 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
     // 两者都由设置得出，页面取初值之前须已更新
     app.themes.refresh();
     app.icons.refresh();
-    app.ui.set(scene.ui.clone()).map_err(|error| error.message)?;
+    for patch in [untouched(), scene.ui.clone()] {
+        app.ui.set(patch).map_err(|error| error.message)?;
+    }
 
     // 截图不是测量流畅度的场合；没有显卡的机器上测得过慢，便拍不到玻璃
     let glass = if app.settings.get().app.appearance.glass { "full" } else { "off" };
@@ -181,6 +184,11 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
         }
         last = Some(image);
     }
+}
+
+/// 界面的各项选择回到默认，前面的场景所选的不会留下
+fn untouched() -> UiPatch {
+    serde_json::from_value(serde_json::json!(UiStore::memory().get())).unwrap_or_default()
 }
 
 async fn until(done: impl Fn() -> bool) -> Result<(), String> {
@@ -389,6 +397,17 @@ mod tests {
         assert_eq!(scenes.iter().filter(standard).filter_map(|scene| scene.page).collect::<BTreeSet<_>>().len(), 12);
         assert_eq!(scenes.iter().filter(standard).filter_map(|scene| scene.panel).collect::<BTreeSet<_>>().len(), 3);
         assert!(scenes.iter().any(|scene| scene.language == Language::English));
+    }
+
+    #[test]
+    fn choices_do_not_carry_over() {
+        let (store, plain) = (UiStore::memory(), UiStore::memory().get());
+        for scene in read(None).unwrap() {
+            store.set(scene.ui).unwrap();
+        }
+        assert_ne!(store.get(), plain);
+        store.set(untouched()).unwrap();
+        assert_eq!(store.get(), plain);
     }
 
     #[test]

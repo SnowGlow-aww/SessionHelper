@@ -1,4 +1,8 @@
 [
+  {"name": "readme-main", "page": "usage", "size": [1240, 880], "scale": 2},
+  {"name": "readme-panel", "panel": "sessions", "scale": 2},
+  {"name": "en-readme-main", "page": "usage", "size": [1240, 880], "scale": 2, "language": "en"},
+  {"name": "en-readme-panel", "panel": "sessions", "scale": 2, "language": "en"},
   {"name": "panel-sessions", "panel": "sessions"},
   {"name": "panel-performance", "panel": "performance"},
   {"name": "panel-usage", "panel": "usage"},
@@ -41,9 +45,5 @@
   {"name": "plain-panel-sessions", "panel": "sessions", "set": {"appearance.glass": false}},
   {"name": "plain-main-usage", "page": "usage", "set": {"appearance.glass": false}},
   {"name": "plain-main-theme", "page": "theme", "set": {"appearance.glass": false}},
-  {"name": "contrast-main-usage", "page": "usage", "set": {"appearance.theme": "contrast"}},
-  {"name": "readme-main", "page": "usage", "size": [1240, 880], "scale": 2},
-  {"name": "readme-panel", "panel": "sessions", "scale": 2},
-  {"name": "en-readme-main", "page": "usage", "size": [1240, 880], "scale": 2, "language": "en"},
-  {"name": "en-readme-panel", "panel": "sessions", "scale": 2, "language": "en"}
+  {"name": "contrast-main-usage", "page": "usage", "set": {"appearance.theme": "contrast"}}
 ]
