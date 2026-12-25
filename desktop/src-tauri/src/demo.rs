@@ -75,7 +75,6 @@ macro_rules! fixture {
 }
 
 fixture! {
-    app_info: AppInfo = "app.json";
     settings: SettingsState = "settings.json";
     /// 桌面的全部设置清单；取一节时以 id 筛选
     form: Form = "form.json";
@@ -91,6 +90,11 @@ fixture! {
     backup: BackupState = "backup.json";
     updates: UpdateState = "updates.json";
     notify: NotifyState = "notify.json";
+}
+
+/// 版本为应用自己的，不随演示数据固定
+pub fn app_info() -> AppInfo {
+    AppInfo { version: env!("CARGO_PKG_VERSION").into(), ..load(include_str!("../../fixtures/demo/app.json"), true) }
 }
 
 pub fn sessions() -> SessionsState {

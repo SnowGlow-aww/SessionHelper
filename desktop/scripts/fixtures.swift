@@ -292,7 +292,7 @@ enum Fixtures {
                 ["app": g.app, "model": g.model, "name": ModelName.display(g.model), "color": m.color(of: g.model), "unpriced": g.unpriced, "figures": amounts(g.tokens, g.cost, g.requests, g.cached, g.cacheable, all.tokens, m.timing("model", g.app, g.model)),
                  "efforts": g.efforts.map { e in ["effort": some(e.effort), "unpriced": e.unpriced, "figures": amounts(e.tokens, e.cost, e.requests, e.cached, e.cacheable, all.tokens, m.timing("effort", e.app, e.model, e.effort ?? ""))] as [String: Any] }] as [String: Any]
             },
-            "tools": tools, "sessions": m.sessions.map(session), "older": NSNull(), "apps": m.apps.map { ["app": $0, "name": UsageApp.name(of: $0)] }, "logged": 1200,
+            "tools": tools, "sessions": m.sessions.map(session), "older": NSNull(), "apps": m.apps.map { ["app": $0, "name": UsageApp.name(of: $0)] }, "logged": all.requests,
             "unpriced": Array(Set(m.combinations.filter(\.unpriced).map(\.model))).sorted(), "selected": some(m.sessions.first { $0.sessionId == m.selection }.map(session)),
         ]
     }

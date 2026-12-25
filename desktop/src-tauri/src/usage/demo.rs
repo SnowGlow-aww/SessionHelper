@@ -8,7 +8,7 @@ use crate::sources::NameEntry;
 use crate::t;
 use chrono::{Days, Local, TimeZone, Timelike, Utc, Weekday};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Mutex;
 
 struct Profile {
@@ -190,9 +190,15 @@ impl<Z: TimeZone> Demo<Z> {
 
     fn logs(&self, args: &Value) -> Value {
         let (filters, page, size) = (&args["filters"], args["page"].as_u64().unwrap_or(0) as usize, args["pageSize"].as_u64().unwrap_or(20) as usize);
-        let fits = |row: &Value| ["appType", "model"].iter().all(|key| filters[*key].is_null() || filters[*key] == row[*key]);
-        let all: Vec<Value> = (0..1200).map(|index| self.log(index)).filter(fits).collect();
-        json!({ "total": all.len(), "data": all.into_iter().skip(page * size).take(size).collect::<Vec<_>>() })
+        // 条数与同一范围的统计一致
+        let cells = self.cells(filters);
+        let total = sum(&cells, |cell| cell.requests);
+        let kinds: BTreeSet<(&str, &str)> = cells.iter().map(|cell| (cell.profile.model, cell.profile.effort)).collect();
+        let fits = |row: &Value| kinds.contains(&(row["model"].as_str().unwrap_or_default(), row["reasoningEffort"].as_str().unwrap_or_default()));
+        let wanted = size.min((total as usize).saturating_sub(page * size));
+        // 每六条左右有一条属于某一模型；有上限，不会无休止地取下去
+        let rows: Vec<Value> = (0..(total + 100) * 20).map(|index| self.log(index)).filter(fits).skip(page * size).take(wanted).collect();
+        json!({ "total": total, "data": rows })
     }
 }
 

@@ -38,10 +38,17 @@ struct Scene {
     ui: UiPatch,
     /// 主窗口的大小（CSS 像素）；面板由内容与设置决定
     size: Option<(u32, u32)>,
+    /// 画面的倍数，供说明中的配图使用；只在 Windows 上有效，其他系统一律为 1
+    #[serde(default = "single")]
+    scale: u32,
 }
 
 fn chinese() -> Language {
     Language::Chinese
+}
+
+fn single() -> u32 {
+    1
 }
 
 fn read(path: Option<&Path>) -> Result<Vec<Scene>, String> {
@@ -163,7 +170,7 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
         // 没有显卡的机器上，玻璃首次绘制须先准备着色器，其间的画面也是静止的
         let first = if cfg!(target_os = "linux") { 1800 } else { 400 };
         tokio::time::sleep(Duration::from_millis(if last.is_none() { first } else { 150 })).await;
-        let image = capture(&window).await?;
+        let image = capture(&window, scene.scale).await?;
         if last.as_ref() == Some(&image) {
             let path = folder.join(format!("{}.{EXTENSION}", scene.name));
             std::fs::write(&path, image).map_err(|error| error.to_string())?;
@@ -218,7 +225,13 @@ const EXTENSION: &str = "txt";
 
 type Image = Result<Vec<u8>, String>;
 
-async fn capture(window: &WebviewWindow) -> Image {
+async fn capture(window: &WebviewWindow, scale: u32) -> Image {
+    #[cfg(windows)]
+    if scale > 1 {
+        return enlarged(window, scale).await;
+    }
+    #[cfg(not(windows))]
+    let _ = scale;
     let (sender, receiver) = tokio::sync::oneshot::channel();
     request(window, sender).map_err(|error| error.to_string())?;
     match tokio::time::timeout(Duration::from_secs(20), receiver).await {
@@ -274,6 +287,46 @@ fn request(window: &WebviewWindow, sender: tokio::sync::oneshot::Sender<Image>) 
             answer(Err(error.to_string()));
         }
     })
+}
+
+/// 以更高的像素密度重新绘制后截取，窗口的大小不变。CapturePreview 只给出屏幕上的像素，因此改用网页引擎的开发者协议
+#[cfg(windows)]
+async fn enlarged(window: &WebviewWindow, scale: u32) -> Image {
+    use base64::Engine;
+    let ratio = window.scale_factor().map_err(|error| error.to_string())?;
+    let size = window.inner_size().map_err(|error| error.to_string())?.to_logical::<f64>(ratio);
+    // 宽与高写作 0，即仍随窗口而定
+    let density = serde_json::json!({ "width": 0, "height": 0, "deviceScaleFactor": scale, "mobile": false });
+    protocol(window, "Emulation.setDeviceMetricsOverride", density).await?;
+    let whole = serde_json::json!({ "x": 0, "y": 0, "width": size.width, "height": size.height, "scale": 1 });
+    let answer = protocol(window, "Page.captureScreenshot", serde_json::json!({ "format": "png", "clip": whole })).await?;
+    let image = answer["data"].as_str().ok_or("网页引擎没有给出画面")?; // 不译
+    base64::engine::general_purpose::STANDARD.decode(image).map_err(|error| error.to_string())
+}
+
+#[cfg(windows)]
+async fn protocol(window: &WebviewWindow, method: &'static str, options: Value) -> Result<Value, String> {
+    use ::windows::core::HSTRING;
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let asked = window.with_webview(move |webview| {
+        // 未能开始时不会回调，sender 随之销毁，等待的一方即得知
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, answer| {
+            let _ = sender.send(result.map(|()| answer).map_err(|error| error.to_string()));
+            Ok(())
+        }));
+        // SAFETY：with_webview 在主线程执行，各对象在此期间有效；完成的回调同样在主线程
+        let begun = unsafe { webview.controller().CoreWebView2().and_then(|view| view.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(options.to_string()), &handler)) };
+        if let Err(error) = begun {
+            eprintln!("{method}: {error}");
+        }
+    });
+    asked.map_err(|error| error.to_string())?;
+    match tokio::time::timeout(Duration::from_secs(20), receiver).await {
+        Ok(Ok(answer)) => serde_json::from_str(&answer?).map_err(|error| error.to_string()),
+        _ => Err(format!("{method}: 网页引擎没有回答")), // 不译
+    }
 }
 
 #[cfg(target_os = "linux")]

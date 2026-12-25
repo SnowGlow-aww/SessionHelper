@@ -69,9 +69,8 @@ fn reports_equal_the_original() {
                     known = Some((scope, model::load(&client, &query, now, &calendar, |_| demo::names()).unwrap()));
                 }
                 let data = &known.as_ref().unwrap().1;
-                let mut report = serde_json::to_value(model::report(data, &query, &dollars(), 1, &calendar)).unwrap();
-                // 生成时一律写作 1200，没有按条件统计
-                report["logged"] = 1200.into();
+                let report = serde_json::to_value(model::report(data, &query, &dollars(), 1, &calendar)).unwrap();
+                assert_eq!(report["logged"], report["totals"]["requests"], "请求明细的条数与请求数一致");
                 let expected = if language == Language::English { translate(expected, &words) } else { expected.clone() };
                 let mut found = vec![];
                 differences("", &report, &expected, &mut found);
@@ -615,8 +614,12 @@ fn cc_switch_options() {
 fn requests_equal_the_original() {
     let expected: Vec<Value> = serde_json::from_str(include_str!("../../../fixtures/demo/requests.json")).unwrap();
     let client = Client(Arc::new(Demo::new(singapore(), 0, 0)));
-    let logs = client.logs(client::Scope { start: 0, end: 0, app: None }, None, 0, expected.len() as u32).unwrap();
-    assert_eq!(logs.total, 1200);
+    let (week, size) = (client::Scope { start: 1_797_948_000 - 7 * 86_400, end: 1_797_948_000, app: None }, expected.len() as u32);
+    let logs = client.logs(week, None, 0, size).unwrap();
+    // 条数与同一范围的统计一致；最后一页取到最后一条为止，此后为空
+    assert_eq!(logs.total, client.summary(week).unwrap().total_requests);
+    let last = (logs.total / u64::from(size)) as u32;
+    assert_eq!([last, last + 1].map(|page| client.logs(week, None, page, size).unwrap().data.len() as u64), [logs.total % u64::from(size), 0]);
     let latest = expected[0]["at"].as_i64().unwrap() - logs.data[0].created_at * 1000;
     let mut found = vec![];
     for (log, expected) in logs.data.into_iter().zip(&expected) {

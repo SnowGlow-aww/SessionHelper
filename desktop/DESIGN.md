@@ -584,10 +584,10 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 `sessions-helper --shot <文件夹> [--scenes desktop/scripts/scenes.json]`：以演示数据依次打开各场景，等到 `app_ready` 且相邻两次截取的结果相同，存为 PNG，全部完成即退出；任何一个场景失败时返回非零。没有写明清单时用编入的一份。演示模式不读写数据目录、不扫描、不监听端口、不发通知，窗口不取得焦点，网页引擎的数据放在临时文件夹。
 
-- 由网页引擎自己截取：Windows 用 `ICoreWebView2::CapturePreview`，Linux 用 `webkit_web_view_get_snapshot`。结果与窗口是否被遮挡无关，但窗口须显示，否则引擎不绘制。在 macOS 上不截图、不显示窗口，改为写出页面的文字，供核对场景与流程。
-- 清单中每个场景写明 `page`（主窗口）或 `panel`（面板）之一，另可写 `language`、`set`（任意设置，“节.键”）、`ui`（界面记住的选择）、`size`。写错的键即报错，不会拍下与名称不符的画面。没有写明明暗的一律为浅色。
+- 由网页引擎自己截取：Windows 用 `ICoreWebView2::CapturePreview`（`scale` 大于 1 时改用开发者协议的 `Page.captureScreenshot`，以更高的像素密度重新绘制），Linux 用 `webkit_web_view_get_snapshot`。结果与窗口是否被遮挡无关，但窗口须显示，否则引擎不绘制。在 macOS 上不截图、不显示窗口，改为写出页面的文字，供核对场景与流程。
+- 清单中每个场景写明 `page`（主窗口）或 `panel`（面板）之一，另可写 `language`、`set`（任意设置，“节.键”）、`ui`（界面记住的选择）、`size`、`scale`（画面的倍数，只在 Windows 上有效）。写错的键即报错，不会拍下与名称不符的画面。没有写明明暗的一律为浅色。
 - 虚构的内容在建立各部分时即按语言写好，因此每种语言各用一个进程，由不带 `--language` 的进程依次启动。
-- 场景：面板三页、主窗口十二页；另取深色、英文、特大字号、窄窗口、玻璃关闭各一组代表页，共 43 张。页面地址中的 `?glass=full` 跳过帧率测量（`src/glass/level.ts`）。
+- 场景：面板三页、主窗口十二页；另取深色、英文、特大字号、窄窗口、玻璃关闭各一组代表页，以及 README 配图所用的中英文各两张（`readme-*`，2 倍），共 47 张。页面地址中的 `?glass=full` 跳过帧率测量（`src/glass/level.ts`）。
 - 另以系统方式截一张全屏（Linux 用 `import -window root`，Windows 用 `CopyFromScreen`），供查看标题栏与托盘。
 - CI 中没有显卡，玻璃由软件渲染〔测：WebView2 可能须加 `--enable-unsafe-swiftshader`，只在演示模式中使用〕。**截图可以看排版，不能据此判断玻璃的效果与流畅度。**
 
