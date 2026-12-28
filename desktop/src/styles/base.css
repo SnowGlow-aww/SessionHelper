@@ -38,8 +38,8 @@ small { font-size: inherit; }
 .ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ui-warns { color: var(--waiting); }
 
-/* 窗口的底，使玻璃有所映照 */
-[data-ambient] { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-color: var(--ground); background-image: radial-gradient(circle 760px at 0 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent); }
+/* 窗口的底 */
+[data-ambient] { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-color: var(--ground); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

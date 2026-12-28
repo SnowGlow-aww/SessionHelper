@@ -1,4 +1,4 @@
-// 数据表格与翻页栏。以网格排版而不用 <table>：行间的细线与悬停的底色须画在行上，而部分网页引擎不支持以表格的行定位。表头固定在滚动区域顶端，行高一致，各列一律左对齐；放不下时可横向滚动。
+// 数据表格与翻页栏。以网格排版而不用 <table>：行间的细线与悬停的底色须画在行上，而部分网页引擎不支持以表格的行定位。表头固定在滚动区域顶端，行高一致，文字左对齐、数值右对齐，表头与其下的内容同侧，只有名称与排序所依的一列加粗；放不下时可横向滚动。
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { integer } from "@/lib/format";
 import { t, unit as unitOf } from "@/i18n";
@@ -8,10 +8,10 @@ import { Icon } from "./icons";
 import { ContextMenu, HelpTip, type MenuItem } from "./popups";
 
 export interface Order { column: string; ascending: boolean }
-/** width 为默认字号下的理想宽度，有余量时各列按比例加宽；help 收进表头的问号 */
-export interface Column<R> { id: string; title: string; width: number; help?: string; sorts?: boolean; cell: (row: R) => ReactNode }
+/** width 为默认字号下的理想宽度，有余量时各列按比例加宽；help 收进表头的问号；number 为数值列，右对齐 */
+export interface Column<R> { id: string; title: string; width: number; help?: string; sorts?: boolean; number?: boolean; cell: (row: R) => ReactNode }
 
-const GAP = 14, EDGE = 18;
+const GAP = 16, EDGE = 16;
 
 /**
  * 排序由使用者完成。isChild 为行内缩进的次级行；onOpen 可点按或以空格、回车执行，行内另有按钮时按钮优先；onDelete 为删除键；
@@ -51,7 +51,7 @@ export function DataTable<R>({ columns, rows, rowKey, order, onOrder, isChild, o
         return (
           <Fragment key={key}>
             <div role="row" data-row={key} className={join("ui-tr", child && "ui-child", !!onOpen && !child && "ui-opens", index === 0 && "ui-first")} tabIndex={active ? 0 : undefined} onClick={onOpen && !child ? press(row) : undefined} onKeyDown={active ? keys(row) : undefined}>
-              {columns.map((column) => <div role="cell" key={column.id}>{column.cell(row)}</div>)}
+              {columns.map((column) => <div role="cell" key={column.id} data-number={column.number || undefined} data-sorted={(column.sorts && order?.column === column.id) || undefined}>{column.cell(row)}</div>)}
             </div>
             {extra && <div role="row" className="ui-below"><div role="cell">{extra}</div></div>}
           </Fragment>
@@ -65,7 +65,7 @@ export function DataTable<R>({ columns, rows, rowKey, order, onOrder, isChild, o
         <div role="rowgroup" className="ui-thead"><div role="row" className="ui-tr">{columns.map((column) => {
           const active = !!column.sorts && order?.column === column.id;
           return (
-            <div key={column.id} role="columnheader" className={join("ui-head", active && "ui-active")} aria-sort={active ? (order.ascending ? "ascending" : "descending") : undefined}>
+            <div key={column.id} role="columnheader" data-number={column.number || undefined} className={join("ui-head", active && "ui-active")} aria-sort={active ? (order.ascending ? "ascending" : "descending") : undefined}>
               {column.sorts && onOrder
                 ? <button type="button" title={t("按{0}排序", column.title)} onClick={() => onOrder({ column: column.id, ascending: active && !order.ascending })}>{column.title}{active && <Icon name={order.ascending ? "up" : "down"} />}</button>
                 : <span>{column.title}</span>}

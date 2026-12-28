@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { FormView, start } from "@/app";
-import { Ambient, Badge, Button, Card, Chip, ColorField, DataTable, Dialog, GlassButton, Group, HelpTip, Icon, Labeled, Menu, NamesField, Notice, NumberField, Page, Pager, Popover, PrimaryButton, QuietButton, Row, SearchField, Segments, Select, StateDot, StatTile, Switch, TextField, TimeField, ToolIcon, useToast, type Order } from "..";
+import { Ambient, Badge, Button, Card, Chip, ColorField, DataTable, Dialog, GlassButton, Group, HelpTip, Icon, Labeled, Menu, NamesField, Notice, NumberField, Page, Pager, Popover, PrimaryButton, QuietButton, Row, SearchField, Segments, Select, StateDot, Stat, Stats, Switch, TextField, TimeField, ToolIcon, useToast, type Order } from "..";
 import "@/styles/index.css";
 
 interface R { id: string; name: string; tokens: number; cost: string; child?: boolean }
@@ -26,7 +26,7 @@ function Gallery() {
       </>}>
         <div style={{ padding: "4px 20px 40px 20px", display: "grid", gap: 18 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
-            <StatTile title="Tokens" value="383M" detail="输出 1.2M" /><StatTile title="费用" value="$225.23" detail="每次 $0.06" /><StatTile title="等待处理" value="1" detail="修复分页边界" warns /><StatTile title="内存" value="11.5 GB" detail="内存压力 82%，告急" detailWarns />
+            <Card><Stats columns={4}><Stat title="Tokens" value="383M" detail="输出 1.2M" /><Stat title="费用" value="$225.23" detail="每次 $0.06" /><Stat title="等待处理" value="1" detail="修复分页边界" warns /><Stat title="内存" value="11.5 GB" detail="内存压力 82%，告急" detailWarns /></Stats></Card>
           </div>
           <Card><div style={{ padding: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
             <Button>复制并自定义</Button><Button small>继续运行</Button><Button danger>删除</Button><Button busy>同步</Button><Button disabled>不可用</Button><PrimaryButton onClick={() => setOpen("form")}>打开对话框</PrimaryButton><PrimaryButton disabled>保存</PrimaryButton><Button onClick={() => setOpen("alert")}>确认…</Button>

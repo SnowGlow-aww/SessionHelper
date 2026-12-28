@@ -69,10 +69,17 @@ it("名称停止输入一秒或移开焦点后才提交，每行一个", async (
   } finally { vi.useRealTimers(); }
 });
 
-it("次序可上移、取舍，至少保留规定的个数", async () => {
+it("次序可用方向键调整、取舍，至少保留规定的个数", async () => {
   const hand = await show({ ...base, path: "order", title: "次序", kind: "order", value: ["a", "b"], minimum: 1, options: [["a", "甲"], ["b", "乙"], ["c", "丙"]].map(([value, title]) => ({ value, title })) });
+  await screen.findByRole("switch", { name: "甲" });
   expect(screen.getAllByRole("switch").map((node) => node.getAttribute("aria-label"))).toEqual(["甲", "乙", "丙"]);
-  await hand.click(screen.getByRole("button", { name: "上移乙" }));
+  // 首项不能再上移，未选中的没有把手可用
+  screen.getByRole("button", { name: "调整甲的次序" }).focus();
+  await hand.keyboard("{ArrowUp}");
+  expect(sent).toEqual([]);
+  expect(screen.getByRole("button", { name: "调整丙的次序" })).toHaveProperty("disabled", true);
+  screen.getByRole("button", { name: "调整乙的次序" }).focus();
+  await hand.keyboard("{ArrowUp}");
   await hand.click(screen.getByRole("switch", { name: "丙" }));
   await hand.click(screen.getByRole("switch", { name: "乙" }));
   expect(sent).toEqual([["order", ["b", "a"]], ["order", ["b", "a", "c"]], ["order", ["a", "c"]]]);

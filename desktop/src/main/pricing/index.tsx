@@ -50,7 +50,7 @@ export function Pricing() {
   const saved = (text: string) => { setNotice(done(text)); void load(); };
   const remove = () => { if (removing) call("pricing_delete", { id: removing.id }).then(() => saved(t("定价已删除。")), (error: unknown) => setNotice(failed(t("删除失败：{0}", failure(error).message)))); };
 
-  const price = (id: Price, title: string): Column<PricingRow> => ({ id, title, width: 72, sorts: true, cell: (row) => unitPrice(row[id]) });
+  const price = (id: Price, title: string): Column<PricingRow> => ({ id, title, width: 72, sorts: true, number: true, cell: (row) => unitPrice(row[id]) });
   const columns: Column<PricingRow>[] = [
     { id: "name", title: t("模型"), width: 170, sorts: true, cell: (row) => <span className="p-name" title={label(row)}>{label(row)}</span> },
     { id: "id", title: t("模型 ID"), width: 190, sorts: true, cell: (row) => <span className="p-id" title={row.id}>{row.id}</span> },

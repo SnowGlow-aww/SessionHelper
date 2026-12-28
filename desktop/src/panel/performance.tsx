@@ -4,7 +4,7 @@ import { call, failure, type Figures, type Intervention, type PausedItem, type P
 import { useApp, usePanel, usePerformance, useSessions, useUi } from "@/app";
 import { compare, language, t, tc } from "@/i18n";
 import { memory, percent } from "@/lib/format";
-import { Badge, Button, Card, Empty, HelpTip, Icon, Menu, StatTile, ToolIcon, useToast, type MenuItem } from "@/ui";
+import { Badge, Button, Card, Empty, HelpTip, Icon, Menu, Stat, Stats, ToolIcon, useToast, type MenuItem } from "@/ui";
 import { List } from "./list";
 
 const shown = (at: number, date: Intl.DateTimeFormatOptions = {}) => (language() === "en" ? new Date(at).toLocaleString("en-US", { ...date, hour: "numeric", minute: "2-digit" }) : new Date(at).toLocaleString("zh-Hans", { ...date, hour: "2-digit", minute: "2-digit" }));
@@ -34,13 +34,13 @@ export function PerformancePage() {
 
   return (
     <div className="load" data-columns={columns.length}>
-      <div className="panel-tiles">
-        <StatTile title="CPU" value={rate(total.cpu)} detail={t("满载为 {0}%", cores * 100)} help={t("本机共 {0} 核，每核以 100% 计", cores)} />
-        <StatTile title={t("内存")} value={memory(total.memory)} detail={pressure.text} detailWarns={pressure.level !== "normal"} help={t("系统的内存压力为 {0}%（{1}），已用交换空间 {2}", pressure.percent, { normal: t("正常"), warning: t("偏高"), critical: t("告急") }[pressure.level], memory(load.swap))} />
-        {abilities.gpu && <StatTile title="GPU" value={rate(total.gpu)} detail={t("满载为 100%")} />}
-      </div>
-      {paused.length > 0 && <Paused items={paused} control={control} />}
-      {history.length > 0 && <History items={history} />}
+      <Card><Stats columns={columns.length}>
+        <Stat title="CPU" value={rate(total.cpu)} share={(measured && total.cpu !== null ? total.cpu : 0) / (cores * 100)} detail={t("满载为 {0}%", cores * 100)} help={t("本机共 {0} 核，每核以 100% 计", cores)} />
+        <Stat title={t("内存")} value={memory(total.memory)} share={total.memory / Math.max(load.memory, 1)} detail={pressure.text} detailWarns={pressure.level !== "normal"} help={t("系统的内存压力为 {0}%（{1}），已用交换空间 {2}", pressure.percent, { normal: t("正常"), warning: t("偏高"), critical: t("告急") }[pressure.level], memory(load.swap))} />
+        {abilities.gpu && <Stat title="GPU" value={rate(total.gpu)} share={(measured && total.gpu !== null ? total.gpu : 0) / 100} detail={t("满载为 100%")} />}
+      </Stats></Card>
+      {/* 正在暂停的与过去的干预是同一件事的两段，合为一张卡片 */}
+      {(paused.length > 0 || history.length > 0) && <Card className="load-boxes">{paused.length > 0 && <Paused items={paused} control={control} />}{history.length > 0 && <History items={history} />}</Card>}
       <Card>
         <div className="load-head">
           <span>{tc("会话", "列")}{platform !== "other" && <HelpTip title={t("占用")}>{t("各会话连同其下级进程的合计。编译一类任务中，很快结束的进程来不及计入，实际占用可能更高。")}</HelpTip>}</span>
@@ -66,16 +66,16 @@ const useEnding = () => { const { graceful } = useApp().abilities; return gracef
 function Paused({ items, control }: { items: PausedItem[]; control: Control }) {
   const ending = useEnding();
   return (
-    <Card className="load-box">
+    <section className="load-box">
       <h2 className="ui-warns"><Icon name="pause" />{t("已暂停的进程")}{ending && <small>{t("结束时直接终止，不会保存")}</small>}</h2>
       {items.map((item) => (
         <div key={item.id} className="paused" title={item.reason}>
-          <div><div>{named(item.process, item.count)}</div><small>{[item.session, memory(item.memory), shown(item.at)].join(" · ")}</small></div>
+          <div><div>{named(item.process, item.count)}</div><small>{[item.session, memory(item.memory), shown(item.at)].map((text, index) => <span key={index}>{text}</span>)}</small></div>
           <Button small onClick={() => control("resume", { kind: "paused", id: item.id })}>{t("继续运行")}</Button>
           <Button small onClick={() => control("terminate", { kind: "paused", id: item.id })}>{t("结束进程")}</Button>
         </div>
       ))}
-    </Card>
+    </section>
   );
 }
 
@@ -83,12 +83,12 @@ function Paused({ items, control }: { items: PausedItem[]; control: Control }) {
 function History({ items }: { items: Intervention[] }) {
   const [all, setAll] = useState(false);
   return (
-    <Card className="load-box">
+    <section className="load-box">
       <button type="button" className="history-head" aria-expanded={all} onClick={() => setAll(!all)}>{t("干预记录")}<Icon name="chevron" className="turns" />{all && <span>{t("共 {0} 条", items.length)}</span>}</button>
       <div className="history" data-all={all || undefined}>{(all ? items : items.slice(0, 2)).map((item) => (
-        <div key={item.id} title={t("{0}\n会话：{1}\n占用内存：{2}", item.reason, item.session, memory(item.memory))}><span>{item.title}</span><small>{moment(item.at)}</small></div>
+        <div key={item.id} title={t("{0}\n会话：{1}\n占用内存：{2}", item.reason, item.session, memory(item.memory))}><span>{item.title.replace(` · ${item.session}`, "")}<small className="history-session">{item.session}</small></span><small>{moment(item.at)}</small></div>
       ))}</div>
-    </Card>
+    </section>
   );
 }
 
@@ -98,7 +98,7 @@ function Block({ row, rate, columns, open, toggle, control }: Shape & { row: Per
   return (
     <div className="load-row">
       <button type="button" aria-expanded={open} title={t("{0}\n共 {1} 个进程", row.name, row.processes.length + row.others)} onClick={toggle}>
-        <Icon name="chevron" className="turns" /><ToolIcon app={row.tool} size={17} /><span className="load-name">{row.name}</span><Numbers figures={row.figures} rate={rate} columns={columns} />
+        <Icon name="chevron" className="turns" /><ToolIcon app={row.tool} size={16} /><span className="load-name">{row.name}</span><Numbers figures={row.figures} rate={rate} columns={columns} />
       </button>
       {open && <div className="load-processes">
         {row.processes.map((process) => <ProcessRow key={`${process.key.pid}/${process.key.started}`} process={process} rate={rate} columns={columns} control={control} />)}

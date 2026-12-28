@@ -22,7 +22,7 @@ it("三页之间切换，标题旁为今日用量", async () => {
   const hand = user.setup();
   render(<Panel />);
   expect(screen.getByText(usage.today[0]!).parentElement?.textContent).toBe(`今日${usage.today[0]}`);
-  expect(screen.getByTitle(/^文档站改版 工具：Claude Code 状态：后台运行中，自 /).textContent).toContain("Sonnet 5.6 · medium · 后台命令 1 个");
+  expect(screen.getByTitle(/^文档站改版 工具：Claude Code 状态：后台运行中，自 /).textContent).toContain("Sonnet 5.6medium后台命令 1 个");
   expect(screen.getByText("请求授权")).toBeTruthy();
   await hand.click(screen.getByRole("radio", { name: "性能" }));
   expect(screen.getByText("内存压力 38%")).toBeTruthy();

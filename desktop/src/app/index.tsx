@@ -1,13 +1,15 @@
 // 状态与设置清单的绘制，见 DESIGN.md 第 2.4、2.5、6.4 节。
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { call, failure, type Form, type FormItem, type FormSlot, type FormValue } from "@/api";
 import { t } from "@/i18n";
 import { Button, Chip, ColorField, controlWidth, DecimalField, Group, Icon, Loading, NamesField, Notice, NumberField, QuietButton, Row, Segments, Select, Switch, TextField, TimeField, ToolIcon, useSettled } from "@/ui";
-import { OrderRows } from "./order";
 import { useSettings } from "./store";
 
 export * from "./store";
 export { useSide } from "./theme";
+
+// 拖拽的部件只有设置页用到，单独载入，面板不带上它
+const OrderRows = lazy(() => import("./order").then((module) => ({ default: module.OrderRows })));
 
 type Item<K extends FormItem["kind"]> = Extract<FormItem, { kind: K }>;
 
@@ -79,7 +81,7 @@ function FormRow({ item, change, choose }: Use<FormItem["kind"]>) {
       return row(item.path.endsWith("Sound")
         ? <span className="ui-pair"><Listen sound={String(item.value)} /><Select {...common} width={width} value={String(item.value)} options={item.options} onChange={change} /></span>
         : <Select {...common} width={width} value={String(item.value)} options={item.options} onChange={change} />);
-    case "order": return item.maximum === undefined ? <OrderRows item={item} change={change} /> : row(<Chosen item={item} change={change} />);
+    case "order": return item.maximum === undefined ? <Suspense><OrderRows item={item} change={change} /></Suspense> : row(<Chosen item={item} change={change} />);
     case "color": return row(<>{item.value !== null && <Button disabled={!item.enabled} onClick={() => change(null)}>{t("使用主题自带的颜色")}</Button>}<ColorField {...common} value={typeof item.value === "string" ? item.value : item.fallback} onChange={change} /></>);
     case "theme": return <Themes item={item} change={change} />;
     case "icon": return (

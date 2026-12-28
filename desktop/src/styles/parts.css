@@ -13,19 +13,20 @@
 
 /* ───── 按钮 ───── */
 
-.ui-glass-button, .ui-button, .ui-primary, .ui-quiet, .ui-chip { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; flex: none; white-space: nowrap; border-radius: var(--pill); font-size: var(--f12); font-weight: var(--medium); position: relative; transition: background-color 0.15s, opacity 0.15s; }
-.ui-glass-button { height: round(28px * var(--scale), 1px); padding: 0 round(14px * var(--scale), 1px); }
+.ui-glass-button, .ui-button, .ui-primary, .ui-quiet, .ui-chip { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; flex: none; white-space: nowrap; border-radius: var(--inner); font-size: var(--f12); font-weight: var(--medium); position: relative; transition: background-color 0.15s, opacity 0.15s; }
+/* 胶囊形只属于浮在内容之上的玻璃 */
+.ui-glass-button { border-radius: var(--pill); height: round(28px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); }
 .ui-glass-button.ui-round { width: round(28px * var(--scale), 1px); padding: 0; }
 .ui-glass-button:is(:disabled, [aria-disabled="true"]) { opacity: 0.5; }
 .ui-face { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; }
 
-.ui-button { min-height: round(26px * var(--scale), 1px); padding: 0 round(13px * var(--scale), 1px); background: var(--fill); }
+.ui-button { min-height: round(26px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); background: var(--fill); }
 .ui-button.ui-small { min-height: round(22px * var(--scale), 1px); padding: 0 round(10px * var(--scale), 1px); font-size: var(--f11); }
 .ui-button:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
 .ui-button:active, .ui-button[data-open] { background: color-mix(in srgb, var(--text) 16%, transparent); }
 .ui-button.ui-danger { color: var(--danger); }
 
-.ui-primary { min-height: round(26px * var(--scale), 1px); padding: 0 round(17px * var(--scale), 1px); background: var(--accent-text); color: var(--surface); font-weight: 600; }
+.ui-primary { min-height: round(26px * var(--scale), 1px); padding: 0 round(16px * var(--scale), 1px); background: var(--accent-text); color: var(--surface); font-weight: 600; }
 .ui-primary:active { opacity: 0.86; }
 
 .ui-quiet { min-width: round(24px * var(--scale), 1px); min-height: round(24px * var(--scale), 1px); padding: 0 5px; }
@@ -44,29 +45,46 @@
 /* 极淡的描边画在内侧，其下的内容不会压住它 */
 .ui-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid var(--hairline); pointer-events: none; z-index: 3; }
 
-.ui-tile { padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: nowrap; }
-.ui-tile > * { overflow: hidden; text-overflow: ellipsis; }
-.ui-tile-title { font-size: var(--f11); color: var(--secondary); }
+/* 合计的几项并列于一张卡片。可点选的一项选中时带底色；有待处理的一项同样带底色，最先看到 */
+.ui-stats { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); padding: 4px; }
+.ui-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px; border-radius: var(--inner); white-space: nowrap; transition: background-color 0.2s; }
+.ui-stat > * { overflow: hidden; text-overflow: ellipsis; }
+.ui-stat-title { font-size: var(--f11); color: var(--secondary); }
+.ui-stat-detail { font-size: var(--f10); color: var(--secondary); font-variant-numeric: tabular-nums; }
 .ui-figure { font: 600 var(--figure) / 1.2 var(--figures); font-variant-numeric: tabular-nums; }
-.ui-tile-detail { font-size: var(--f10); color: var(--secondary); font-variant-numeric: tabular-nums; }
-.ui-tile .ui-warns { color: var(--waiting); }
+.ui-figure > small { font: 400 var(--f11) / 1 var(--font); color: var(--secondary); }
+.ui-figure number-flow-react { --number-flow-mask-height: 0.16em; --number-flow-char-height: 1em; line-height: 1.2; vertical-align: baseline; }
+.ui-stat .ui-warns { color: var(--waiting); }
+.ui-stat[data-warns] { background: color-mix(in srgb, var(--waiting) 10%, transparent); }
+button.ui-stat:hover { background: var(--fill); }
+button.ui-stat[aria-pressed="true"] { background: var(--selection); }
+.ui-share { height: 4px; margin: 2px 0; border-radius: 2px; background: var(--fill); }
+.ui-share b { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.3s var(--ease); }
 
-.ui-badge { display: inline-block; flex: none; padding: 1.5px 7px; border-radius: var(--pill); background: var(--fill); color: var(--secondary); font-size: var(--f10); font-weight: var(--medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ui-dot { display: block; flex: none; border-radius: 50%; }
+.ui-badge { display: inline-block; flex: none; padding: 2px 6px; border-radius: var(--tag); background: var(--fill); color: var(--secondary); font-size: var(--f10); font-weight: var(--medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 状态的形状与颜色都不同，见 StateDot */
+.ui-dot { display: block; flex: none; border-radius: 50%; background: currentColor; }
+.ui-dot[data-state="background"] { background: none; border: 3px solid currentColor; }
+.ui-dot[data-state="idle"] { background: none; border: 1.5px solid currentColor; }
+.ui-dot[data-state="waiting"] { background: linear-gradient(var(--surface), var(--surface)) 50% 22% / 14% 42% no-repeat, linear-gradient(var(--surface), var(--surface)) 50% 80% / 14% 14% no-repeat, currentColor; }
 
 .ui-empty { color: var(--secondary); text-align: center; padding: 36px 16px; text-wrap: balance; }
 
 /* ───── 分段选择 ───── */
 
-.ui-segments { display: inline-flex; flex: none; padding: 2px; border-radius: var(--pill); font-size: var(--f12); position: relative; isolation: isolate; max-width: 100%; }
+.ui-segments { display: inline-flex; flex: none; padding: 2px; border-radius: var(--inner); font-size: var(--f12); position: relative; isolation: isolate; max-width: 100%; }
 .ui-segments:not(.ui-float) { background: var(--fill); }
-.ui-segments.ui-float { padding: 1px; }
+.ui-segments.ui-float { padding: 1px; border-radius: var(--pill); }
+/* 卡片之内的次一级选择：没有槽 */
+.ui-segments.ui-plain { padding: 0; background: none; --thumb-corner: var(--inner); }
+.ui-plain .ui-thumb { background: var(--fill); box-shadow: none; }
+:root[data-theme="dark"] .ui-plain .ui-thumb { background: var(--fill); }
 .ui-segments.ui-fills { display: flex; }
 .ui-segments.ui-compact { font-size: var(--f11); }
-.ui-segment { position: relative; flex: none; height: round(24px * var(--scale), 1px); padding: 0 round(13px * var(--scale), 1px); border-radius: var(--pill); color: var(--secondary); font-weight: var(--medium); white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.ui-segment { position: relative; flex: none; height: round(24px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); border-radius: var(--thumb-corner); color: var(--secondary); font-weight: var(--medium); white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
 .ui-compact .ui-segment { height: round(20px * var(--scale), 1px); padding: 0 round(10px * var(--scale), 1px); }
-.ui-segment.ui-icon-only { padding: 0 round(9px * var(--scale), 1px); }
-.ui-float .ui-segment { height: round(24px * var(--scale), 1px); margin: 1px 0; }
+.ui-segment.ui-icon-only { padding: 0 round(8px * var(--scale), 1px); }
+.ui-float .ui-segment { height: round(24px * var(--scale), 1px); margin: 1px 0; border-radius: var(--pill); }
 .ui-fills .ui-segment { flex: 1 1 0; }
 .ui-segment:hover { color: var(--text); }
 .ui-segment[data-checked] { color: var(--text); font-weight: 600; }
@@ -80,7 +98,8 @@
 .ui-steady::after { content: attr(data-text); height: 0; visibility: hidden; font-weight: 600; overflow: hidden; }
 
 /* 选中的一块。在浅槽中浮起，在玻璃之上为浅底，不以玻璃叠玻璃。颜色须不透明：玻璃滑动时取用它 */
-.ui-thumb { position: absolute; inset: 0; border-radius: var(--pill); background: var(--thumb); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+.ui-thumb { position: absolute; inset: 0; border-radius: var(--thumb-corner); background: var(--thumb); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.ui-float .ui-thumb { border-radius: var(--pill); }
 :root[data-theme="dark"] .ui-thumb { background: color-mix(in srgb, var(--text) 26%, var(--under)); box-shadow: none; }
 .ui-float .ui-thumb { background: color-mix(in srgb, var(--text) 11%, var(--surface)); box-shadow: none; }
 :root[data-theme="dark"] .ui-float .ui-thumb { background: color-mix(in srgb, var(--text) 18%, var(--surface)); }
@@ -105,7 +124,7 @@
 .ui-select, .ui-field { --field: color-mix(in srgb, var(--text) 6%, var(--under)); height: round(26px * var(--scale), 1px); border-radius: var(--inner); font-size: var(--f12); }
 .ui-field { background: var(--field); }
 :root[data-theme="dark"] :is(.ui-select, .ui-field) { --field: color-mix(in srgb, var(--text) 10%, var(--under)); }
-.ui-select { flex: none; max-width: 100%; position: relative; isolation: isolate; padding: 0 round(11px * var(--scale), 1px) 0 round(12px * var(--scale), 1px); }
+.ui-select { flex: none; max-width: 100%; position: relative; isolation: isolate; padding: 0 round(12px * var(--scale), 1px); }
 .ui-select-face { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 100%; white-space: nowrap; }
 .ui-select-face > :first-child { overflow: hidden; text-overflow: ellipsis; }
 .ui-select .ui-icon { width: 0.72em; height: 0.72em; color: var(--secondary); }
@@ -119,7 +138,7 @@
 .ui-select[data-moving] > canvas { opacity: 1; transition-duration: 0.06s; }
 .ui-select:disabled, .ui-field[data-disabled] { opacity: 0.45; }
 
-.ui-field { display: inline-flex; align-items: center; flex: 1 1 auto; min-width: 0; padding: 0 round(11px * var(--scale), 1px); }
+.ui-field { display: inline-flex; align-items: center; flex: 1 1 auto; min-width: 0; padding: 0 round(12px * var(--scale), 1px); }
 .ui-field input, .ui-search input { flex: 1; width: 100%; min-width: 0; height: 100%; background: none; border: 0; padding: 0; outline: none; text-overflow: ellipsis; }
 .ui-field:has(input:focus-visible), .ui-field:has(textarea:focus-visible), .ui-search:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 0; }
 .ui-field[data-invalid] { outline: 1.5px solid var(--danger); outline-offset: 0; }
@@ -144,15 +163,15 @@
 .ui-time :is([role="spinbutton"], input) { flex: none; width: auto; min-width: 2.05ch; field-sizing: content; text-align: center; border-radius: 5px; padding: 1px; height: auto; }
 .ui-time :is([role="spinbutton"], input):focus { background: var(--selection); outline: none; }
 
-.ui-search { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; height: round(26px * var(--scale), 1px); padding: 0 round(11px * var(--scale), 1px); border-radius: var(--pill); font-size: var(--f12); position: relative; }
+.ui-search { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; height: round(26px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); border-radius: var(--inner); font-size: var(--f12); position: relative; }
 .ui-search:not(.ui-float) { background: var(--fill); }
-.ui-search.ui-float { height: round(28px * var(--scale), 1px); }
+.ui-search.ui-float { border-radius: var(--pill); height: round(28px * var(--scale), 1px); }
 .ui-search > .ui-icon { color: var(--secondary); }
 .ui-search button { color: var(--tertiary); border-radius: 50%; display: flex; }
 .ui-search button:hover { color: var(--secondary); }
 
 .ui-color { display: inline-flex; align-items: center; gap: 6px; }
-.ui-well { width: round(38px * var(--scale), 1px); height: round(22px * var(--scale), 1px); border-radius: var(--pill); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#c9c9c9 0 25%, #fff 0 50%) 0 0 / 8px 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 0 0 3px var(--fill); position: relative; overflow: hidden; }
+.ui-well { width: round(38px * var(--scale), 1px); height: round(22px * var(--scale), 1px); border-radius: var(--tag); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#c9c9c9 0 25%, #fff 0 50%) 0 0 / 8px 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 0 0 3px var(--fill); position: relative; overflow: hidden; }
 .ui-well input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .ui-well:has(:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 4px; }
 
@@ -167,15 +186,14 @@
 .ui-scroll { height: 100%; overflow: hidden auto; scroll-padding-top: calc(var(--bar, 56px) + 8px); mask-image: linear-gradient(to bottom, transparent var(--fade-from, 26px), rgb(0 0 0 / 0.12) var(--fade-by, 42px), #000 var(--fade-to, 58px)); }
 /* 留出顶栏的高度。不写在滚动的容器上：各引擎对其中固定的表头是否计入容器的内边距不一 */
 .ui-content { padding-top: var(--bar, 56px); }
-.ui-bar { position: absolute; inset: 0 0 auto; padding: 12px 20px 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; pointer-events: none; }
+/* 标题与其下的卡片左对齐 */
+.ui-bar { position: absolute; inset: 0 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
 .ui-bar > * { pointer-events: auto; }
 .ui-bar h1 { font-size: var(--f20); font-weight: 600; line-height: round(28px * var(--scale), 1px); white-space: nowrap; flex: 1 0 auto; pointer-events: none; }
-.ui-bar-items { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.ui-bar-items { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .ui-bar-tools { flex: none; }
 .ui-bar[data-wraps] > .ui-bar-items:not(.ui-bar-tools) { order: 1; }
 
-.ui-toast { position: fixed; inset: auto 0 18px; z-index: 50; display: flex; justify-content: center; pointer-events: none; padding: 0 20px; }
-.ui-toast > div { padding: 9px 16px; border-radius: min(var(--corner), 20px); font-size: var(--f12); max-width: 36em; animation: ui-rise 0.28s var(--ease); }
-@keyframes ui-rise { from { opacity: 0; translate: 0 8px; } }
+.ui-toast { box-sizing: border-box; width: fit-content; max-width: min(36em, calc(100vw - 32px)); left: 0; right: 0; margin-inline: auto; padding: 8px 16px; border: 1px solid var(--hairline); border-radius: var(--panel-card); background: var(--surface); color: var(--text); font: var(--f12) / 1.45 var(--font); box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
 
 .ui-glass-switch { --glass-surface: var(--surface); }

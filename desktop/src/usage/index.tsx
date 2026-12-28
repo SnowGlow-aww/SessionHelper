@@ -75,7 +75,7 @@ export function UsagePage({ filter: { app, session }, onFilter, onOpen }: { filt
                 onMore={(moreMetrics) => setUi({ moreMetrics, ...(!moreMetrics && ui.usageMetric === "duration" && { usageMetric: "tokens" }) })} />
               {report.totals.requests ? (
                 <div className="u-overview">
-                  <div className="u-heading"><span>{metricTitle(report.query.metric)} · {unitTitle(report.unit, report.bars.length)}</span>{!selected && report.comparison && <span>{report.comparison}</span>}</div>
+                  <div className="u-heading"><span>{metricTitle(report.query.metric)}<span className="u-gap" />{unitTitle(report.unit, report.bars.length)}</span>{!selected && report.comparison && <span>{report.comparison}</span>}</div>
                   <Trend report={report} money={m} chart={settings.trendChart} height={206} />
                 </div>
               ) : <p className="u-empty u-none">{status.firstScan ? t("正在首次扫描会话日志，可能需要一两分钟…") : t("所选范围内暂无用量")}</p>}

@@ -13,9 +13,9 @@ import { integer } from "@/lib/format";
 import { join, OnGlass, useFloating } from "./basics";
 import { Icon } from "./icons";
 
-/** 分段选择。count 写在标题之后；iconOnly 时标题只供提示与读屏；fills 为占满整行；floating 为浮于内容之上的玻璃，在顶栏中为默认 */
-export function Segments<T extends string>({ label, items, value, onChange, floating, compact, fills }: { label: string; items: { value: T; title: string; icon?: ReactNode; iconOnly?: boolean; count?: number }[]; value: T | null; onChange: (value: T) => void; floating?: boolean; compact?: boolean; fills?: boolean }) {
-  const glass = useGlass() !== "off", floats = useFloating(floating), box = useRef<HTMLDivElement>(null), text = items.map((item) => `${item.title} ${item.count}`).join();
+/** 分段选择。count 写在标题之后；iconOnly 时标题只供提示与读屏；fills 为占满整行；plain 用于卡片之内的次一级选择，没有槽，只有选中的一块带浅底；floating 为浮于内容之上的玻璃，在顶栏中为默认 */
+export function Segments<T extends string>({ label, items, value, onChange, floating, compact, fills, plain }: { label: string; items: { value: T; title: string; icon?: ReactNode; iconOnly?: boolean; count?: number }[]; value: T | null; onChange: (value: T) => void; floating?: boolean; compact?: boolean; fills?: boolean; plain?: boolean }) {
+  const glass = useGlass() !== "off" && !plain, floats = useFloating(floating), box = useRef<HTMLDivElement>(null), text = items.map((item) => `${item.title} ${item.count}`).join();
   // 放不下时先略去数量，仍放不下的才截短标题
   useLayoutEffect(() => {
     const node = box.current, around = node?.parentElement;
@@ -31,7 +31,7 @@ export function Segments<T extends string>({ label, items, value, onChange, floa
     return () => observer.disconnect();
   }, [text]);
   return (
-    <SegmentedControl<T> ref={box} className={join("ui-segments", floats && "ui-float", compact && "ui-compact", fills && "ui-fills")} data-glass-host={floats ? "" : undefined} aria-label={label} value={value} onValueChange={(next) => { if (next !== null && next !== value) onChange(next); }}>
+    <SegmentedControl<T> ref={box} className={join("ui-segments", floats && "ui-float", compact && "ui-compact", fills && "ui-fills", plain && "ui-plain")} data-glass-host={floats ? "" : undefined} aria-label={label} value={value} onValueChange={(next) => { if (next !== null && next !== value) onChange(next); }}>
       {floats && <Glass still />}
       {glass ? <GlassLens value={value} /> : <SegmentedControlIndicator className="ui-thumb ui-slides" />}
       {items.map((item) => (

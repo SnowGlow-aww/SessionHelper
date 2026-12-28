@@ -1,5 +1,7 @@
 // 按钮、卡片、标签与页面。版式与原版 Parts.swift 相同：玻璃只用于浮在内容之上的一层，卡片实底，圆角自外向内递减。
-import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, use, useCallback, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import NumberFlow from "@number-flow/react";
+import { toast, Toaster } from "sonner";
 import { useIcons } from "@/app/store";
 import { Glass } from "@/glass";
 import { t } from "@/i18n";
@@ -37,7 +39,7 @@ export function GlassButton({ icon, label, children, busy, disabled, onClick }: 
   );
 }
 
-/** 浅色底的胶囊；danger 为红字 */
+/** 浅色底的圆角矩形；danger 为红字 */
 export const Button = ({ small, danger, busy, children, ...rest }: Press & { small?: boolean; danger?: boolean }) =>
   <Plain className={join("ui-button", small && "ui-small", danger && "ui-danger")} busy={busy} {...rest}>{busy && <Spinner />}{children}</Plain>;
 
@@ -54,14 +56,25 @@ export const QuietButton = ({ label, busy, children, ...rest }: Press & { label:
 /** 实底的卡片 */
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => <div className={join("ui-card", className)}>{children}</div>;
 
-/** 合计一格：名称、数值与一行小字。help 为完整的说明，悬停时显示 */
-export const StatTile = ({ title, value, detail, warns, detailWarns, help }: { title: string; value: ReactNode; detail?: string; warns?: boolean; detailWarns?: boolean; help?: string }) => (
-  <div className="ui-card ui-tile" title={help}>
-    <div className="ui-tile-title">{title}</div>
-    <div className={join("ui-figure", warns && "ui-warns")}>{value}</div>
-    {detail && <div className={join("ui-tile-detail", detailWarns && "ui-warns")} title={help ? undefined : detail}>{detail}</div>}
-  </div>
-);
+/** 数值改变时各位数字滚动（@number-flow/react）。文字照原样显示：数字之前与之后的部分不动；没有数字的、不支持动画的环境中为普通文字 */
+export function Roll({ children: text }: { children: string }) {
+  const [, before, digits, after] = /^(\D*)([\d,]+(?:\.\d+)?)([^]*)$/.exec(text) ?? [], places = digits?.split(".")[1]?.length ?? 0;
+  if (digits === undefined || typeof Element.prototype.animate !== "function") return text;
+  return <NumberFlow value={Number(digits.replaceAll(",", ""))} locales="en-US" prefix={before} suffix={after} format={{ minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: digits.includes(",") }} transformTiming={{ duration: 420, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }} opacityTiming={{ duration: 200, easing: "ease-out" }} />;
+}
+
+/** 合计的一项：名称、数值与一行小字。几项并列于同一张卡片（Stats），不各占一张。share 为占全部的比例，在数值之下画一条；onPick 为可点选。help 为完整的说明，悬停时显示 */
+export function Stat({ title, value, unit, detail, warns, detailWarns, share, help, chosen, onPick }: { title: string; value: string | number; unit?: string; detail?: string; warns?: boolean; detailWarns?: boolean; share?: number; help?: string; chosen?: boolean; onPick?: () => void }) {
+  const body = <>
+    <span className="ui-stat-title">{title}</span>
+    <span className={join("ui-figure", warns && "ui-warns")}><Roll>{String(value)}</Roll>{unit && <small>{unit}</small>}</span>
+    {share !== undefined && <i className="ui-share" aria-hidden><b style={{ width: `max(4px, ${Math.min(Math.max(share, 0), 1) * 100}%)` }} /></i>}
+    {detail && <span className={join("ui-stat-detail", (detailWarns ?? warns) && "ui-warns")} title={help ? undefined : detail}>{detail}</span>}
+  </>;
+  return onPick ? <button type="button" className="ui-stat" title={help} aria-pressed={chosen} onClick={onPick}>{body}</button> : <div className="ui-stat" title={help} data-warns={warns || undefined}>{body}</div>;
+}
+
+export const Stats = ({ children, columns = 3 }: { children: ReactNode; columns?: number }) => <div className="ui-stats" style={{ "--columns": columns } as CSSProperties}>{children}</div>;
 
 /** 计数与短标签 */
 export const Badge = ({ children }: { children: ReactNode }) => <span className="ui-badge">{children}</span>;
@@ -70,20 +83,14 @@ export const Badge = ({ children }: { children: ReactNode }) => <span className=
 export const Chip = ({ checked, onChange, children, disabled }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode; disabled?: boolean }) =>
   <button type="button" className="ui-chip" aria-pressed={checked} disabled={disabled} onClick={() => onChange(!checked)}>{children}</button>;
 
-/** 运行、后台、等待、空闲的圆点；label 供读屏 */
+/** 运行、后台、等待、空闲的标记，label 供读屏。形状与颜色都不同，不只靠颜色区分：运行为实心圆，后台为粗圆环，等待为感叹号，空闲为细圆环 */
 export const StateDot = ({ state, label, size = 8 }: { state: "running" | "background" | "waiting" | "idle"; label: string; size?: number }) =>
-  <i className="ui-dot" role="img" aria-label={label} style={{ width: size, height: size, background: `var(--${state})` }} />;
+  <i className="ui-dot" role="img" aria-label={label} data-state={state} style={{ width: size, height: size, color: `var(--${state})` }} />;
 
-/** 浮在窗口下方的一句话。显示多久由使用者决定，见 useToast */
-export const Toast = ({ children }: { children: ReactNode }) => (
-  <div className="ui-toast" role="status"><div className="ui-float" data-glass-host="" data-glass-skip=""><Glass kind="pane" /><span>{children}</span></div></div>
-);
-
-/** 返回要放入界面的提示与显示它的函数，数秒后自行消失 */
+/** 返回要放入界面的提示区与显示提示的函数。显示的时长随字数，悬停时不消失，可向下划去（sonner） */
 export function useToast(): [ReactNode, (text: string | null) => void] {
-  const [text, setText] = useState<string | null>(null);
-  useEffect(() => { if (!text) return; const timer = setTimeout(() => setText(null), 2600 + text.length * 90); return () => clearTimeout(timer); }, [text]);
-  return [text ? <Toast key={text}>{text}</Toast> : null, setText];
+  const id = useId(), say = useCallback((text: string | null) => { if (text === null) toast.dismiss(id); else toast(text, { id, toasterId: id, duration: 2600 + text.length * 90 }); }, [id]);
+  return [<Toaster key="toaster" id={id} position="bottom-center" visibleToasts={1} offset={16} mobileOffset={16} containerAriaLabel={t("提示")} toastOptions={{ unstyled: true, className: "ui-toast" }} />, say];
 }
 
 // ───────────── 工具图标 ─────────────

@@ -59,13 +59,13 @@ export function Requests({ query, money }: { query: UsageQuery; money: Money }) 
     app: { width: 32, cell: (row) => <span title={row.appName} role="img" aria-label={row.appName}><ToolIcon app={row.app} /></span> },
     model: { width: 104, cell: (row) => <span className="u-strong" title={row.model}>{row.modelName}</span> },
     effort: { width: 48, cell: (row) => <span className="u-muted">{row.effort ?? "—"}</span> },
-    cost: { width: 62, cell: (row) => <span className="u-strong">{row.unpriced ? t("未定价") : write.full(row.costs.total, 4, money)}</span> },
-    input: { width: english ? 60 : 56, cell: (row) => number(row.fresh) }, output: { width: 46, cell: (row) => number(row.output) },
-    cacheRead: { width: english ? 64 : 56, cell: (row) => number(row.cacheRead) }, cacheWrite: { width: english ? 76 : 56, cell: (row) => number(row.cacheWrite) },
-    speed: { width: 72, cell: (row) => timing(row.timing, row.timing.speed, speed, " tok/s") },
-    firstToken: { width: english ? 48 : 44, cell: (row) => timing(row.timing, row.timing.firstToken, firstToken) },
-    duration: { width: 58, cell: (row) => (row.timing.duration === null ? "—" : seconds(row.timing.duration)) },
-    status: { width: 44, cell: (row) => <span className={row.status >= 200 && row.status < 300 ? "u-muted" : "u-bad"}>{row.status}</span> },
+    cost: { width: 62, number: true, cell: (row) => (row.unpriced ? t("未定价") : write.full(row.costs.total, 4, money)) },
+    input: { width: english ? 60 : 56, number: true, cell: (row) => number(row.fresh) }, output: { width: 46, number: true, cell: (row) => number(row.output) },
+    cacheRead: { width: english ? 64 : 56, number: true, cell: (row) => number(row.cacheRead) }, cacheWrite: { width: english ? 76 : 56, number: true, cell: (row) => number(row.cacheWrite) },
+    speed: { width: 72, number: true, cell: (row) => timing(row.timing, row.timing.speed, speed, " tok/s") },
+    firstToken: { width: english ? 48 : 44, number: true, cell: (row) => timing(row.timing, row.timing.firstToken, firstToken) },
+    duration: { width: 58, number: true, cell: (row) => (row.timing.duration === null ? "—" : seconds(row.timing.duration)) },
+    status: { width: 44, number: true, cell: (row) => <span className={row.status >= 200 && row.status < 300 ? "u-muted" : "u-bad"}>{row.status}</span> },
   };
   return (
     <>

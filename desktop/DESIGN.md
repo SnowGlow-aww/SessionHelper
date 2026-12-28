@@ -707,7 +707,7 @@ contract ──┬─ usage ─────┐
 - 输入：第 1.4、1.5、2.4、7 节；原版 `Parts`、`Theme`、`Views`、`Performance` 的视图。
 - 输出：
   - `glass/`：`look.ts`、`level.ts`（原样复制的源文件与摘要已在 `glass/kit/`）。
-  - `ui/`：`Card StatTile Segments GlassButton Button PrimaryButton QuietButton Switch Select Menu Popover HelpTip Dialog Chip Badge SearchField NumberField TextField Pager DataTable ToolIcon StateDot Page Toast`，每个都有玻璃与普通两种外观。
+  - `ui/`：`Card Stats Stat Roll Segments GlassButton Button PrimaryButton QuietButton Switch Select Menu Popover HelpTip Dialog Chip Badge SearchField NumberField TextField Pager DataTable ToolIcon StateDot Page Toast`，每个都有玻璃与普通两种外观。
   - `app/`：`FormView`（绘制清单，`slots` 由使用者传入）、把主题写入样式变量；状态与各 `use…` 已由 contract 写好，由本部分接手。
   - 面板的框架与会话、性能两页；用量页引用 `src/usage/PanelUsage.tsx`。
 - 验收：演示数据下的面板与原版截图并排比较，排版一致；玻璃三档各截一组；只用键盘可完成全部操作；会话 0、1、100 个，单会话 300 个代理，名称 200 字时不错位；面板隐藏后不再重绘。
@@ -740,11 +740,11 @@ Button({ small?, danger?, busy?, … })   PrimaryButton({ … })   QuietButton({
 Switch({ checked, onChange, label, disabled? })   Select<T extends string>({ label, value, options: Choice[], onChange, width?, disabled? })
 NumberField({ label, value, min, max, step, unit, zero?, onChange, disabled? })   SearchField({ prompt, value, onChange, onSubmit?, floating? })
 Popover({ trigger, label, look?, width?, children: ReactNode | ((close) => ReactNode) })   HelpTip({ title?, children })   Dialog({ open, onClose, title, children, actions, alert?, width?, tall? })
-Page({ title, bar?, tools?, children })   Card({ children })   StatTile({ title, value, detail?, warns?, detailWarns? })   Badge({ children })   Chip({ checked, onChange, children })
+Page({ title, bar?, tools?, children })   Card({ children })   Stats({ columns?, children })   Stat({ title, value, unit?, detail?, warns?, detailWarns?, share?, help?, chosen?, onPick? })   Roll({ children })   Badge({ children })   Chip({ checked, onChange, children })
 DataTable<R>({ columns: { id; title; width; help?; sorts?; cell: (row: R) => ReactNode }[], rows, rowKey, order, onOrder, isChild?, onOpen?, onDelete?, menu?, below? })
 Pager({ total, unit, page, size, sizes, onPage, onSize })   ToolIcon({ app, size })
 FormView({ section, slots?: Partial<Record<FormSlot, ReactNode>>, lead?, tail? })
-Menu({ trigger, label, items: MenuItem[] })   TextField({ … })   StateDot({ state, label })   Toast({ children })
+Menu({ trigger, label, items: MenuItem[] })   TextField({ … })   StateDot({ state, label })   useToast(): [提示区, 显示提示的函数]
 useApp() useSettings() useTheme() useIcons() useSessions() useUsageStatus() useNavigation() usePhone() useBackup() useCatalog()        // 面板另有 usePanel() usePerformance()
 useReport(query): { report, problem, loading }   useNow()   useClock(write: (now) => string)   useUi(): [UiState, (patch: UiPatch) => void]
 ```
@@ -779,7 +779,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 | `fill` | `text` 的 6%（浅）、10%（深） |
 | `hairline` | `text` 的 5%（浅）、8%（深） |
 
-另由页面设定：`--series-0…n`、`--corner`、`--card: var(--corner)`、`--inner: calc(var(--corner) * .55)`、`--pill`（圆角不小于 10 时为 999px，否则为其 0.7 倍）、`--scale`（正文字号 ÷ 13）、`--body --note --figure`。
+另由页面设定：`--series-0…n`、`--corner`、`--card: var(--corner)`、`--panel-card`（面板中的卡片，`corner` 的三分之二）、`--inner`（按钮、输入框、分段的槽与可点按的行，0.45 倍）、`--thumb-corner`（槽中浮起的一块，比 `--inner` 小 2）、`--tag`（计数与短标签，0.28 倍）、`--pill`（只用于浮在内容之上的玻璃控件；圆角不小于 10 时为 999px，否则为其 0.7 倍）、`--scale`（正文字号 ÷ 13）、`--body --note --figure`。
 
 字号按原版 `Layout.points`：11 及以下为 `note + n − 11`，12 为 `max(note, body − 1)`，13 及以上为 `body + n − 13`；写成 `--f8` 至 `--f20` 供各处使用。列宽与行高乘以 `--scale`。
 
@@ -787,14 +787,16 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 
 ### 7.2 排版要点
 
-- 主窗口：默认 1240×880，最小 900×560，均不超出屏幕。侧栏宽 `160 × scale`，四周留 10，圆角为 `corner + 4`；左上角一抹 16% 的强调色，半径 760，元素标 `data-ambient`。
-- 顶栏：标题 20 半粗，左 28 右 20，上下各 12；放不下时控件（`bar`）另起一行，`tools` 仍与标题同在一行。渐隐的位置由 `Page` 算成像素写入，不用 `calc()`：玻璃取图时认不出。
-- 设置页：最宽 `700 × scale`，节距 26，行内上下 9、左右 16，名称在左、控件在右；`note` 收进标题旁的问号，`pinned` 的直接显示。没有标题的节，说明写在卡片之下。
-- 面板：宽 `max(panel.width, ceil(340 × scale + 100))`，边距 12，卡片内再缩进 14；列表高不超过设置与屏幕，不小于 120。
-- 表格：表头 28，行 34，次级行 26，左右 18，列距 14；放不下时横向滚动。
+- 主窗口：默认 1240×880，最小 900×560，均不超出屏幕。侧栏宽 `160 × scale`，四周留 8，圆角为 `corner + 4`；底为单一的平色，元素标 `data-ambient`。
+- 间距取 4、8、12、16、24、32：组内小于组间。各页的标题与其下的卡片左对齐，左右各 24。
+- 顶栏：标题 20 半粗，左右各 24，上下各 12；放不下时控件（`bar`）另起一行，`tools` 仍与标题同在一行。渐隐的位置由 `Page` 算成像素写入，不用 `calc()`：玻璃取图时认不出。
+- 设置页：最宽 `760 × scale`，靠左，节距 24，行内上下 8、左右 16，名称在左、控件在右；次序以把手拖动（`@dnd-kit/react`），也可在把手上按上、下方向键；`note` 收进标题旁的问号，`pinned` 的直接显示。没有标题的节，说明写在卡片之下。
+- 面板：宽 `max(panel.width, ceil(340 × scale + 100))`，边距 12，卡片内再缩进 16；合计的几项并列于一张卡片，不各占一张；会话之下的各行以连线表明从属；列表高不超过设置与屏幕，不小于 120。
+- 表格：表头 28，行 34，次级行 26，左右与列距均为 16；文字左对齐，数值右对齐，只有名称与排序所依的一列加粗；放不下时横向滚动。
 
 ### 7.3 无障碍与边界
 
+- 状态的形状与颜色都不同，不只靠颜色区分。
 - 图标按钮都有名称；展开、排序、选中都有读屏状态；图表附同内容的隐藏表格。
 - 按下后随即停用的按钮（移到首位、翻到末页、开始等待）留住焦点，以 `aria-disabled` 表示，移开后才真正停用。
 - 设置写入失败的原因写在出错的一项之下，不写在页首：页面往往已经滚动。

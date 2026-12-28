@@ -6,7 +6,7 @@ import { call, type UsageRange, type UsageReport } from "@/api";
 import { start } from "@/app";
 import { instead, sent, seen } from "@/main/testing";
 import { UsagePage, type Filter } from ".";
-import { initial, RangeForm, readClock, weeks } from "./Range";
+import { initial, RangeForm, readClock } from "./Range";
 
 vi.mock("@/api", async (original) => (await import("@/main/testing")).watched(await original()));
 beforeAll(() => start());
@@ -104,9 +104,15 @@ it("起点取自正在显示的范围，“全部”取三个月前；默认截�
 
 it("时刻的写法不拘，认不出的不采用", () => {
   expect(["9:05", "0905", "9", " 23：59 ", "24:00", "9:60", "x", ""].map(readClock)).toEqual([[9, 5], [9, 5], [9, 0], [23, 59], null, null, null, null]);
-  // 2026 年 12 月 1 日是周二，中文自周一起
-  expect(weeks(at(12, 9)).slice(0, 2)).toEqual([at(11, 30), at(12, 1)]);
-  expect(weeks(at(12, 9))).toHaveLength(35);
+});
+
+it("日历中文自周一起，列出相邻月份的日期", () => {
+  fixed();
+  render(<Range />);
+  // 2026 年 12 月 1 日是周二
+  const days = screen.getAllByRole("gridcell").map((cell) => cell.querySelector("button")?.getAttribute("aria-label"));
+  expect(days.slice(0, 2)).toEqual(["11 月 30 日", "12 月 1 日"]);
+  expect(days).toHaveLength(35);
 });
 
 it("截至当前时间：只选开始，结束为空", async () => {
@@ -134,13 +140,19 @@ it("另定结束：结束须晚于开始，且不晚于现在；将来的日期�
   expect(applied).toHaveBeenCalledWith({ kind: "custom", from: at(12, 17), to: at(12, 20, 10, 30, 59) });
 });
 
-it("日历可用方向键操作，翻页键换月", async () => {
+it("日历可用方向键移动、回车选定，翻页键换月", async () => {
   fixed();
+  const user = userEvent.setup();
   render(<Range />);
-  const day = (name: string) => screen.getAllByRole("button", { name }).find((node) => node.dataset.day)!;
-  day("12 月 17 日").focus();
-  act(() => void fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" }));
-  expect(day("12 月 10 日").getAttribute("aria-pressed")).toBe("true");
-  act(() => void fireEvent.keyDown(day("12 月 10 日"), { key: "PageUp" }));
-  expect(day("11 月 10 日").getAttribute("aria-pressed")).toBe("true");
+  const day = (name: string) => within(screen.getByRole("grid")).getByRole("button", { name });
+  await user.click(day("12 月 17 日"));
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("12 月 10 日");
+  await user.keyboard("{PageUp}");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("11 月 10 日");
+  // 选定一天的回车不会同时提交整个表单
+  await user.keyboard("{Enter}");
+  expect(applied).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "确定" }));
+  expect(applied).toHaveBeenCalledWith({ kind: "custom", from: at(11, 10), to: null });
 });

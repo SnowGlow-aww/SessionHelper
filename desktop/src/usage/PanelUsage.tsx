@@ -6,8 +6,8 @@ import { t } from "@/i18n";
 import { money, tokens } from "@/lib/format";
 import { Glyph } from "@/main/glyphs";
 import { Notice } from "@/main/parts";
-import { Button, Card, Segments, StatTile, ToolIcon } from "@/ui";
-import { average, count, explain, figure, mainMetrics, metricTitle, unitTitle, value } from "./facts";
+import { Button, Card, Segments, Stat, Stats, ToolIcon } from "@/ui";
+import { average, count, explain, figure, metricTitle, unitTitle, value } from "./facts";
 import { Trend, useSeries } from "./Trend";
 import "./usage.css";
 
@@ -20,31 +20,31 @@ export function PanelUsage() {
   const { report, problem } = useReport({ range: ui.panelRange, app: null, session: null, metric, compact: true });
   const ranges = [{ value: "today", title: t("当天") }, { value: "week", title: t("7 天") }, { value: "month", title: t("30 天") }, { value: "all", title: t("全部") }] as const;
   const totals = report?.totals, empty = !totals?.requests, mixed = new Set(report?.models.map((model) => model.app)).size > 1;
-  const large = (name: UsageMetric) => { const [number, unit] = figure(totals!, name, m); return <>{number}{unit && <small className="u-unit">{unit}</small>}</>; };
+  // 点选一项即切换其下的走势图，与主窗口和手机页面相同
+  const stat = (name: UsageMetric, detail?: string) => { const [number, unit] = figure(totals!, name, m); return <Stat title={metricTitle(name)} value={number} unit={unit} detail={detail} help={explain(totals!, name, m)} chosen={metric === name} onPick={() => setUi({ panelMetric: name })} />; };
   const amounts = (used: number, cost: number) => <><span className="u-amount">{tokens(used)}</span><span className="u-amount u-cost">{money.full(cost, 2, m)}</span></>;
   const toggle = (id: string) => { const next = new Set(opened); if (!next.delete(id)) next.add(id); setOpened(next); };
   const unpriced = report?.unpriced ?? [];
   return (
     <div className="u-panel">
-      <Segments fills label={t("时间范围")} items={[...ranges]} value={ranges.some((range) => range.value === ui.panelRange.kind) ? ui.panelRange.kind : null} onChange={(kind) => setUi({ panelRange: { kind } as UsageRange })} />
       {status.problem && <Notice tone="warning">{status.problem}</Notice>}
       {!report || !totals ? <p className="u-empty">{problem?.message ?? t("正在读取…")}</p> : (
         <>
-          {/* 上排附一行小字，下排只有数值 */}
-          <div className="u-tiles">
-            <StatTile title="Tokens" value={value(totals, "tokens", m)} detail={empty ? undefined : t("输出 {0}", count(totals, report.parts.output))} help={explain(totals, "tokens", m)} />
-            <StatTile title={t("费用")} value={value(totals, "cost", m)} detail={empty ? undefined : t("每次 {0}", average(totals, m))} help={explain(totals, "cost", m)} />
-            <StatTile title={t("请求")} value={value(totals, "requests", m)} detail={empty ? undefined : t("每次 {0}", value(totals, "duration", m))} help={explain(totals, "requests", m)} />
-            <StatTile title={t("缓存命中率")} value={value(totals, "hitRate", m)} help={explain(totals, "hitRate", m)} />
-            <StatTile title="TPS" value={large("speed")} help={explain(totals, "speed", m)} />
-            <StatTile title="TTFT" value={large("firstToken")} help={explain(totals, "firstToken", m)} />
-          </div>
-          {!empty && (
-            <Card><div className="u-small">
-              <div className="u-heading"><span>{unitTitle(report.unit, report.bars.length)}</span><Segments compact label={t("走势图的指标")} items={mainMetrics.map((name) => ({ value: name, title: name === "hitRate" ? t("命中率") : metricTitle(name) }))} value={metric as (typeof mainMetrics)[number]} onChange={(panelMetric) => setUi({ panelMetric })} /></div>
-              <Trend report={report} money={m} chart={settings.trendChart} height={138} legend={false} />
-            </div></Card>
-          )}
+          <Card className="u-sums">
+            <Segments plain label={t("时间范围")} items={[...ranges]} value={ranges.some((range) => range.value === ui.panelRange.kind) ? ui.panelRange.kind : null} onChange={(kind) => setUi({ panelRange: { kind } as UsageRange })} />
+            <Stats>
+              {stat("tokens", empty ? undefined : t("输出 {0}", count(totals, report.parts.output)))}
+              {stat("cost", empty ? undefined : t("每次 {0}", average(totals, m)))}
+              {stat("requests", empty ? undefined : t("每次 {0}", value(totals, "duration", m)))}
+              {stat("hitRate")}{stat("speed")}{stat("firstToken")}
+            </Stats>
+            {!empty && (
+              <div className="u-small">
+                <div className="u-heading"><span>{metricTitle(metric)}<span className="u-gap" />{unitTitle(report.unit, report.bars.length)}</span></div>
+                <Trend report={report} money={m} chart={settings.trendChart} height={138} legend={false} />
+              </div>
+            )}
+          </Card>
           {unpriced.length > 0 && <div className="u-hint"><span title={unpriced.join(t("、"))}>{t("{0}尚无价格，费用未计入", unpriced.join(t("、")))}</span><Button small onClick={() => void call("main_open", { page: "pricing", session: null })}>{t("设定价格")}</Button></div>}
           <Card>
             {!report.models.length && <p className="u-empty">{status.firstScan ? t("正在首次扫描会话日志，可能需要一两分钟…") : t("所选范围内暂无用量")}</p>}

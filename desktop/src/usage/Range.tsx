@@ -1,11 +1,12 @@
 // 自定义起止时间：一个日历供两端共用，时刻另行填写；默认截至当前时间。
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DayPicker, type DayPickerProps } from "react-day-picker";
 import type { UsageRange } from "@/api";
 import { language, t } from "@/i18n";
 import { day as dayText, month as monthText } from "@/lib/format";
 import { Glyph } from "@/main/glyphs";
 import { Check, composing } from "@/main/parts";
-import { Button, PrimaryButton, QuietButton } from "@/ui";
+import { Button, PrimaryButton } from "@/ui";
 
 const two = (value: number) => String(value).padStart(2, "0");
 export const clock = (at: number) => { const date = new Date(at); return `${two(date.getHours())}:${two(date.getMinutes())}`; };
@@ -15,15 +16,7 @@ export function readClock(text: string): [number, number] | null {
   return found && hours < 24 && minutes < 60 ? [hours, minutes] : null;
 }
 const dayStart = (at: number) => new Date(at).setHours(0, 0, 0, 0);
-const shifted = (at: number, days: number) => { const date = new Date(at); date.setDate(date.getDate() + days); return date.getTime(); };
 const monthsOn = (at: number, months: number) => { const date = new Date(at), day = date.getDate(); date.setDate(1); date.setMonth(date.getMonth() + months); date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate())); return date.getTime(); };
-
-/** 一个月所在的各周，首日中文为周一、英文为周日 */
-export function weeks(at: number): number[] {
-  const first = new Date(at); first.setDate(1); first.setHours(0, 0, 0, 0);
-  const lead = (first.getDay() + (language() === "en" ? 0 : 6)) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, index) => shifted(first.getTime(), index - lead));
-}
 
 /** 起点为正在显示的范围；“全部”没有起点，取三个月前 */
 export function initial(range: UsageRange, shown: { start: number } | null, now: number): { from: number; to: number; live: boolean } {
@@ -40,17 +33,10 @@ export function RangeForm({ range, start, onApply, onClose }: { range: UsageRang
   const apply = () => { if (!wrong) { onApply({ kind: "custom", from, to: live ? null : to }); onClose(); } };
   // 回车时正在填写的时刻先写入，再执行
   useEffect(() => { if (asked) apply(); }, [asked]);
-  const keys = (event: KeyboardEvent) => {
-    const to = { ArrowLeft: shifted(chosen, -1), ArrowRight: shifted(chosen, 1), ArrowUp: shifted(chosen, -7), ArrowDown: shifted(chosen, 7), PageUp: monthsOn(chosen, -1), PageDown: monthsOn(chosen, 1) }[event.key];
-    if (to === undefined) return;
-    event.preventDefault(); const day = Math.min(to, last), grid = event.currentTarget; pick(day);
-    // 焦点随选中的一天移动；换月后那一天才出现
-    requestAnimationFrame(() => grid.querySelector<HTMLElement>(`[data-day="${dayStart(day)}"]`)?.focus());
-  };
   // 窗口较矮时日历可以滚动：下方还有内容的在边缘渐隐，本月中选中的一天总在可见处
   const calendar = useRef<HTMLDivElement>(null), fade = () => { const box = calendar.current; if (box) box.toggleAttribute("data-more", box.scrollTop + box.clientHeight < box.scrollHeight - 1); };
   useLayoutEffect(() => {
-    const picked = calendar.current?.querySelector("[data-day][aria-pressed=true]:not([data-out])");
+    const picked = calendar.current?.querySelector(".u-chosen:not(.u-out)");
     if (picked) picked.scrollIntoView({ block: "nearest" }); else calendar.current?.scrollTo?.(0, 0);
     fade();
     if (typeof ResizeObserver === "undefined" || !calendar.current) return;
@@ -68,20 +54,13 @@ export function RangeForm({ range, start, onApply, onClose }: { range: UsageRang
       </div>
     );
   };
-  const shown = new Date(month), days = weeks(month), entry = days.includes(chosen) ? chosen : days.find((day) => new Date(day).getMonth() === shown.getMonth()), names = language() === "en" ? ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] : ["一", "二", "三", "四", "五", "六", "日"]; // 不译
   return (
     <div className="u-range" onKeyDown={(event) => { if (event.key === "Enter" && !composing(event) && !(event.target as HTMLElement).closest("button")) { event.preventDefault(); ask(asked + 1); } }}>
       {field("from", t("开始"))}
       {field("to", t("结束"))}
-      <div className="u-month"><QuietButton label={t("上个月")} onClick={() => setMonth(monthsOn(month, -1))}><Glyph name="left" /></QuietButton><strong aria-live="polite">{t("{0} 年 {1} 月", shown.getFullYear(), monthText(shown.getMonth() + 1))}</strong><QuietButton label={t("下个月")} disabled={shown.getFullYear() * 12 + shown.getMonth() >= new Date(now).getFullYear() * 12 + new Date(now).getMonth()} onClick={() => setMonth(monthsOn(month, 1))}><Glyph name="right" /></QuietButton></div>
-      <div className="u-calendar" ref={calendar} onScroll={fade}>
-        <div className="u-days" role="group" aria-label={side === "from" ? t("开始") : t("结束")} onKeyDown={keys}>
-          {names.map((name) => <small key={name} aria-hidden="true">{name}</small>)}
-          {days.map((day) => (
-            <button key={day} type="button" data-day={day} disabled={day > last} tabIndex={day === entry ? 0 : -1} aria-pressed={day === chosen} aria-label={dayText(day)} aria-current={day === last ? "date" : undefined}
-              data-out={new Date(day).getMonth() !== shown.getMonth() || undefined} data-within={(day >= dayStart(from) && day <= dayStart(end)) || undefined} data-first={day === dayStart(from) || undefined} data-last={day === dayStart(end) || undefined} data-edge={day === dayStart(from) || day === dayStart(end) || undefined} onClick={() => pick(day)}>{new Date(day).getDate()}</button>
-          ))}
-        </div>
+      <div className="u-calendar" ref={calendar} onScroll={fade} role="group" aria-label={side === "from" ? t("开始") : t("结束")}>
+        <DayPicker {...looks()} mode="single" required month={new Date(month)} onMonthChange={(date) => setMonth(date.getTime())} endMonth={new Date(now)} today={new Date(now)} disabled={{ after: new Date(last) }}
+          selected={new Date(chosen)} onSelect={(date) => pick(date.getTime())} modifiers={{ within: wrong ? [] : { from: new Date(dayStart(from)), to: new Date(dayStart(end)) }, first: new Date(dayStart(from)), last: new Date(dayStart(end)) }} />
       </div>
       <div className="u-live"><Check checked={live} onChange={(on) => { setValue({ ...value, live: on }); setSide(on ? "from" : "to"); setMonth(on ? from : to); }}>{t("截至当前时间")}</Check></div>
       {wrong && <p role="alert">{t("结束时间须晚于开始时间")}</p>}
@@ -89,6 +68,19 @@ export function RangeForm({ range, start, onApply, onClose }: { range: UsageRang
     </div>
   );
 }
+
+/** 日历的文字与样式。各日期的读法、键盘操作与换月由组件负责；首日中文为周一、英文为周日 */
+const looks = (): Partial<DayPickerProps> => {
+  const english = language() === "en", names = english ? ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] : ["日", "一", "二", "三", "四", "五", "六"], title = (date: Date) => t("{0} 年 {1} 月", date.getFullYear(), monthText(date.getMonth() + 1)); // 不译
+  return {
+    weekStartsOn: english ? 0 : 1, showOutsideDays: true, navLayout: "around",
+    formatters: { formatCaption: title, formatWeekdayName: (date) => names[date.getDay()]! },
+    labels: { labelDayButton: (date) => dayText(date.getTime()), labelGrid: title, labelPrevious: () => t("上个月"), labelNext: () => t("下个月"), labelWeekday: (date) => names[date.getDay()]! },
+    classNames: { month: "u-month", month_caption: "u-caption", button_previous: "ui-quiet", button_next: "ui-quiet", month_grid: "u-days", day_button: "u-day", outside: "u-out", selected: "u-chosen", today: "u-today", disabled: "u-off" },
+    modifiersClassNames: { within: "u-within", first: "u-first", last: "u-last" },
+    components: { Chevron: ({ orientation }) => <Glyph name={orientation === "left" ? "left" : "right"} /> },
+  };
+};
 
 function Clock({ label, at, disabled, onChange }: { label: string; at: number; disabled: boolean; onChange: (hours: number, minutes: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
