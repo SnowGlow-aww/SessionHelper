@@ -18,13 +18,11 @@ struct Tones: Equatable {
     var card: RoundedRectangle { Self.rounded(corner) }
     /// 面板中的卡片：面板自身的圆角较小，且四周只留 12 点
     var panelCard: RoundedRectangle { Self.rounded(corner * 2 / 3) }
-    /// 内容中的按钮、输入框、分段选择的槽、可点按的行
+    /// 内容中的按钮、输入框、可点按的行
     var inner: RoundedRectangle { Self.rounded(corner * 0.45) }
-    /// 槽中浮起的一块，四周留 2 点
-    var thumb: RoundedRectangle { Self.rounded(max(0, corner * 0.45 - 2)) }
     /// 计数与短标签
     var tag: RoundedRectangle { Self.rounded(corner * 0.28) }
-    /// 只用于浮在内容之上的玻璃控件：与系统的工具栏一致，为胶囊形
+    /// 胶囊形，只用于两处：浮在内容之上的玻璃控件，与系统的工具栏一致；分段选择的槽与其中滑动的一块
     var pill: RoundedRectangle { Self.rounded(corner >= 10 ? 999 : corner * 0.7) }
 
     private static func rounded(_ radius: CGFloat) -> RoundedRectangle { .init(cornerRadius: radius.rounded(), style: .continuous) }

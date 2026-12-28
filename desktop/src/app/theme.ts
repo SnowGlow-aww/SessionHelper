@@ -9,8 +9,8 @@ const watchers = new Set<() => void>();
 /** 以默认的层级表示：11 为说明，13 为正文，更大的为标题。与原版 Layout.points 相同 */
 export const points = ({ body, note }: Fonts, size: number) => (size <= 11 ? note + size - 11 : size < 13 ? Math.max(note, body - 1) : body + size - 13);
 
-/** 圆角自外向内递减，内层约为外层的圆角减去其间的距离，弧线因此同心；与原版 Tones 相同。依次为面板中的卡片，按钮、输入框与分段的槽，槽中浮起的一块，短标签。--pill（胶囊形）只用于浮在内容之上的玻璃控件 */
-const layers = (corner: number) => Object.fromEntries(Object.entries({ "--panel-card": corner * 2 / 3, "--inner": corner * 0.45, "--thumb-corner": Math.max(0, corner * 0.45 - 2), "--tag": corner * 0.28 }).map(([name, radius]) => [name, `${Math.round(radius)}px`]));
+/** 圆角自外向内递减，内层约为外层的圆角减去其间的距离，弧线因此同心；与原版 Tones 相同。依次为面板中的卡片，按钮、输入框与可点按的行，短标签。--pill（胶囊形）只用于浮在内容之上的玻璃控件，以及分段选择的槽与其中滑动的一块 */
+const layers = (corner: number) => Object.fromEntries(Object.entries({ "--panel-card": corner * 2 / 3, "--inner": corner * 0.45, "--tag": corner * 0.28 }).map(([name, radius]) => [name, `${Math.round(radius)}px`]));
 
 export function variables(theme: ThemeState, side: Side): Record<string, string> {
   const { fonts, corner } = theme, all: Record<string, string> = {};

@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 各页共用的部件。版式的层次参考 cc-switch（MIT）：标题、筛选、概览、明细自上而下，名称在左、控件在右，解释收进问号。
-// 外观为液态玻璃：玻璃只用于浮在内容之上的一层（侧栏、顶栏与面板的底），卡片与表格不用。胶囊形只属于这一层，内容中的按钮与标签为圆角矩形。
+// 外观为液态玻璃：玻璃只用于浮在内容之上的一层（侧栏、顶栏与面板的底），卡片与表格不用。胶囊形只属于这一层与分段选择，内容中的按钮与标签为圆角矩形。
 // 间距取 4、8、12、16、24、32、48：组内小于组间。
 
 // MARK: 玻璃与卡片
@@ -188,7 +188,7 @@ struct HelpTip<Content: View>: View {
 
 // MARK: 选择
 
-/// 分段选择：浅槽与其中浮起的一块，切换时滑动。
+/// 分段选择：胶囊形的浅槽与其中浮起的一块，切换时滑动。
 struct Segments<Value: Hashable>: View {
     struct Item {
         var value: Value
@@ -248,8 +248,8 @@ struct Segments<Value: Hashable>: View {
         .slide(selection, among: items.map(\.value), in: space) {
             switch look {
             case .floating: tones.pill.fill(tones.fill)
-            case .plain: tones.inner.fill(tones.fill)
-            case .raised: tones.thumb.fill(tones.raised).shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+            case .plain: tones.pill.fill(tones.fill)
+            case .raised: tones.pill.fill(tones.raised).shadow(color: .black.opacity(0.08), radius: 2, y: 1)
             }
         }
         .padding(look == .plain ? 0 : 2)
@@ -257,7 +257,7 @@ struct Segments<Value: Hashable>: View {
             switch look {
             case .floating: row.glass(tones.pill, tones)
             case .plain: row
-            case .raised: row.background(tones.inner.fill(tones.fill))
+            case .raised: row.background(tones.pill.fill(tones.fill))
             }
         }
             .fixedSize(horizontal: !fills, vertical: true)

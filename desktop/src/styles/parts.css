@@ -14,7 +14,7 @@
 /* ───── 按钮 ───── */
 
 .ui-glass-button, .ui-button, .ui-primary, .ui-quiet, .ui-chip { display: inline-flex; align-items: center; justify-content: center; gap: 0.42em; flex: none; white-space: nowrap; border-radius: var(--inner); font-size: var(--f12); font-weight: var(--medium); position: relative; transition: background-color 0.15s, opacity 0.15s; }
-/* 胶囊形只属于浮在内容之上的玻璃 */
+/* 胶囊形只属于浮在内容之上的玻璃与分段选择 */
 .ui-glass-button { border-radius: var(--pill); height: round(28px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); }
 .ui-glass-button.ui-round { width: round(28px * var(--scale), 1px); padding: 0; }
 .ui-glass-button:is(:disabled, [aria-disabled="true"]) { opacity: 0.5; }
@@ -72,19 +72,19 @@ button.ui-stat[aria-pressed="true"] { background: var(--selection); }
 
 /* ───── 分段选择 ───── */
 
-.ui-segments { display: inline-flex; flex: none; padding: 2px; border-radius: var(--inner); font-size: var(--f12); position: relative; isolation: isolate; max-width: 100%; }
+.ui-segments { display: inline-flex; flex: none; padding: 2px; border-radius: var(--pill); font-size: var(--f12); position: relative; isolation: isolate; max-width: 100%; }
 .ui-segments:not(.ui-float) { background: var(--fill); }
-.ui-segments.ui-float { padding: 1px; border-radius: var(--pill); }
+.ui-segments.ui-float { padding: 1px; }
 /* 卡片之内的次一级选择：没有槽 */
-.ui-segments.ui-plain { padding: 0; background: none; --thumb-corner: var(--inner); }
+.ui-segments.ui-plain { padding: 0; background: none; }
 .ui-plain .ui-thumb { background: var(--fill); box-shadow: none; }
 :root[data-theme="dark"] .ui-plain .ui-thumb { background: var(--fill); }
 .ui-segments.ui-fills { display: flex; }
 .ui-segments.ui-compact { font-size: var(--f11); }
-.ui-segment { position: relative; flex: none; height: round(24px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); border-radius: var(--thumb-corner); color: var(--secondary); font-weight: var(--medium); white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.ui-segment { position: relative; flex: none; height: round(24px * var(--scale), 1px); padding: 0 round(12px * var(--scale), 1px); border-radius: var(--pill); color: var(--secondary); font-weight: var(--medium); white-space: nowrap; min-width: 0; display: flex; align-items: center; justify-content: center; }
 .ui-compact .ui-segment { height: round(20px * var(--scale), 1px); padding: 0 round(10px * var(--scale), 1px); }
 .ui-segment.ui-icon-only { padding: 0 round(8px * var(--scale), 1px); }
-.ui-float .ui-segment { height: round(24px * var(--scale), 1px); margin: 1px 0; border-radius: var(--pill); }
+.ui-float .ui-segment { height: round(24px * var(--scale), 1px); margin: 1px 0; }
 .ui-fills .ui-segment { flex: 1 1 0; }
 .ui-segment:hover { color: var(--text); }
 .ui-segment[data-checked] { color: var(--text); font-weight: 600; }
@@ -98,8 +98,7 @@ button.ui-stat[aria-pressed="true"] { background: var(--selection); }
 .ui-steady::after { content: attr(data-text); height: 0; visibility: hidden; font-weight: 600; overflow: hidden; }
 
 /* 选中的一块。在浅槽中浮起，在玻璃之上为浅底，不以玻璃叠玻璃。颜色须不透明：玻璃滑动时取用它 */
-.ui-thumb { position: absolute; inset: 0; border-radius: var(--thumb-corner); background: var(--thumb); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-.ui-float .ui-thumb { border-radius: var(--pill); }
+.ui-thumb { position: absolute; inset: 0; border-radius: var(--pill); background: var(--thumb); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 :root[data-theme="dark"] .ui-thumb { background: color-mix(in srgb, var(--text) 26%, var(--under)); box-shadow: none; }
 .ui-float .ui-thumb { background: color-mix(in srgb, var(--text) 11%, var(--surface)); box-shadow: none; }
 :root[data-theme="dark"] .ui-float .ui-thumb { background: color-mix(in srgb, var(--text) 18%, var(--surface)); }

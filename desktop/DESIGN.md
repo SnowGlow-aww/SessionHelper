@@ -779,7 +779,7 @@ useReport(query): { report, problem, loading }   useNow()   useClock(write: (now
 | `fill` | `text` 的 6%（浅）、10%（深） |
 | `hairline` | `text` 的 5%（浅）、8%（深） |
 
-另由页面设定：`--series-0…n`、`--corner`、`--card: var(--corner)`、`--panel-card`（面板中的卡片，`corner` 的三分之二）、`--inner`（按钮、输入框、分段的槽与可点按的行，0.45 倍）、`--thumb-corner`（槽中浮起的一块，比 `--inner` 小 2）、`--tag`（计数与短标签，0.28 倍）、`--pill`（只用于浮在内容之上的玻璃控件；圆角不小于 10 时为 999px，否则为其 0.7 倍）、`--scale`（正文字号 ÷ 13）、`--body --note --figure`。
+另由页面设定：`--series-0…n`、`--corner`、`--card: var(--corner)`、`--panel-card`（面板中的卡片，`corner` 的三分之二）、`--inner`（按钮、输入框与可点按的行，0.45 倍）、`--tag`（计数与短标签，0.28 倍）、`--pill`（只用于浮在内容之上的玻璃控件，以及分段选择的槽与其中滑动的一块；圆角不小于 10 时为 999px，否则为其 0.7 倍）、`--scale`（正文字号 ÷ 13）、`--body --note --figure`。
 
 字号按原版 `Layout.points`：11 及以下为 `note + n − 11`，12 为 `max(note, body − 1)`，13 及以上为 `body + n − 13`；写成 `--f8` 至 `--f20` 供各处使用。列宽与行高乘以 `--scale`。
 

@@ -1,5 +1,5 @@
 /* 手机页面的样式。颜色取自 /theme.css（与 Mac 上的主题一致）与接口给出的模型颜色，其余由 color-mix 派生。
-   工具类页面：参数全部列出，靠分组、对齐与两级文字颜色保持整齐。底色为单一的平色，卡片不用渐变与立体效果；玻璃与胶囊形只用于悬浮的控件，内容中的按钮为圆角矩形。
+   工具类页面：参数全部列出，靠分组、对齐与两级文字颜色保持整齐。底色为单一的平色，卡片不用渐变与立体效果；玻璃只用于悬浮的控件；胶囊形只用于悬浮的控件与分段选择，其余按钮为圆角矩形。
    间距取 4、8、12、16、24、32：组内小于组间。圆角自外向内递减，内层约为外层减去其间的距离。 */
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -214,7 +214,7 @@ small, .facts, .crew, .note, table { font-size: var(--small); color: var(--secon
 .themes [aria-pressed=true] { color: var(--text); } .themes [aria-pressed=true] .thumb { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.500px var(--accent-text); }
 
 .field.icon { justify-content: flex-start; } .preview { display: flex; }
-.three { display: flex; gap: 8px; } .three button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; line-height: 1.2; text-wrap: balance; text-align: center; font-size: var(--small); border-radius: var(--control); color: var(--secondary); }
+.three { display: flex; gap: 8px; } .three button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; line-height: 1.2; text-wrap: balance; text-align: center; font-size: var(--small); border-radius: 99px; color: var(--secondary); }
 .three [aria-pressed=true] { background: var(--wash); color: var(--text); }
 
 /* 悬浮的控件 */
