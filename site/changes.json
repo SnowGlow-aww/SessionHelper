@@ -1,5 +1,19 @@
 {
   "mac": {
+    "1.1.4": {
+      "zh-Hans": [
+        "界面重新排版：同类的合计并入一张卡片，等待处理的会话以底色标出，会话之下的代理以连线表明从属。",
+        "表格中的数值右对齐；运行、后台、等待与空闲的标记形状各不相同，不再只以颜色区分。",
+        "面板的用量页中，点按各项数值即可切换走势图。",
+        "手机页面的参数与名称对齐；在平板与电脑上分为两栏。"
+      ],
+      "en": [
+        "Refreshed layout: related totals share one card, sessions that need attention are highlighted, and lines show which agents belong to a session.",
+        "Numbers in tables are right-aligned, and running, background, waiting, and idle each have their own marker shape instead of relying on color alone.",
+        "On the panel’s Usage page, click any figure to switch the chart.",
+        "On the phone page, details line up with session names, and tablets and computers show two columns."
+      ]
+    },
     "1.1.3": {
       "zh-Hans": [
         "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。",
@@ -54,6 +68,24 @@
     }
   },
   "desktop": {
+    "0.2.4": {
+      "zh-Hans": [
+        "界面重新排版：同类的合计并入一张卡片，等待处理的会话以底色标出，会话之下的代理以连线表明从属。",
+        "表格中的数值右对齐；运行、后台、等待与空闲的标记形状各不相同，不再只以颜色区分。",
+        "面板的用量页中，点按各项数值即可切换走势图。",
+        "托盘与面板中各项的次序改为拖动调整，也可用上、下方向键。",
+        "自定义时间范围改用新的日历。",
+        "手机页面的参数与名称对齐；在平板与电脑上分为两栏。"
+      ],
+      "en": [
+        "Refreshed layout: related totals share one card, sessions that need attention are highlighted, and lines show which agents belong to a session.",
+        "Numbers in tables are right-aligned, and running, background, waiting, and idle each have their own marker shape instead of relying on color alone.",
+        "On the panel’s Usage page, click any figure to switch the chart.",
+        "Drag items to reorder them in Tray and Panel settings, or use the Up and Down Arrow keys.",
+        "Custom time ranges have a new calendar.",
+        "On the phone page, details line up with session names, and tablets and computers show two columns."
+      ]
+    },
     "0.2.3": {
       "zh-Hans": [
         "更新服务器过慢或无法下载时，同时从 GitHub 下载安装包，先完成的为准，核对方式不变。",
