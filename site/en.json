@@ -157,6 +157,7 @@
     ]
   ],
   "storyLabel": "Demonstration: on a computer with 24 GB of memory, a node process started by one session leaks and is then paused automatically",
+  "sample": "Sessions and usage in the pictures on this page are sample data.",
   "storyNote": "This demonstration uses the same detection rules as the app. By default the app only alerts you and never acts on a process; automatic pausing is turned on in Settings.",
   "limit": "24 GB installed",
   "system": "System and other apps",

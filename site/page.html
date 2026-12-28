@@ -26,6 +26,7 @@ document.documentElement.dataset.theme = (() => { try { return localStorage.getI
 <p class="act"><a class="pill big" id="hero-get" href="#get">{download}</a><a class="link" href="{repo}">{source}</a></p>
 <p class="small">{free}</p>
 <div class="scene">{shotHero}</div>
+<p class="small sample">{sample}</p>
 </header>
 
 <section class="story" id="performance" aria-label="{storyLabel}">
@@ -48,7 +49,7 @@ document.documentElement.dataset.theme = (() => { try { return localStorage.getI
 <ul class="facts">{facts}</ul>
 <div class="grid">
 <div class="tile soft half"><p class="say"><b>{treeTitle}</b> {treeLead}</p><ul class="tree">{tree}</ul></div>
-<div class="tile sky half crop"><p class="say"><b>{loadTitle}</b> {load}</p>{shotPerformance}</div>
+<div class="tile soft half crop load"><p class="say"><b>{loadTitle}</b> {load}</p>{shotPerformance}</div>
 </div>
 </section>
 
@@ -63,11 +64,11 @@ document.documentElement.dataset.theme = (() => { try { return localStorage.getI
 <div class="tile tall crop"><p class="say"><b>{sessionsTitle}</b> {sessions}</p>{shotSessions}</div>
 <div class="side">
 <div class="tile"><p class="say"><b>{toolsTitle}</b> {tools}</p><ul class="tools seven">{toolsLive}</ul></div>
-<div class="tile rose"><p class="say"><b>{alertTitle}</b> {alert}</p><div class="stack">{alerts}</div></div>
+<div class="tile tinted alerts"><p class="say"><b>{alertTitle}</b> {alert}</p><div class="stack">{alerts}</div></div>
 </div>
 <div class="tile full usage"><div><p class="say"><b>{usageTitle}</b> {usage}</p><p class="small">{usageNote}</p></div>{shotUsage}<div class="every"><h3>{usageTools}</h3><ul class="tools">{toolsAll}</ul></div></div>
-<div class="tile half mint crop phone"><p class="say"><b>{phoneTitle}</b> {phone}</p><div class="device">{shotPhone}</div></div>
-<div class="tile half dark read"><p class="say"><b>{privacyTitle}</b> {privacy}</p><p class="act"><a class="link" href="{repo}">{source}</a></p></div>
+<div class="tile full phone"><p class="say"><b>{phoneTitle}</b> {phone}</p><div class="device">{shotPhone}</div></div>
+<div class="tile full dark read"><p class="say"><b>{privacyTitle}</b> {privacy}</p><p class="act"><a class="link" href="{repo}">{source}</a></p></div>
 </div>
 </section>
 

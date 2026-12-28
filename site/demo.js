@@ -106,9 +106,7 @@ if (typeof document !== "undefined") {
     const tip = past.at(-1), edgeOf = (count) => past.map((row) => `${x(row[0]).toFixed(1)} ${y(row.slice(1, count + 1).reduce((sum, value) => sum + value, 0)).toFixed(1)}`);
     const levels = [past.map((row) => `${x(row[0]).toFixed(1)} ${height}`), edgeOf(1), edgeOf(2), edgeOf(3)];
     const layer = (name, at) => svg("path", { class: `layer ${name}`, d: `M${levels[at].join("L")}L${[...levels[at - 1]].reverse().join("L")}Z` });
-    const gradient = svg("linearGradient", { id: "hot", x1: 0, y1: 0, x2: 0, y2: 1 });
-    gradient.append(svg("stop", { offset: 0, "stop-color": "#ff5fae", "stop-opacity": 0.85 }), svg("stop", { offset: 1, "stop-color": "#a32a6b", "stop-opacity": 0.55 }));
-    const parts = [gradient, layer("system", 1), layer("others", 2), layer("node", 3), svg("path", { class: "limit", d: `M0 ${y(TOTAL)}H${width}` }), svg("text", { class: "limit-text", x: width - 20, y: y(TOTAL) - 10, "text-anchor": "end" }, text.limit)];
+    const parts = [layer("system", 1), layer("others", 2), layer("node", 3), svg("path", { class: "limit", d: `M0 ${y(TOTAL)}H${width}` }), svg("text", { class: "limit-text", x: width - 20, y: y(TOTAL) - 10, "text-anchor": "end" }, text.limit)];
     const hot = levels[3].filter((_, at) => past[at][3] > 0.02), margin = Math.max(20, width * 0.03);
     if (hot.length > 1) parts.push(svg("path", { class: "edge", d: `M${hot.join("L")}` }));
     parts.push(svg("text", { x: margin, y: y(4.5) }, text.system), svg("text", { x: margin, y: y(tip[1] + tip[2] / 2) + 5 }, text.others));
