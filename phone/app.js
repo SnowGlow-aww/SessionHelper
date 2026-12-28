@@ -81,6 +81,9 @@ let dark = 0;
 const lookUp = () => { dark = getComputedStyle(document.documentElement).getPropertyValue("--dark").trim() === "1" ? 1 : 0; };
 const tone = (color) => (Array.isArray(color) && color[dark]) || "var(--accent)";
 const dot = (color) => h("i", { class: "dot", vars: { "--c": tone(color) } });
+/// 等待处理与空闲的标记，与运行中的转圈形状不同，不只靠颜色区分
+const halt = () => s("svg", { class: "halt", viewBox: "0 0 16 16", "aria-hidden": "true" }, s("circle", { cx: 8, cy: 8, r: 7 }), s("path", { d: "M8 4.500v4M8 11.300v.01" }));
+const rest = () => h("i", { class: "dot rest" });
 const spinner = () => h("span", { class: "spin", "aria-hidden": "true" }, s("svg", { viewBox: "0 0 18 18", fill: "none", "stroke-width": 2.4, "stroke-linecap": "round", "aria-hidden": "true" }, s("circle", { cx: 9, cy: 9, r: 7 }), s("path", { d: "M9 2a7 7 0 0 1 6.060 10.500" })));
 const num = (...text) => h("span", { class: "num" }, text);
 const track = (level, alarm) => h("span", { class: `track ${alarm ? "alarm" : ""}`, "aria-hidden": "true" }, h("i", { vars: { "--level": Math.min(1, Math.max(0, level || 0)).toFixed(3) } }));
@@ -167,6 +170,8 @@ function row(kind, id, lead, name, right, inside, more, under) {
     button({ "data-key": id, "aria-expanded": String(open), on: { click: () => fold(id) } }, h("span", { class: "main" }, lead, h("span", { class: "name" }, name), glyph("fold"), right && h("span", { class: "right" }, right)), under),
     open && h("div", { class: "fold", "data-fold": id }, inside()));
 }
+/// 宽屏（平板与电脑）上分为左右两栏；手机上各组依次排列。wide 与样式表中的宽度一致
+const wide = matchMedia("(min-width: 800px)"), columns = (...sides) => sides.map((list, i) => h("div", { class: "column", "data-id": `column/${i}` }, list));
 const paper = (id, ...children) => h("section", { class: "paper", "data-id": id }, children);
 /// 带标题的一组：标题在卡片之外，右侧为数量或单位
 const group = (id, title, count, ...children) => h("section", { class: "part", "data-id": id }, h("h2", null, h("span", null, title), count != null && h("span", { class: "num" }, count)), h("div", { class: `paper ${id}` }, children));
@@ -200,7 +205,7 @@ let mixed = false;
 function session(x) {
   const id = `s/${x.id}`, waits = x.state === "waiting", busy = !waits && x.state !== "idle", nothing = !x.agents.length && !x.cloud.length && !x.workflows.some((w) => w.agents.length);
   const under = [facts(x.model, x.effort, x.ultracode && "Ultracode", x.state === "background" && !x.commands && T(x.label), x.commands > 0 && T("后台命令 {n} 个", { n: x.commands }), x.cloud.length > 0 && T("云端 {n} 个", { n: x.cloud.length }), waits && clock(x.since, "已等待 {time}")), crew(tally(x.agents)), x.workflows.map(progress)];
-  const lead = [busy ? spinner() : waits && h("i", { class: "dot now" }), mixed && mark(x)], right = waits ? T(x.reason || x.label) : clock(x.since) || T(x.label), look = `item ${busy || waits ? "led" : ""} ${state.flash?.id === x.id ? "flash" : ""}`;
+  const lead = [busy ? spinner() : waits ? halt() : rest(), mixed && mark(x)], right = waits ? T(x.reason || x.label) : clock(x.since) || T(x.label), look = `item led ${mixed ? "marked" : ""} ${state.flash?.id === x.id ? "flash" : ""}`;
   if (nothing) return h("div", { class: look, "data-id": id, "data-session": x.id }, h("div", { class: "line" }, h("span", { class: "main" }, lead, h("span", { class: "name" }, x.name), h("span", { class: "right" }, right)), under));
   return row(look, id, lead, x.name, right, () => [crowd(id, x.agents), x.workflows.map((w) => workflow(w, x.workflows.length > 1 || x.agents.length > 0)), x.cloud.map(cloud)], { "data-session": x.id }, under);
 }
@@ -214,9 +219,9 @@ function sessions(d) {
   mixed = new Set(d.sessions.map((x) => x.tool)).size > 1;
   return {
     title: T("会话"),
-    body: d.sessions.length ? [waiting.length > 0 && group("waiting", T("等你处理"), waiting.length, waiting.map(session)), active.length > 0 && group("active", T("运行中"), active.length, active.map(session)),
-      d.uses.length > 0 && group("agents", d.workflows > 0 ? T("代理（{n} 个 workflow）", { n: d.workflows }) : T("代理"), d.agents, d.uses.map((u) => h("div", { class: "item", "data-id": `${u.model}/${u.effort}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(u.color), h("span", { class: "name" }, u.model, " ", h("small", null, u.effort)), h("span", { class: "right num" }, u.count)))))),
-      idle.length > 0 && group("idle", T("空闲"), idle.length, (many ? idle.slice(0, 9) : idle).map(session), many && row("item", "idle", null, T("其余 {n} 个", { n: idle.length - 9 }), null, () => idle.slice(9).map(session)))] : blank(T("没有打开的会话")),
+    body: d.sessions.length ? columns([waiting.length > 0 && group("waiting", T("等你处理"), waiting.length, waiting.map(session)), active.length > 0 && group("active", T("运行中"), active.length, active.map(session))],
+      [d.uses.length > 0 && group("agents", d.workflows > 0 ? T("代理（{n} 个 workflow）", { n: d.workflows }) : T("代理"), d.agents, d.uses.map((u) => h("div", { class: "item", "data-id": `${u.model}/${u.effort}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(u.color), h("span", { class: "name" }, u.model, " ", h("small", null, u.effort)), h("span", { class: "right num" }, u.count)))))),
+      idle.length > 0 && group("idle", T("空闲"), idle.length, (many ? idle.slice(0, 9) : idle).map(session), many && row("item", "idle", null, T("其余 {n} 个", { n: idle.length - 9 }), null, () => idle.slice(9).map(session)))]) : blank(T("没有打开的会话")),
   };
 }
 
@@ -228,14 +233,16 @@ function performance_(d) {
   const meter = (id, name, more, value, part, warn) => h("div", { class: `meter ${warn ? "alarm" : ""}`, "data-id": id }, h("div", { class: "main" }, h("span", { class: "name" }, name, " ", h("small", { class: "num" }, more)), h("b", { class: "num" }, value)), track(part, warn));
   return {
     title: T("性能"),
-    body: [
-      paper("machine", meter("cpu", "CPU", T("{n} 核", { n: d.cores }), d.total.cpu, share.cpu), meter("pressure", T(level === "critical" ? "内存即将用尽" : alarm ? "内存压力偏高" : "内存压力"), T("交换 {size}", { size: d.swap }), `${d.pressure.percent}%`, d.pressure.percent / 100, alarm),
+    // 手机上干预记录排在各会话之后，见样式表
+    body: columns([
+      h("h2", { "data-id": "machine/title" }, T("整机")), paper("machine", meter("cpu", "CPU", T("{n} 核", { n: d.cores }), d.total.cpu, share.cpu), meter("pressure", T(level === "critical" ? "内存即将用尽" : alarm ? "内存压力偏高" : "内存压力"), T("交换 {size}", { size: d.swap }), `${d.pressure.percent}%`, d.pressure.percent / 100, alarm),
         meter("gpu", "GPU", null, d.total.gpu, share.gpu), meter("memory", T("会话内存"), T("本机 {size}", { size: d.installed }), d.total.memory, share.memory)),
       d.paused.length > 0 && group("paused", T("已暂停"), d.paused.length, d.paused.map((p) => h("div", { class: "item", "data-id": `paused/${p.at}/${p.name}` }, h("div", { class: "line" }, h("span", { class: "main" }, h("span", { class: "name" }, p.name), h("span", { class: "right num" }, p.memory)), facts(p.session, moment(p.at), p.reason))))),
+      d.history.length > 0 && group("history", T("干预记录"), null, d.history.map((e) => { const [what, ...where] = e.title.split(" · "); return h("div", { class: "item", "data-id": `history/${e.at}/${e.title}` }, h("div", { class: "line" }, h("span", { class: "main" }, h("span", { class: "name" }, what), h("span", { class: "right num" }, moment(e.at))), facts(where.join(" "), e.reason))); })),
+    ], [
       rows.length ? h("section", { class: "part", "data-id": "rows" }, h("h2", null, h("span", null, T("各会话")), h("span", { class: "cells" }, h("span", null, "CPU"), h("span", null, "GPU"), h("span", null, T("内存")))),
         h("div", { class: "paper rows" }, rows.map((r) => row("item", `p/${r.id}`, null, r.name, cells(r), () => r.processes.map((p) => h("div", { class: "leaf", "data-id": `p/${r.id}/${p.pid}` }, h("div", { class: "main" }, h("span", { class: "name" }, p.name, " ", h("small", { class: "num" }, p.pid)), h("span", { class: "right" }, cells(p, p.paused))))))))) : blank(T("没有会话占用资源")),
-      d.history.length > 0 && group("history", T("干预记录"), null, d.history.map((e) => { const [what, ...where] = e.title.split(" · "); return h("div", { class: "item", "data-id": `history/${e.at}/${e.title}` }, h("div", { class: "line" }, h("span", { class: "main" }, h("span", { class: "name" }, what), h("span", { class: "right num" }, moment(e.at))), facts(where.join(" "), e.reason))); })),
-    ],
+    ]),
   };
 }
 
@@ -307,7 +314,7 @@ function timeline() {
 
 function chart(d) {
   // 与屏幕上的宽度一致，文字不会被拉伸
-  const u = parseFloat(getComputedStyle(document.body).fontSize) / 17, W = Math.max(200, screen.body.clientWidth - 32), ticks = d.ticks, floor = ticks[0].value, last = d.bars.length - 1;
+  const u = parseFloat(getComputedStyle(document.body).fontSize) / 17, W = Math.max(200, (wide.matches ? (screen.body.clientWidth - 24) / 2 : screen.body.clientWidth) - 32), ticks = d.ticks, floor = ticks[0].value, last = d.bars.length - 1;
   // 自零起算的不标刻度，只看高低，以最高的一根为顶；点按即有确切的数。不自零起算的须标明上下限
   const cut = floor !== 0, peak = cut && ticks.length > 1 ? ticks[ticks.length - 1].value : Math.max(...d.bars.map((b) => (d.layered ? b.values.reduce((n, v) => n + v, 0) : Math.max(0, ...b.values)))) || floor + 1, foot = 28 * u, top = cut ? 24 * u : 0, H = 150 + foot + top;
   const y = (v) => top + (H - foot - top) * (1 - (v - floor) / (peak - floor || 1)), step = W / Math.max(1, d.bars.length), width = Math.max(1.5, Math.min(30, step * 0.62)), gap = width > 16 ? 2 : width > 5 ? 1 : 0.6;
@@ -360,11 +367,11 @@ function usage(d, stale) {
   const money = (x) => h("span", { class: "money num" }, h("span", null, x.share), h("span", null, x.cost));
   return {
     title: T("用量"), side, stale,
-    body: [paper("trend", h("div", { class: "metrics", role: "group", "aria-label": T("走势图的指标") }, metrics.map((_, i) => tile(i))), chart(d), d.parts && h("dl", { class: "parts num" }, d.parts.map(([title, value]) => h("div", null, h("dt", null, title), h("dd", null, value))))),
-      h("section", { class: "part", "data-id": "models" }, h("h2", null, h("span", null, T("模型")), h("span", { class: "money" }, h("span", null, T("占比")), h("span", null, T("费用")))), h("div", { class: "paper models" }, h("div", { class: "figures head", "aria-hidden": "true" }, ["Tokens", T("请求数"), T("命中率"), "TPS", "TTFT"].map((x) => h("span", null, x))),
+    body: columns([h("h2", { "data-id": "trend/title" }, T("概览")), paper("trend", h("div", { class: "metrics", role: "group", "aria-label": T("走势图的指标") }, metrics.map((_, i) => tile(i))), chart(d), d.parts && h("dl", { class: "parts num" }, d.parts.map(([title, value]) => h("div", null, h("dt", null, title), h("dd", null, value)))))],
+      [h("section", { class: "part", "data-id": "models" }, h("h2", null, h("span", null, T("模型")), h("span", { class: "money" }, h("span", null, T("占比")), h("span", null, T("费用")))), h("div", { class: "paper models" }, h("div", { class: "figures head", "aria-hidden": "true" }, ["Tokens", T("请求数"), T("命中率"), "TPS", "TTFT"].map((x) => h("span", null, x))),
         ranked(d.models).map((m) => { const efforts = m.efforts.filter((e) => e.known !== false), one = efforts.length === 1 && m.efforts.length === 1 && T(efforts[0].name), title = [m.name, one && " ", one && h("small", null, one)];
           return m.efforts.length > 1 ? row("item", `m/${m.id}`, dot(m.color), title, money(m), () => ranked(m.efforts).map((e) => h("div", { class: "leaf", "data-id": e.name }, h("div", { class: "main" }, h("span", { class: "name" }, T(e.name)), h("span", { class: "right" }, money(e))), figures(e))), null, figures(m))
-            : h("div", { class: "item", "data-id": `m/${m.id}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(m.color), h("span", { class: "name" }, title), h("span", { class: "right" }, money(m))), figures(m))); })))],
+            : h("div", { class: "item", "data-id": `m/${m.id}` }, h("div", { class: "line" }, h("span", { class: "main" }, dot(m.color), h("span", { class: "name" }, title), h("span", { class: "right" }, money(m))), figures(m))); })))]),
   };
 }
 
@@ -546,12 +553,14 @@ const entry = (id, icon, title, right) => button({ class: "entry", "data-id": id
 const parts = [["appearance", "menuBar", "panel", "sessions", "alerts"], []];
 function directory(d) {
   const of = (x) => { const i = parts.findIndex((p) => p.includes(x.id)); return i < 0 ? parts.length - 1 : i; };
-  return { title: T("设置"), body: [
-    d && locked(d),
+  const group = (i) => d && paper(`part/${i}`, d.sections.filter((x) => of(x) === i).map((x) => entry(x.id, x.id, T(x.title))));
+  return { title: T("设置"), body: [d && locked(d), columns([
     paper("push", entry("push", "phone", T("通知"), pushWords[state.push] && T(pushWords[state.push]))),
-    d ? parts.map((_, i) => paper(`part/${i}`, d.sections.filter((x) => of(x) === i).map((x) => entry(x.id, x.id, T(x.title))))) : reading(),
+    group(0) || reading(),
+  ], [
+    group(1),
     paper("leave", button({ class: "entry", "data-key": "leave", on: { click: leave } }, glyph("leave"), h("span", { class: "name" }, T("退出登录")))),
-  ] };
+  ])] };
 }
 
 /// 通知：授权必须在点按时直接询问
