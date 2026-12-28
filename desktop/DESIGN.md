@@ -582,7 +582,7 @@ TypeScript（`vitest`，jsdom）：设置清单每一种 `kind` 的绘制与写�
 
 ### 5.3 截图
 
-`sessions-helper --shot <文件夹> [--scenes desktop/scripts/scenes.json]`：以演示数据依次打开各场景，等到 `app_ready` 且相邻两次截取的结果相同，存为 PNG，全部完成即退出；任何一个场景失败时返回非零。没有写明清单时用编入的一份。演示模式不读写数据目录、不扫描、不监听端口、不发通知，窗口不取得焦点，网页引擎的数据放在临时文件夹。
+`sessions-helper --shot <文件夹> [--scenes desktop/scripts/scenes.json]`：以演示数据依次打开各场景，等到 `app_ready` 且相邻两次截取的结果相同（容许肉眼看不出的差别：没有显卡时，文字的边缘每次重绘都略有不同），存为 PNG，全部完成即退出；任何一个场景失败时返回非零。没有写明清单时用编入的一份。演示模式不读写数据目录、不扫描、不监听端口、不发通知，窗口不取得焦点，网页引擎的数据放在临时文件夹。
 
 - 由网页引擎自己截取：Windows 用 `ICoreWebView2::CapturePreview`（`scale` 大于 1 时改用开发者协议的 `Page.captureScreenshot`，以更高的像素密度重新绘制），Linux 用 `webkit_web_view_get_snapshot`。结果与窗口是否被遮挡无关，但窗口须显示，否则引擎不绘制。在 macOS 上不截图、不显示窗口，改为写出页面的文字，供核对场景与流程。
 - 清单中每个场景写明 `page`（主窗口）或 `panel`（面板）之一，另可写 `language`、`set`（任意设置，“节.键”）、`ui`（界面记住的选择）、`size`、`scale`（画面的倍数，只在 Windows 上有效）。写错的键即报错，不会拍下与名称不符的画面。没有写明明暗的一律为浅色。

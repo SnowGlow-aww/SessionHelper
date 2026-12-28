@@ -20,6 +20,9 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 const SCENES: &str = include_str!("../../../scripts/scenes.json");
 /// 页面载入与停止变化的时限
 const PATIENCE: Duration = Duration::from_secs(60);
+/// 视为相同的两次画面之间，一个像素的各通道最多相差多少（满值 255），以及每多少个像素中最多有一个不同
+const SLIGHT: u8 = 16;
+const RARE: usize = 50;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -168,13 +171,13 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
     }
 
     // 等到相邻两次的结果相同：数据、字体与动画都已就位
-    let (began, mut last) = (Instant::now(), None);
+    let (began, mut last) = (Instant::now(), None::<Vec<u8>>);
     loop {
         // 没有显卡的机器上，玻璃首次绘制须先准备着色器，其间的画面也是静止的
         let first = if cfg!(target_os = "linux") { 1800 } else { 400 };
         tokio::time::sleep(Duration::from_millis(if last.is_none() { first } else { 150 })).await;
         let image = capture(&window, scene.scale).await?;
-        if last.as_ref() == Some(&image) {
+        if last.as_ref().is_some_and(|last| same(last, &image)) {
             let path = folder.join(format!("{}.{EXTENSION}", scene.name));
             std::fs::write(&path, image).map_err(|error| error.to_string())?;
             return Ok(path);
@@ -184,6 +187,28 @@ async fn one(app: &App, handle: &AppHandle, folder: &Path, scene: &Scene, plain:
         }
         last = Some(image);
     }
+}
+
+/// 两次的画面是否相同。没有显卡的机器上，每次重绘时文字的边缘会有肉眼看不出的差别，来回变化而永不停止，因此容许少数像素略有不同；
+/// 数据、版面与动画的变化或者差别明显，或者涉及大片的像素，都不在此列
+fn same(before: &[u8], after: &[u8]) -> bool {
+    if before == after {
+        return true;
+    }
+    let (Ok(before), Ok(after)) = (image::load_from_memory(before), image::load_from_memory(after)) else { return false };
+    let (before, after) = (before.into_rgb8(), after.into_rgb8());
+    if before.dimensions() != after.dimensions() {
+        return false;
+    }
+    let mut different = 0;
+    for (a, b) in before.pixels().zip(after.pixels()) {
+        let gap = a.0.iter().zip(b.0).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0);
+        if gap > SLIGHT {
+            return false;
+        }
+        different += usize::from(gap > 0);
+    }
+    different * RARE <= before.pixels().len()
 }
 
 /// 界面的各项选择回到默认，前面的场景所选的不会留下
@@ -397,6 +422,28 @@ mod tests {
         assert_eq!(scenes.iter().filter(standard).filter_map(|scene| scene.page).collect::<BTreeSet<_>>().len(), 12);
         assert_eq!(scenes.iter().filter(standard).filter_map(|scene| scene.panel).collect::<BTreeSet<_>>().len(), 3);
         assert!(scenes.iter().any(|scene| scene.language == Language::English));
+    }
+
+    /// 文字边缘的细微差别视为相同；明显的变化、大片的渐变、大小的改变都不是
+    #[test]
+    fn only_slight_differences_are_ignored() {
+        let picture = |width: u32, change: &dyn Fn(u32, u32) -> u8| {
+            let image = image::RgbImage::from_fn(width, 100, |x, y| image::Rgb([200 - change(x, y), 200, 200]));
+            let mut file = std::io::Cursor::new(vec![]);
+            image.write_to(&mut file, image::ImageFormat::Png).unwrap();
+            file.into_inner()
+        };
+        let still = picture(100, &|_, _| 0);
+        assert!(same(&still, &still));
+        // 一万个像素中至多两百个
+        assert!(same(&still, &picture(100, &|_, y| if y < 2 { SLIGHT } else { 0 })));
+        assert!(!same(&still, &picture(100, &|x, y| if y < 2 || (x, y) == (0, 2) { SLIGHT } else { 0 })));
+        assert!(!same(&still, &picture(100, &|x, y| if (x, y) == (5, 5) { SLIGHT + 1 } else { 0 })));
+        // 渐显的最后几帧：每个像素只差一点，但涉及整个画面
+        assert!(!same(&still, &picture(100, &|_, _| 1)));
+        assert!(!same(&still, &picture(101, &|_, _| 0)));
+        // 不是图片的（macOS 上为文字）须逐字节相同
+        assert!(same(b"text", b"text") && !same(b"text", b"texts"));
     }
 
     #[test]
