@@ -58,7 +58,7 @@ struct UsageWindowView: View {
     var body: some View {
         Page(title: MainPage.usage.title) { bar } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(tones.waiting) }
                     if let totals = model.detailTotals {
                         overview(totals)
@@ -67,7 +67,7 @@ struct UsageWindowView: View {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 120)
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 20)
+                .padding(.horizontal, Layout.page).padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -150,16 +150,16 @@ struct UsageWindowView: View {
                 Text(store.syncing && store.lastSync == nil ? L("正在首次扫描会话日志，可能需要一两分钟…") : L("所选范围内暂无用量"))
                     .foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 90)
             } else {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("\(model.metric.title) · \(model.unit)").fontWeight(.medium)
+                        Text("\(model.metric.title)\(Layout.gap)\(model.unit)")
                         Spacer()
                         if chosen == nil, model.metric.isAdditive, let comparison { Text(comparison).monospacedDigit() }
                     }
                     .font(Layout.font(11)).foregroundStyle(.muted)
                     UsageTrend(bars: model.bars, groups: model.groups, metric: model.metric, money: store.settings.money, style: store.settings.trendChart, height: 206)
                 }
-                .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 16)
+                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 16)
             }
         }
         .card(tones)
@@ -194,7 +194,7 @@ struct UsageWindowView: View {
                     SearchField(prompt: L("搜索会话"), text: $search, width: 170)
                 } else if listing == .requests { RequestColumnsMenu() }
             }
-            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 6)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 8)
             if listing == .requests {
                 RequestsTable(model: model)
             } else {

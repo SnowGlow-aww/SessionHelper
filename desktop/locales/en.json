@@ -129,7 +129,6 @@
  "二维码已失效，请在 {0} 上重新添加": "The code has expired. Add the phone again on {0}.",
  "二维码绘制失败": "Couldn’t draw the QR codes",
  "云端": "Cloud",
- "云端 · {0}": "Cloud · {0}",
  "云端会话": "Cloud session",
  "人民币": "Chinese Yuan",
  "仅在内存吃紧或超过上限时干预": "Act only when memory is low or over the combined limit",

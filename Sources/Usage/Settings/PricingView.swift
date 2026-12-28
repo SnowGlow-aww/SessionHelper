@@ -60,7 +60,7 @@ struct PricingView: View {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 90)
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 20)
+                .padding(.horizontal, Layout.page).padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -94,7 +94,7 @@ struct PricingView: View {
     }
 
     private var columns: [DataColumn<ModelPricing>] {
-        func price(_ id: String, _ title: String, _ path: KeyPath<ModelPricing, String>) -> DataColumn<ModelPricing> { .init(id, title, width: 72, sorts: true) { UnitPrice($0[keyPath: path]) } }
+        func price(_ id: String, _ title: String, _ path: KeyPath<ModelPricing, String>) -> DataColumn<ModelPricing> { .init(id, title, width: 72, sorts: true, number: true) { UnitPrice($0[keyPath: path]) } }
         return [
             .init("name", L("模型"), width: 170, sorts: true) { Text($0.displayName.isEmpty ? $0.modelId : $0.displayName).fontWeight(.medium).truncationMode(.middle) },
             .init("id", L("模型 ID"), width: 190, sorts: true) { Text($0.modelId).font(.system(size: Layout.points(11), design: .monospaced)).foregroundStyle(.muted).truncationMode(.middle).help($0.modelId) },
@@ -201,7 +201,7 @@ private struct CatalogPanel: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 36)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 14)
+        .padding(16)
         .card(tones)
         .sheet(isPresented: $choosing) {
             if let config = model.catalog?.config { CatalogSelectionView(model: model, config: config) }

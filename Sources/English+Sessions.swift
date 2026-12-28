@@ -68,7 +68,6 @@ extension English {
         "受限 {0}": "{0} limited",
         "{0} 个代理因请求出错停下，多为达到用量上限，恢复后会重试": "{0} {0|agent|agents} stopped after a request error, usually because a usage limit was reached. {0|It|They} will retry once requests go through again.",
         "云端": "Cloud",
-        "云端 · {0}": "Cloud · {0}",
         "在云端运行": "Cloud session",
         "在云端运行，{0}": "Cloud session: {0}",
         "点按可在浏览器中打开": "Click to open in your browser",

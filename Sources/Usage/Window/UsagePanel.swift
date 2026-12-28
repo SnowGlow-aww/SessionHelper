@@ -7,6 +7,7 @@ struct UsagePanelTab: View {
     @StateObject private var model: UsageModel
     @State private var expanded: Set<String> = []
     private let openPricing: () -> Void
+    @Namespace private var space
     @Environment(\.tones) private var tones
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -23,13 +24,16 @@ struct UsagePanelTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Segments(label: L("时间范围"), items: Self.ranges.map { .init(value: $0, title: [L("当天"), L("7 天"), L("30 天"), L("全部")][Self.ranges.firstIndex(of: $0)!]) }, selection: $model.range, fills: true)
             if let problem = store.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(2).padding(.horizontal, 4)
             }
             if let totals = model.totals {
-                tiles(UsageFacts(totals: totals, timing: model.timing("total"), money: store.settings.money))
-                if totals.requests > 0 { trend }
+                VStack(spacing: 0) {
+                    ranges.padding(.horizontal, 4).padding(.top, 8).padding(.bottom, 4)
+                    metrics(UsageFacts(totals: totals, timing: model.timing("total"), money: store.settings.money)).padding(4)
+                    if totals.requests > 0 { trend }
+                }
+                .card(tones, translucent: true)
                 if !unpriced.isEmpty {
                     HStack(spacing: 8) {
                         Text(L("\(unpriced.joined(separator: L("、")))尚无价格，费用未计入")).font(Layout.font(12)).foregroundStyle(tones.waiting).lineLimit(1).truncationMode(.middle)
@@ -40,7 +44,7 @@ struct UsagePanelTab: View {
                 }
                 list
             } else {
-                Text(model.problem ?? L("正在读取…")).foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 60)
+                Text(model.problem ?? L("正在读取…")).foregroundStyle(.muted).frame(maxWidth: .infinity).padding(.vertical, 60).card(tones, translucent: true)
             }
         }
         .onAppear { if panel.visible || store.client?.backend is DemoBackend { model.reload() } }
@@ -48,35 +52,42 @@ struct UsagePanelTab: View {
         .onChange(of: store.revision) { if panel.visible { model.reload() } }
     }
 
-    /// 上排附一行小字，下排只有数值。
-    private func tiles(_ facts: UsageFacts) -> some View {
+    private var ranges: some View {
+        Segments(label: L("时间范围"), items: Self.ranges.map { .init(value: $0, title: [L("当天"), L("7 天"), L("30 天"), L("全部")][Self.ranges.firstIndex(of: $0)!]) }, selection: $model.range, look: .plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 六项指标，点选其一即切换其下的走势图，与主窗口和手机页面相同。上排附一行小字，下排只有数值。
+    private func metrics(_ facts: UsageFacts) -> some View {
         let totals = facts.totals, empty = totals.requests == 0
-        return VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                StatTile(title: "Tokens", value: facts.value(.tokens), detail: empty ? nil : L("输出 \(facts.tokens(totals.output))")).help(facts.explain(.tokens))
-                StatTile(title: L("费用"), value: facts.value(.cost), detail: empty ? nil : L("每次 \(facts.average)")).help(facts.explain(.cost))
-                StatTile(title: L("请求"), value: facts.value(.requests), detail: empty ? nil : L("每次 \(facts.value(.duration))")).help(facts.explain(.requests))
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                cell(.tokens, facts, empty ? nil : L("输出 \(facts.tokens(totals.output))"))
+                cell(.cost, facts, empty ? nil : L("每次 \(facts.average)"))
+                cell(.requests, facts, empty ? nil : L("每次 \(facts.value(.duration))"))
             }
-            HStack(spacing: 8) {
-                StatTile(title: L("缓存命中率"), value: facts.value(.hitRate)).help(facts.explain(.hitRate))
-                StatTile(title: "TPS", value: facts.figure(.speed, AnyShapeStyle(tones.text))).help(facts.explain(.speed))
-                StatTile(title: "TTFT", value: facts.figure(.firstToken, AnyShapeStyle(tones.text))).help(facts.explain(.firstToken))
-            }
+            HStack(spacing: 0) { cell(.hitRate, facts); cell(.speed, facts); cell(.firstToken, facts) }
         }
+        .slide(model.metric, among: Self.metrics, in: space) { tones.inner.fill(tones.selection) }
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain).accessibilityLabel(L("走势图的指标"))
+    }
+
+    private func cell(_ item: UsageMetric, _ facts: UsageFacts, _ detail: String? = nil) -> some View {
+        Button { model.metric = item } label: {
+            Stat(title: item.title, value: facts.figure(item, AnyShapeStyle(tones.text)), detail: detail).padding(12).slideAnchor(item, in: space).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(facts.explain(item))
+        .accessibilityAddTraits(model.metric == item ? .isSelected : [])
     }
 
     private var trend: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(model.unit).font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1)
-                Spacer(minLength: 0)
-                Segments(label: L("走势图的指标"), items: Self.metrics.map { .init(value: $0, title: $0 == .hitRate ? L("命中率") : $0.title) }, selection: $model.metric, compact: true)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(model.metric.title)\(Layout.gap)\(model.unit)").font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1)
             UsageTrend(bars: model.bars, groups: model.groups, metric: model.metric, money: store.settings.money, style: store.settings.trendChart, height: 138, showsLegend: false)
         }
-        .padding(.leading, Layout.inset).padding(.trailing, 12).padding(.top, 11).padding(.bottom, 12)
-        .card(tones, translucent: true)
+        .padding(.horizontal, Layout.inset).padding(.top, 8).padding(.bottom, 12)
     }
 
     /// 有用量而没有价格的模型
@@ -92,8 +103,8 @@ struct UsagePanelTab: View {
                 let several = group.efforts.count > 1, open = expanded.contains(group.id)
                 if index > 0 { Rule().padding(.horizontal, Layout.inset) }
                 Button { if several { withAnimation(still ? nil : .easeOut(duration: 0.16)) { if expanded.remove(group.id) == nil { expanded.insert(group.id) } } } } label: {
-                    HStack(spacing: 7) {
-                        Circle().fill(tones.series(model.color(of: group.model))).frame(width: 9, height: 9)
+                    HStack(spacing: 8) {
+                        Circle().fill(tones.series(model.color(of: group.model))).frame(width: 8, height: 8)
                         if mixed { ToolIcon(app: group.app, size: 16).foregroundStyle(tones.text) }
                         Text(ModelName.display(group.model)).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                         if several {
@@ -102,23 +113,23 @@ struct UsagePanelTab: View {
                         Spacer(minLength: 8)
                         amounts(group.tokens, group.cost)
                     }
-                    .padding(.horizontal, Layout.inset).frame(height: Layout.size(30)).contentShape(Rectangle())
+                    .padding(.horizontal, Layout.inset).frame(height: Layout.size(32)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(several ? open ? L("已展开") : L("已收起") : "")
                 if several, open {
                     VStack(spacing: 0) {
                         ForEach(group.efforts) { item in
-                            HStack(spacing: 7) {
+                            HStack(spacing: 8) {
                                 Text(item.effort ?? L("未记录 effort"))
                                 Spacer(minLength: 8)
                                 amounts(item.tokens, item.cost)
                             }
-                            .foregroundStyle(.muted).padding(.leading, Layout.inset + 16 + (mixed ? 23 : 0)).padding(.trailing, Layout.inset).frame(height: Layout.size(24))
+                            .foregroundStyle(.muted).padding(.leading, Layout.inset + 16 + (mixed ? 24 : 0)).padding(.trailing, Layout.inset).frame(height: Layout.size(24))
                             .accessibilityElement(children: .combine)
                         }
                     }
-                    .padding(.bottom, 5)
+                    .padding(.bottom, 4)
                 }
             }
         }
@@ -147,7 +158,7 @@ struct TodayUsage: View {
     var body: some View {
         Group {
             if !store.settings.todayItems.isEmpty, let summary {
-                Text(L("今日  \(store.settings.todayItems.map { text($0, summary) }.joined(separator: "  ·  "))")).font(Layout.font(12)).monospacedDigit().foregroundStyle(.muted).lineLimit(1)
+                Text(L("今日  \(store.settings.todayItems.map { text($0, summary) }.joined(separator: Layout.gap))")).font(Layout.font(12)).monospacedDigit().foregroundStyle(.muted).lineLimit(1)
             } else {
                 Color.clear.frame(width: 0, height: 0)
             }

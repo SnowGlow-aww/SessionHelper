@@ -20,7 +20,7 @@ struct UsageMetrics: View {
         let columns = narrow ? 3 : 6, facts = UsageFacts(totals: totals, timing: timing, money: money)
         VStack(spacing: 0) {
             ForEach(Array(stride(from: 0, to: Self.main.count, by: columns)), id: \.self) { start in
-                if start > 0 { Rule().padding(.horizontal, 18) }
+                if start > 0 { Rule().padding(.horizontal, 16) }
                 HStack(spacing: 0) { ForEach(Self.main[start..<min(start + columns, Self.main.count)], id: \.self) { cell($0, facts) } }
             }
             if showsMore {
@@ -29,7 +29,7 @@ struct UsageMetrics: View {
                              (.duration, L("单次耗时"), facts.value(.duration), facts.explain(.duration)), (nil, L("每次费用"), facts.average, L("平均每次请求的费用"))]
                 VStack(spacing: 0) {
                     ForEach(Array(stride(from: 0, to: parts.count, by: columns)), id: \.self) { start in
-                        Rule().padding(.horizontal, 18)
+                        Rule().padding(.horizontal, 16)
                         HStack(spacing: 0) {
                             ForEach(start..<min(start + columns, parts.count), id: \.self) { index in
                                 let (item, title, value, help) = parts[index]
@@ -40,9 +40,9 @@ struct UsageMetrics: View {
                 }
                 .transition(.opacity)
             }
-            Rule().padding(.horizontal, 18)
+            Rule().padding(.horizontal, 16)
         }
-        .slide(metric, among: Self.main + (showsMore ? [.duration] : []), in: space) { Marker(inset: 18) }
+        .slide(metric, among: Self.main + (showsMore ? [.duration] : []), in: space) { Marker(inset: 16) }
         // 展开按钮压在分隔线正中
         .overlay(alignment: .bottom) {
             Button { toggle() } label: {
@@ -65,14 +65,14 @@ struct UsageMetrics: View {
     private func cell(_ item: UsageMetric, _ facts: UsageFacts) -> some View {
         let chosen = metric == item
         return Button { metric = item } label: {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(Layout.font(11)).foregroundStyle(chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted))
                 facts.figure(item, chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).font(Layout.figure(3)).monospacedDigit().minimumScaleFactor(0.6)
             }
             .lineLimit(1)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 18).padding(.trailing, 8).padding(.top, 14).padding(.bottom, 18)
+            .padding(.leading, 16).padding(.trailing, 8).padding(.top, 16).padding(.bottom, 20)
             .slideAnchor(item, in: space)
             .contentShape(Rectangle())
         }
@@ -90,7 +90,7 @@ struct UsageMetrics: View {
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 18).padding(.trailing, 8).padding(.top, 11).padding(.bottom, 14)
+        .padding(.leading, 16).padding(.trailing, 8).padding(.top, 12).padding(.bottom, 16)
         .help(help)
         if let item {
             Button { metric = item } label: { label.slideAnchor(item, in: space).contentShape(Rectangle()) }.buttonStyle(.plain)
@@ -338,7 +338,7 @@ private struct TrendHover: View {
         .font(Layout.font(11)).monospacedDigit().lineLimit(1)
         .padding(.horizontal, 13).padding(.vertical, 11)
         .frame(width: Self.tip)
-        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tones.surface).shadow(color: .black.opacity(0.22), radius: 8, y: 2) }
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tones.surface).shadow(color: .black.opacity(0.12), radius: 12, y: 4) }
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tones.line) }
     }
 

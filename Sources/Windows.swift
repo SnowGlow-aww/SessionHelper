@@ -111,10 +111,6 @@ struct MainWindow: View {
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
         }
         .onChange(of: navigation.request) { usage.selection = navigation.session }
-        .background {
-            // 左上角一抹极淡的主题色，使玻璃有所映照
-            RadialGradient(colors: [tones.accent.opacity(0.16), tones.accent.opacity(0)], center: .topLeading, startRadius: 0, endRadius: 760)
-        }
         .ignoresSafeArea()
     }
 
@@ -149,29 +145,29 @@ private struct Sidebar: View {
                 Text("Sessions Helper").font(Layout.font(13, .semibold)).lineLimit(1)
             }
             // 窗口的关闭等按钮在其上方
-            .padding(.leading, 8).padding(.top, 48).padding(.bottom, 14)
+            .padding(.leading, 12).padding(.top, 48).padding(.bottom, 12)
             // 窗口较矮或字号较大时可滚动
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(MainPage.tools) { row($0) }
-                    Text(L("设置")).font(Layout.font(11)).foregroundStyle(.muted).padding(.leading, 10).padding(.top, 20).padding(.bottom, 5)
+                    Text(L("设置")).font(Layout.font(11)).foregroundStyle(.muted).padding(.leading, 12).padding(.top, 24).padding(.bottom, 4)
                     ForEach(MainPage.settings) { row($0) }
                 }
                 .slide(page, among: MainPage.allCases, in: space) { tones.inner.fill(tones.selection) }
             }
             .scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                Text(L("版本 \(version)")).font(Layout.font(11)).foregroundStyle(.faint).padding(.leading, 10)
+                Text(L("版本 \(version)")).font(Layout.font(11)).foregroundStyle(.muted).padding(.leading, 12)
             }
         }
-        .padding(.horizontal, 10).padding(.bottom, 14)
+        .padding(.horizontal, 8).padding(.bottom, 16)
         // 英文以“Performance & Actions”为准，其中的边距不随字号变化
         .frame(width: Language.current == .chinese ? Layout.size(160) : 66 + Layout.size(154))
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
         .glass(RoundedRectangle(cornerRadius: tones.corner + 4, style: .continuous), tones)
-        .padding(.leading, 10).padding(.vertical, 10)
+        .padding(.leading, 8).padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("导航"))
     }
@@ -179,12 +175,12 @@ private struct Sidebar: View {
     private func row(_ item: MainPage) -> some View {
         let chosen = item == page
         return Button { page = item } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: 8) {
                 Image(systemName: item.symbol).font(Layout.font(12)).foregroundStyle(chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).frame(width: Layout.size(17))
-                Text(item.title).font(Layout.font(12, chosen ? .semibold : .medium)).lineLimit(1)
+                Text(item.title).font(Layout.font(12, chosen ? .semibold : .regular)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10).frame(height: Layout.size(28))
+            .padding(.horizontal, 12).frame(height: Layout.size(28))
             .slideAnchor(item, in: space)
             .contentShape(Rectangle())
         }

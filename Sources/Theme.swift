@@ -13,10 +13,21 @@ struct Tones: Equatable {
     /// 工具图标的选择，见 AppSettings.Appearance.icons
     var icons: [String: String] = [:]
 
-    /// 卡片；输入框与选中行；按钮与分段。圆角自外向内递减，足够圆润时按钮成为胶囊形
-    var card: RoundedRectangle { .init(cornerRadius: corner, style: .continuous) }
-    var inner: RoundedRectangle { .init(cornerRadius: corner * 0.55, style: .continuous) }
-    var pill: RoundedRectangle { .init(cornerRadius: corner >= 10 ? 999 : corner * 0.7, style: .continuous) }
+    // 圆角自外向内递减：内层约为外层的圆角减去其间的距离，弧线因此同心。同类部件的圆角一致。
+    /// 主窗口中的卡片
+    var card: RoundedRectangle { Self.rounded(corner) }
+    /// 面板中的卡片：面板自身的圆角较小，且四周只留 12 点
+    var panelCard: RoundedRectangle { Self.rounded(corner * 2 / 3) }
+    /// 内容中的按钮、输入框、分段选择的槽、可点按的行
+    var inner: RoundedRectangle { Self.rounded(corner * 0.45) }
+    /// 槽中浮起的一块，四周留 2 点
+    var thumb: RoundedRectangle { Self.rounded(max(0, corner * 0.45 - 2)) }
+    /// 计数与短标签
+    var tag: RoundedRectangle { Self.rounded(corner * 0.28) }
+    /// 只用于浮在内容之上的玻璃控件：与系统的工具栏一致，为胶囊形
+    var pill: RoundedRectangle { Self.rounded(corner >= 10 ? 999 : corner * 0.7) }
+
+    private static func rounded(_ radius: CGFloat) -> RoundedRectangle { .init(cornerRadius: radius.rounded(), style: .continuous) }
     /// 区分模型的一组颜色
     var palette: [Color]
 
@@ -109,9 +120,9 @@ struct ThemedForm<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 24) {
                 ForEach(sections: content()) { section in
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         if !section.header.isEmpty {
                             HStack(spacing: 4) {
                                 section.header.font(Layout.font(14, .semibold)).accessibilityAddTraits(.isHeader)
@@ -121,18 +132,19 @@ struct ThemedForm<Content: View>: View {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(section.content) { row in
                                 row.frame(maxWidth: .infinity, minHeight: Layout.size(26), alignment: .leading)
-                                    .padding(.horizontal, 16).padding(.vertical, 9)
+                                    .padding(.horizontal, 16).padding(.vertical, 8)
                                 if row.id != section.content.last?.id { Rule().padding(.horizontal, 16) }
                             }
                         }
                         .card(tones)
-                        if section.header.isEmpty, !section.footer.isEmpty { section.footer.padding(.horizontal, 4) }
+                        if section.header.isEmpty, !section.footer.isEmpty { section.footer.foregroundStyle(.muted).padding(.horizontal, 16) }
                     }
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 36)
-            .frame(maxWidth: Layout.size(700))
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Layout.page).padding(.top, 8).padding(.bottom, 32)
+            // 与页面的标题左对齐；再宽则名称与控件相距过远
+            .frame(maxWidth: Layout.size(760), alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .labeledContentStyle(RowContentStyle())
         .toggleStyle(RowToggleStyle())
@@ -150,7 +162,7 @@ struct FieldStyle: TextFieldStyle {
         @Environment(\.tones) private var tones
         @Environment(\.isEnabled) private var enabled
         var body: some View {
-            field.textFieldStyle(.plain).font(Layout.font(12)).padding(.horizontal, 11).frame(height: Layout.size(26)).background(tones.inner.fill(tones.fill)).opacity(enabled ? 1 : 0.45)
+            field.textFieldStyle(.plain).font(Layout.font(12)).padding(.horizontal, 12).frame(height: Layout.size(26)).background(tones.inner.fill(tones.fill)).opacity(enabled ? 1 : 0.45)
         }
     }
 }
@@ -172,7 +184,7 @@ struct RowTitle<Label: View>: View {
             let notes = parts.dropFirst()
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    if let first = parts.first { first.fontWeight(.medium) }
+                    if let first = parts.first { first }
                     if notes.contains(where: { !$0.containerValues.staysVisible }) {
                         HelpTip { VStack(alignment: .leading, spacing: 6) { ForEach(notes.filter { !$0.containerValues.staysVisible }) { $0 } } }
                     }

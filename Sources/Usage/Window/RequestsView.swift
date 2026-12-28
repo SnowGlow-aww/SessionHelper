@@ -113,20 +113,20 @@ struct RequestsTable: View {
         case .app: return .init(item.id, item.title, width: 32) { ToolIcon(app: $0.appType, size: 16).foregroundStyle(tones.text).help(UsageApp.name(of: $0.appType)) }
         case .model: return .init(item.id, item.title, width: 104) { Text(ModelName.display($0.pricingModel ?? $0.model)).fontWeight(.medium).truncationMode(.middle).help($0.model) }
         case .effort: return .init(item.id, item.title, width: 48) { Text($0.reasoningEffort ?? "—").foregroundStyle(.muted) }
-        case .cost: return .init(item.id, item.title, width: 62) { Text($0.isUnpriced ? L("未定价") : money.full($0.totalCostUsd.value, digits: 4)).fontWeight(.medium) }
-        case .input: return .init(item.id, item.title, width: english ? 60 : 56) { number($0.freshInputTokens) }
-        case .output: return .init(item.id, item.title, width: 46) { number($0.outputTokens) }
-        case .cacheRead: return .init(item.id, item.title, width: english ? 64 : 56) { number($0.cacheReadTokens) }
-        case .cacheWrite: return .init(item.id, item.title, width: english ? 76 : 56) { number($0.cacheCreationTokens) }
-        case .speed: return .init(item.id, item.title, width: 72) { row in
+        case .cost: return .init(item.id, item.title, width: 62, number: true) { Text($0.isUnpriced ? L("未定价") : money.full($0.totalCostUsd.value, digits: 4)) }
+        case .input: return .init(item.id, item.title, width: english ? 60 : 56, number: true) { number($0.freshInputTokens) }
+        case .output: return .init(item.id, item.title, width: 46, number: true) { number($0.outputTokens) }
+        case .cacheRead: return .init(item.id, item.title, width: english ? 64 : 56, number: true) { number($0.cacheReadTokens) }
+        case .cacheWrite: return .init(item.id, item.title, width: english ? 76 : 56, number: true) { number($0.cacheCreationTokens) }
+        case .speed: return .init(item.id, item.title, width: 72, number: true) { row in
             let speed = UsageFormat.speed(row.tokensPerSecond) ?? UsageFormat.speed(row.estimatedTokensPerSecond).map { "≈" + $0 }
             if let speed { Text(speed) + Text(" tok/s").font(Layout.font(10)).foregroundStyle(.muted) } else { Text("—").foregroundStyle(.faint) }
         }
-        case .firstToken: return .init(item.id, item.title, width: english ? 48 : 44) { row in
+        case .firstToken: return .init(item.id, item.title, width: english ? 48 : 44, number: true) { row in
             Text(estimate(UsageFormat.firstToken(row.firstTokenMs.map(Double.init)), !row.isFromSessionLog) ?? "—").foregroundStyle(row.firstTokenMs == nil ? AnyShapeStyle(.faint) : AnyShapeStyle(tones.text))
         }
-        case .duration: return .init(item.id, item.title, width: 58) { Text($0.latencyMs > 0 ? UsageFormat.seconds(Double($0.latencyMs) / 1000) : "—") }
-        case .status: return .init(item.id, item.title, width: 44) { Text("\($0.statusCode)").foregroundStyle((200..<300).contains($0.statusCode) ? AnyShapeStyle(.muted) : AnyShapeStyle(.red)) }
+        case .duration: return .init(item.id, item.title, width: 58, number: true) { Text($0.latencyMs > 0 ? UsageFormat.seconds(Double($0.latencyMs) / 1000) : "—") }
+        case .status: return .init(item.id, item.title, width: 44, number: true) { Text("\($0.statusCode)").foregroundStyle((200..<300).contains($0.statusCode) ? AnyShapeStyle(.muted) : AnyShapeStyle(.red)) }
         }
     }
 
@@ -149,7 +149,7 @@ private struct RequestDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 28) {
+            HStack(spacing: 24) {
                 part(L("新增输入"), row.freshInputTokens, row.inputCostUsd)
                 part(L("输出"), row.outputTokens, row.outputCostUsd)
                 part(L("缓存命中"), row.cacheReadTokens, row.cacheReadCostUsd)
@@ -165,10 +165,10 @@ private struct RequestDetail: View {
             if let error = row.errorMessage, !error.isEmpty { Text(error).font(Layout.font(11)).foregroundStyle(.red).textSelection(.enabled).lineLimit(4) }
         }
         .font(Layout.font(12)).monospacedDigit()
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 12).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tones.inner.fill(tones.fill))
-        .padding(.horizontal, 12).padding(.bottom, 10)
+        .padding(.horizontal, 16).padding(.bottom, 12)
     }
 
     private var facts: String {
@@ -178,7 +178,7 @@ private struct RequestDetail: View {
         if row.latencyMs > 0 { parts.append(L("耗时 \(String(format: "%.1f", Double(row.latencyMs) / 1000)) 秒")) }
         if let first = UsageFormat.firstToken(row.firstTokenMs.map(Double.init)) { parts.append(L("首字 \(first)")) }
         let tiers = (row.pricingTier ?? "").split(separator: ",").compactMap { ["fast": L("快速模式加价"), "long_context": L("长上下文加价"), "peak": L("高峰时段价格"), "off_peak": L("空闲时段价格")][String($0)] }
-        return (parts + tiers).joined(separator: "  ·  ")
+        return (parts + tiers).joined(separator: Layout.gap)
     }
 
     private func part(_ name: String, _ tokens: Int, _ cost: Money) -> some View {

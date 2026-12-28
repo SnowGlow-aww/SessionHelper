@@ -291,15 +291,17 @@ enum PerformanceFormat {
         return mb >= 1000 ? String(format: "%.1f GB", mb / 1024) : "\(Int(mb.rounded())) MB"
     }
 
-    static func title(_ item: Intervention) -> String {
-        let name = process(item.process, item.pids.count), done: String
+    static func title(_ item: Intervention) -> String { "\(action(item)) · \(item.session)" }
+
+    /// 对哪个进程做了什么
+    static func action(_ item: Intervention) -> String {
+        let name = process(item.process, item.pids.count)
         switch item.kind {
-        case .lowerPriority: done = L("已降低优先级 \(name)")
-        case .pause: done = L("已暂停 \(name)")
-        case .resume: done = L("已恢复 \(name)")
-        case .terminate: done = L("已结束 \(name)")
+        case .lowerPriority: return L("已降低优先级 \(name)")
+        case .pause: return L("已暂停 \(name)")
+        case .resume: return L("已恢复 \(name)")
+        case .terminate: return L("已结束 \(name)")
         }
-        return "\(done) · \(item.session)"
     }
 
     /// 同名进程不止一个时注明数量
@@ -321,10 +323,19 @@ struct PerformanceView: View {
         let rows = model.sorted(by: order)
         VStack(spacing: 8) {
             totals(rows)
-            if !model.paused.isEmpty { pausedList.padding(.horizontal, Layout.inset).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).card(tones, translucent: true) }
-            if !model.interventions.isEmpty { history.padding(.horizontal, Layout.inset).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).card(tones, translucent: true) }
+            // 正在暂停的与过去的干预是同一件事的两段，合为一张卡片
+            if !model.paused.isEmpty || !model.interventions.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !model.paused.isEmpty { pausedList }
+                    if !model.paused.isEmpty, !model.interventions.isEmpty { Rule() }
+                    if !model.interventions.isEmpty { history }
+                }
+                .padding(.horizontal, Layout.inset).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(tones, translucent: true)
+            }
             VStack(spacing: 0) {
-                header.padding(.horizontal, Layout.inset).frame(height: Layout.size(28))
+                header.padding(.horizontal, Layout.inset).frame(height: Layout.size(30))
                 Rule().padding(.horizontal, Layout.inset)
                 if rows.isEmpty {
                     Text(panel.snapshot.sessions.isEmpty ? L("当前没有打开的会话") : L("正在采样…"))
@@ -351,25 +362,28 @@ struct PerformanceView: View {
     }
 
     private func totals(_ rows: [PerformanceModel.Row]) -> some View {
-        let info = ProcessInfo.processInfo
-        return HStack(spacing: 8) {
-            StatTile(title: "CPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.cpu }) : "—", detail: L("满载为 \(info.activeProcessorCount * 100)%")).help(L("本机共 \(info.activeProcessorCount) 核，每核以 100% 计"))
-            StatTile(title: L("内存"), value: PerformanceFormat.memory(rows.reduce(0) { $0 + $1.usage.memory }), detail: model.system.pressureText, detailWarns: model.system.pressure != .normal)
+        let info = ProcessInfo.processInfo, full = Double(info.activeProcessorCount * 100), whole = Double(max(info.physicalMemory, 1))
+        let cpu = rows.reduce(0) { $0 + $1.usage.cpu }, memory = rows.reduce(0) { $0 + $1.usage.memory }, gpu = rows.reduce(0) { $0 + $1.usage.gpu }
+        return HStack(spacing: 24) {
+            Stat(title: "CPU", value: model.measured ? PerformanceFormat.percent(cpu) : "—", detail: L("满载为 \(info.activeProcessorCount * 100)%"), share: model.measured ? cpu / full : 0).help(L("本机共 \(info.activeProcessorCount) 核，每核以 100% 计"))
+            Stat(title: L("内存"), value: PerformanceFormat.memory(memory), share: Double(memory) / whole, note: (model.system.pressureText, model.system.pressure != .normal))
                 .help(L("系统的内存压力为 \(model.system.pressurePercent)%（\(model.system.pressure.title)），已用交换空间 \(PerformanceFormat.memory(model.system.swapUsed))"))
-            StatTile(title: "GPU", value: model.measured ? PerformanceFormat.percent(rows.reduce(0) { $0 + $1.usage.gpu }) : "—", detail: L("满载为 100%"))
+            Stat(title: "GPU", value: model.measured ? PerformanceFormat.percent(gpu) : "—", detail: L("满载为 100%"), share: model.measured ? gpu / 100 : 0)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Layout.inset).padding(.vertical, 12)
+        .card(tones, translucent: true)
     }
 
     /// 由本应用暂停的进程，全部列出，直到恢复或结束。
     private var pausedList: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Label(L("已暂停的进程"), systemImage: "pause.circle.fill").font(Layout.font(12, .semibold)).foregroundStyle(tones.waiting)
             ForEach(model.paused) { item in
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(PerformanceFormat.process(item.process, item.keys.count)).lineLimit(1).truncationMode(.middle)
-                        Text("\(item.session) · \(PerformanceFormat.memory(item.memory)) · \(item.date.formatted(.dateTime.hour().minute().locale(Language.current.locale)))")
+                        Text("\(item.session)\(Layout.gap)\(PerformanceFormat.memory(item.memory))\(Layout.gap)\(item.date.formatted(.dateTime.hour().minute().locale(Language.current.locale)))")
                             .font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer(minLength: 8)
@@ -389,7 +403,7 @@ struct PerformanceView: View {
 
     /// 最近的干预，展开后可查看全部。
     private var history: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
             Button { showsAll.toggle() } label: {
                 HStack(spacing: 4) {
                     Text(L("干预记录"))
@@ -402,7 +416,7 @@ struct PerformanceView: View {
             .buttonStyle(.plain)
             .accessibilityValue(showsAll ? L("已展开") : L("已收起"))
             if showsAll {
-                ScrollView { LazyVStack(alignment: .leading, spacing: 5) { ForEach(model.interventions) { entry($0) } } }.thinScroller(outside: true).frame(maxHeight: 220)
+                ScrollView { LazyVStack(alignment: .leading, spacing: 8) { ForEach(model.interventions) { entry($0) } } }.thinScroller(outside: true).frame(maxHeight: 220)
             } else {
                 ForEach(model.interventions.prefix(2)) { entry($0) }
             }
@@ -410,8 +424,9 @@ struct PerformanceView: View {
     }
 
     private func entry(_ item: Intervention) -> some View {
-        HStack(spacing: 6) {
-            Text(PerformanceFormat.title(item)).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 12) {
+            Text(PerformanceFormat.action(item)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            Text(item.session).font(Layout.font(11)).foregroundStyle(.muted).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)
             Text(item.date, format: .dateTime.month().day().hour().minute().locale(Language.current.locale)).font(Layout.font(11)).foregroundStyle(.muted).fixedSize()
         }
@@ -451,11 +466,11 @@ struct PerformanceView: View {
             Button {
                 if model.expanded.remove(row.id) == nil { model.expanded.insert(row.id) }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "chevron.right")
                         .font(Layout.font(9, .semibold)).foregroundStyle(.muted)
-                        .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 10)
-                    ToolIcon(app: row.tool.rawValue, size: 17).foregroundStyle(.primary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 8)
+                    ToolIcon(app: row.tool.rawValue, size: 16).foregroundStyle(.primary)
                     Text(row.name).fontWeight(.medium).lineLimit(1)
                     Spacer(minLength: 8)
                     figures(cpu: row.usage.cpu, memory: row.usage.memory, gpu: row.usage.gpu)
@@ -475,7 +490,7 @@ struct PerformanceView: View {
                         figures(cpu: process.cpu, memory: process.memory, gpu: process.gpu)
                     }
                     .foregroundStyle(.muted)
-                    .padding(.leading, 37)
+                    .padding(.leading, 39)
                     .contentShape(Rectangle())
                     .accessibilityElement(children: .combine)
                     .contextMenu {
@@ -498,11 +513,11 @@ struct PerformanceView: View {
                         figures(cpu: rest.reduce(0) { $0 + $1.cpu }, memory: rest.reduce(0) { $0 + $1.memory }, gpu: rest.reduce(0) { $0 + $1.gpu })
                     }
                     .foregroundStyle(.muted)
-                    .padding(.leading, 37)
+                    .padding(.leading, 39)
                 }
             }
         }
-        .padding(.horizontal, Layout.inset).padding(.vertical, 7)
+        .padding(.horizontal, Layout.inset).padding(.vertical, 8)
     }
 
     private func control(_ kind: Intervention.Kind, _ process: ProcessUsage, _ row: PerformanceModel.Row) {

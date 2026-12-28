@@ -14,7 +14,11 @@ enum Layout {
     static var time: CGFloat { (Language.current == .chinese ? 70 : 56) * scale }
     /// 卡片与面板边缘的距离；卡片内的文字再缩进 inset
     static let margin: CGFloat = 12
-    static let inset: CGFloat = 14
+    static let inset: CGFloat = 16
+    /// 主窗口各页的标题、卡片与右侧的距离，标题与卡片因此左对齐
+    static let page: CGFloat = 24
+    /// 同一行中几项并列的说明之间的空白
+    static let gap = "\u{2003}"
 
     /// 以默认的层级表示：11 为说明，13 为正文，更大的为标题。
     static func points(_ size: CGFloat) -> CGFloat {
@@ -56,7 +60,7 @@ struct PanelView: View {
                 case .usage: UsagePanelTab(store: app.usage, panel: panel) { app.openPricing() }
                 }
             }
-            .padding(.horizontal, Layout.margin).padding(.top, 10).padding(.bottom, Layout.margin)
+            .padding(Layout.margin)
         }
         .frame(width: Layout.width)
         .font(Layout.font(13))
@@ -72,7 +76,7 @@ struct PanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Text("Sessions Helper").font(Layout.font(14, .semibold))
             if settings.value.sessions.showToday { TodayUsage(store: app.usage, panel: panel) }
             Spacer(minLength: 0)
@@ -85,8 +89,9 @@ struct PanelView: View {
                 .buttonStyle(GlassButtonStyle(icon: true))
             }
         }
-        .padding(.leading, Layout.margin + 6).padding(.trailing, Layout.margin)
-        .padding(.top, 12).padding(.bottom, 10)
+        // 标题与卡片中的文字左对齐
+        .padding(.leading, Layout.margin + Layout.inset).padding(.trailing, Layout.margin)
+        .padding(.vertical, 12)
     }
 
     private var sessions: some View {
@@ -127,7 +132,7 @@ extension AppModel {
     }
 }
 
-/// 会话页顶部：代理、会话与等待处理的数量，以及各模型与 effort 的代理数。
+/// 会话页顶部：代理、会话与等待处理的数量，以及各模型与 effort 的代理数，同在一张卡片。有会话等待处理时，该项带底色，最先看到。
 struct SummaryView: View {
     var snapshot: Snapshot
 
@@ -135,15 +140,18 @@ struct SummaryView: View {
 
     var body: some View {
         let agents = snapshot.agents, uses = UseCount.tally(agents), waiting = snapshot.sessions.filter { $0.state == .waiting }
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                StatTile(title: L("运行中的代理"), value: "\(agents.count)", detail: L("\(snapshot.workflowCount) 个 workflow"))
-                StatTile(title: L("运行中的会话"), value: "\(snapshot.runningSessions)", detail: L("共打开 \(snapshot.sessions.count) 个"))
-                StatTile(title: L("等待处理"), value: "\(waiting.count)", detail: waiting.isEmpty ? L("无") : waiting.map(\.name).joined(separator: L("、")), warns: !waiting.isEmpty)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Stat(title: L("运行中的代理"), value: "\(agents.count)", detail: L("\(snapshot.workflowCount) 个 workflow")).padding(12)
+                Stat(title: L("运行中的会话"), value: "\(snapshot.runningSessions)", detail: L("共打开 \(snapshot.sessions.count) 个")).padding(12)
+                Stat(title: L("等待处理"), value: "\(waiting.count)", detail: waiting.isEmpty ? L("无") : waiting.map(\.name).joined(separator: L("、")), warns: !waiting.isEmpty).padding(12)
+                    .background { if !waiting.isEmpty { tones.inner.fill(tones.waiting.opacity(0.10)) } }
             }
             .fixedSize(horizontal: false, vertical: true)
+            .padding(4)
             if !uses.isEmpty {
-                VStack(spacing: 7) {
+                Rule().padding(.horizontal, Layout.inset)
+                VStack(spacing: 8) {
                     ForEach(uses) { item in
                         HStack(spacing: 0) {
                             Text(item.use.modelName).lineLimit(1).truncationMode(.middle).padding(.trailing, 6).frame(width: Layout.model, alignment: .leading)
@@ -158,24 +166,9 @@ struct SummaryView: View {
                     }
                 }
                 .padding(.horizontal, Layout.inset).padding(.vertical, 12)
-                .card(tones, translucent: true)
             }
         }
-    }
-}
-
-private struct ShareBar: View {
-    var share: Double
-    @Environment(\.tones) private var tones
-
-    var body: some View {
-        GeometryReader { box in
-            ZStack(alignment: .leading) {
-                Capsule().fill(tones.fill)
-                Capsule().fill(tones.accent).frame(width: max(4, box.size.width * share))
-            }
-        }
-        .frame(height: 4)
+        .card(tones, translucent: true)
     }
 }
 
@@ -200,7 +193,7 @@ struct SessionList: View {
 }
 
 /// 图标占的宽度与其后的间距；其下各行与名称对齐
-private let iconSize: CGFloat = 32, iconGap: CGFloat = 11
+private let iconSize: CGFloat = 32, iconGap: CGFloat = 12
 
 /// 一个会话：图标、名称与模型各占一行，其下为 workflow 与代理。
 private struct SessionBlock: View {
@@ -212,33 +205,63 @@ private struct SessionBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             heading
-            let hasCloud = options.showCloud && !session.cloud.isEmpty
-            if !session.workflows.isEmpty || !session.agents.isEmpty || hasCloud {
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(session.workflows) { WorkflowBlock(workflow: $0, panel: panel, options: options) }
-                    if hasCloud { ForEach(session.cloud) { CloudRow(task: $0) } }
-                    ForEach(session.agents) { AgentRow(agent: $0, now: panel.now, indent: CGFloat($0.depth) * 14, options: options) }
+            let items = below, depths = items.map(\.depth)
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        Group {
+                            switch item {
+                            case .workflow(let workflow): WorkflowBlock(workflow: workflow, panel: panel, options: options)
+                            case .cloud(let task): CloudRow(task: task)
+                            case .agent(let agent): AgentRow(agent: agent, now: panel.now, options: options)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .padding(.leading, indent + CGFloat(item.depth) * Branch.step)
+                        .background { Branch(at: index, depths: depths, trunk: options.showTags ? iconSize / 2 : 2.5, indent: indent, middle: 4 + Layout.points(13) * 0.62).stroke(tones.line, style: .init(lineWidth: 1, lineCap: .round)).accessibilityHidden(true) }
+                    }
                 }
-                .padding(.leading, options.showTags ? iconSize + iconGap : 16)
+                .padding(.vertical, -4)
             }
         }
-        .padding(.horizontal, Layout.inset).padding(.vertical, 11)
+        .padding(.horizontal, Layout.inset).padding(.vertical, 12)
+    }
+
+    private var indent: CGFloat { options.showTags ? iconSize + iconGap : 16 }
+
+    /// 会话之下的各行，按显示的次序
+    private enum Item: Identifiable {
+        case workflow(WorkflowInfo), cloud(CloudTask), agent(AgentInfo)
+
+        var id: String {
+            switch self {
+            case .workflow(let item): return "w\(item.id)"
+            case .cloud(let item): return "c\(item.id)"
+            case .agent(let item): return "a\(item.id)"
+            }
+        }
+        /// 代理派出的代理再缩进一级
+        var depth: Int { if case .agent(let agent) = self { return agent.depth } else { return 0 } }
+    }
+
+    private var below: [Item] {
+        session.workflows.map(Item.workflow) + (options.showCloud ? session.cloud.map(Item.cloud) : []) + session.agents.map(Item.agent)
     }
 
     private var heading: some View {
         HStack(spacing: iconGap) {
             if options.showTags { ToolTile(tool: session.tool, state: session.state) } else { StateDot(state: session.state).frame(width: 5) }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
                     Text(session.name).fontWeight(.semibold).lineLimit(1).truncationMode(.tail)
                     if options.showTags, session.ultracode { Badge(text: "Ultracode") }
                     Spacer(minLength: 8)
                     if options.showTime { Text(status).font(Layout.font(12)).foregroundStyle(session.state == .waiting ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).monospacedDigit().fixedSize() }
                 }
                 if !facts.isEmpty || session.state == .waiting {
-                    HStack(spacing: 0) {
+                    HStack(spacing: 12) {
                         if session.state == .waiting { Text(session.waitingReason).foregroundStyle(tones.waiting) }
-                        Text((session.state == .waiting && !facts.isEmpty ? " · " : "") + facts.joined(separator: " · ")).foregroundStyle(.muted)
+                        if !facts.isEmpty { Text(facts.joined(separator: Layout.gap)).foregroundStyle(.muted) }
                     }
                     .font(Layout.font(11)).lineLimit(1).truncationMode(.tail)
                 }
@@ -272,11 +295,11 @@ private struct IdleRow: View {
             if options.showTags { ToolIcon(app: session.tool.rawValue, size: 16).frame(width: iconSize).opacity(0.65) } else { StateDot(state: session.state).frame(width: 5) }
             Text(session.name).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)
-            Text(((options.showModel ? [session.use.modelName] : []) + (options.showEffort ? [session.use.effortName] : [])).joined(separator: " · ")).font(Layout.font(11)).lineLimit(1)
+            Text(((options.showModel ? [session.use.modelName] : []) + (options.showEffort ? [session.use.effortName] : [])).joined(separator: Layout.gap)).font(Layout.font(11)).lineLimit(1)
             if options.showTime { Text(session.state.label).font(Layout.font(12)).frame(minWidth: Layout.size(34), alignment: .trailing).fixedSize() }
         }
         .foregroundStyle(.muted)
-        .padding(.horizontal, Layout.inset).padding(.vertical, 7)
+        .padding(.horizontal, Layout.inset).padding(.vertical, 8)
         .contentShape(Rectangle())
         .modifier(OpensSession(session: session, enabled: options.openOnClick))
     }
@@ -306,7 +329,7 @@ private struct OpensSession: ViewModifier {
     }
 }
 
-/// 工具图标，右下角的圆点表示状态。
+/// 工具图标，右下角的标记表示状态。
 private struct ToolTile: View {
     var tool: Tool
     var state: SessionState
@@ -317,7 +340,7 @@ private struct ToolTile: View {
         ToolIcon(app: tool.rawValue, size: framed ? 18 : iconSize - 2).foregroundStyle(tones.text)
             .frame(width: iconSize, height: iconSize)
             .background { if framed { tones.inner.fill(tones.fill) } }
-            .overlay(alignment: .bottomTrailing) { StateDot(state: state, size: 9).padding(2).background(Circle().fill(tones.surface)).offset(x: 3, y: 3) }
+            .overlay(alignment: .bottomTrailing) { StateDot(state: state, size: 10).padding(2).background(Circle().fill(tones.surface)).offset(x: 3, y: 3) }
     }
 }
 
@@ -342,19 +365,51 @@ private struct UseColumns: View {
     }
 }
 
+/// 会话的状态。形状与颜色都不同，不只靠颜色区分：运行为实心圆，后台为粗圆环，等待处理为感叹号，空闲为细圆环。
 private struct StateDot: View {
     var state: SessionState
     var size: CGFloat = 8
     @Environment(\.tones) private var tones
 
-    var body: some View { Circle().fill(color).frame(width: size, height: size) }
+    var body: some View {
+        Group {
+            switch state {
+            case .busy, .other: Circle().fill(tones.running)
+            case .background: Circle().strokeBorder(tones.background, lineWidth: size * 0.3)
+            case .waiting: Image(systemName: "exclamationmark.circle.fill").resizable().foregroundStyle(tones.waiting)
+            case .idle: Circle().strokeBorder(tones.idle, lineWidth: 1.5)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
 
-    private var color: Color {
-        switch state {
-        case .busy, .other: return tones.running
-        case .background: return tones.background
-        case .waiting: return tones.waiting
-        case .idle: return tones.idle
+/// 自会话引向其下各行的连线，表明从属关系。每行画自己的一段：同级还有下一行时继续向下，否则在此转弯结束。
+private struct Branch: Shape {
+    var at: Int
+    var depths: [Int]
+    /// 第一级连线的横向位置；其下一级自上一行文字的左侧引出
+    var trunk: CGFloat
+    var indent: CGFloat
+    /// 转弯处距该行顶端的距离，即首行文字的中线
+    var middle: CGFloat
+    static let step: CGFloat = 20
+
+    func path(in rect: CGRect) -> Path {
+        let own = depths[at], turn = rect.minY + middle, bend: CGFloat = 4
+        return Path { path in
+            for level in 0...own {
+                let x = level == 0 ? trunk : indent + CGFloat(level - 1) * Self.step + 6
+                let next = depths[(at + 1)...].first { $0 <= level }, continues = next == level
+                if level < own {
+                    if continues { path.move(to: .init(x: x, y: rect.minY)); path.addLine(to: .init(x: x, y: rect.maxY)) }
+                } else {
+                    path.move(to: .init(x: x, y: rect.minY)); path.addLine(to: .init(x: x, y: turn - bend))
+                    path.addQuadCurve(to: .init(x: x + bend, y: turn), control: .init(x: x, y: turn))
+                    path.addLine(to: .init(x: indent + CGFloat(own) * Self.step - 6, y: turn))
+                    if continues { path.move(to: .init(x: x, y: turn - bend)); path.addLine(to: .init(x: x, y: rect.maxY)) }
+                }
+            }
         }
     }
 }
@@ -368,7 +423,7 @@ private struct WorkflowBlock: View {
     var body: some View {
         // 默认展开时，记录的是用户收起的项目。
         let expanded = panel.expanded.contains(workflow.id) != options.expandWorkflows
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Button {
                 panel.toggle(workflow.id)
             } label: {
@@ -392,10 +447,10 @@ private struct WorkflowBlock: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(phases, id: \.name) { phase in
                         if !phase.name.isEmpty { Text(phase.name).font(Layout.font(11)).foregroundStyle(.muted).padding(.top, 2) }
-                        ForEach(phase.agents) { AgentRow(agent: $0, now: panel.now, indent: 0, options: options, marked: true) }
+                        ForEach(phase.agents) { AgentRow(agent: $0, now: panel.now, options: options, marked: true) }
                     }
                 }
-                .padding(.leading, 10)
+                .padding(.leading, 12)
                 .overlay(alignment: .leading) { Rule(vertical: true) }
             } else {
                 // 每个代理一格，按启动的次序
@@ -408,14 +463,14 @@ private struct WorkflowBlock: View {
 
     /// 同一模型与 effort 的代理数
     private func chip(_ item: UseCount) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             if options.showModel { Text(item.use.modelName) }
             if options.showEffort { Text(item.use.effortName).foregroundStyle(.muted) }
             Text("× \(item.count)").foregroundStyle(.muted)
         }
         .font(Layout.font(11)).monospacedDigit().lineLimit(1)
-        .padding(.horizontal, 9).padding(.vertical, 2.5)
-        .background(tones.pill.fill(tones.fill))
+        .padding(.horizontal, 8).padding(.vertical, 2)
+        .background(tones.tag.fill(tones.fill))
         .accessibilityElement(children: .combine)
     }
 
@@ -423,7 +478,7 @@ private struct WorkflowBlock: View {
         [L("运行 \(workflow.running.count)"), L("完成 \(workflow.finished)")] + (workflow.failed > 0 ? [L("失败 \(workflow.failed)")] : [])
     }
 
-    private var progress: String { (counts + (workflow.limited > 0 ? [L("受限 \(workflow.limited)")] : [])).joined(separator: " · ") }
+    private var progress: String { (counts + (workflow.limited > 0 ? [L("受限 \(workflow.limited)")] : [])).joined(separator: Layout.gap) }
 
     private var phases: [(name: String, agents: [AgentInfo])] {
         var order: [String] = []
@@ -456,8 +511,17 @@ private struct AgentMark: View {
         .accessibilityLabel(outcome?.label ?? L("运行中"))
     }
 
+    /// 一格代表一个代理。运行为实心，完成为空心，失败与受限为菱形，不只靠颜色区分
     static func cell(_ outcome: AgentInfo.Outcome?, _ tones: Tones) -> some View {
-        RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(outcome == nil ? tones.running : outcome == .done ? tones.idle.opacity(0.55) : tones.waiting).frame(width: 9, height: 9)
+        let shape = RoundedRectangle(cornerRadius: 2, style: .continuous)
+        return Group {
+            switch outcome {
+            case nil: shape.fill(tones.running)
+            case .done: shape.strokeBorder(tones.idle, lineWidth: 1.5)
+            case .failed, .limited: shape.fill(tones.waiting).scaleEffect(0.78).rotationEffect(.degrees(45))
+            }
+        }
+        .frame(width: 10, height: 10)
     }
 }
 
@@ -470,7 +534,7 @@ private struct CloudRow: View {
             Image(systemName: "cloud").font(Layout.font(11)).foregroundStyle(.muted)
             Text(task.title).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)
-            Text(task.state.map { L("云端 · \($0.label)") } ?? L("云端")).font(Layout.font(12)).foregroundStyle(task.state == .waiting ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).fixedSize()
+            Text(task.state?.label ?? L("云端")).font(Layout.font(12)).foregroundStyle(task.state == .waiting ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).fixedSize()
         }
         .contentShape(Rectangle())
         .onTapGesture { if let link = task.link { NSWorkspace.shared.open(link) } }
@@ -484,7 +548,6 @@ private struct AgentRow: View {
     @Environment(\.tones) private var tones
     var agent: AgentInfo
     var now: Date
-    var indent: CGFloat
     var options: AppSettings.Sessions
     /// 标明正在运行还是已结束
     var marked = false
@@ -499,7 +562,6 @@ private struct AgentRow: View {
             Spacer(minLength: 8)
             UseColumns(model: agent.use.modelName, effort: agent.use.effortName, time: Elapsed.text(from: agent.startedAt, to: agent.outcome == nil ? now : agent.endedAt ?? now), options: options)
         }
-        .padding(.leading, indent)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .help([agent.title, agent.outcome.map { $0 == .limited ? L("因请求出错停下，多为达到用量上限，恢复后会重试") : $0.label }, agent.type.map { L("类型：\($0)") }, agent.use.model.map { L("模型：\($0)") },

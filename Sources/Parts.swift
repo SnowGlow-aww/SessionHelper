@@ -1,7 +1,8 @@
 import SwiftUI
 
 // 各页共用的部件。版式的层次参考 cc-switch（MIT）：标题、筛选、概览、明细自上而下，名称在左、控件在右，解释收进问号。
-// 外观为液态玻璃：玻璃只用于浮在内容之上的一层（侧栏、顶栏、分段选择与面板的底），卡片与表格不用；圆角自外向内递减。
+// 外观为液态玻璃：玻璃只用于浮在内容之上的一层（侧栏、顶栏与面板的底），卡片与表格不用。胶囊形只属于这一层，内容中的按钮与标签为圆角矩形。
+// 间距取 4、8、12、16、24、32、48：组内小于组间。
 
 // MARK: 玻璃与卡片
 
@@ -18,9 +19,10 @@ extension View {
 
     /// 内容卡片：圆角的一块内容底色。面板中略微透出其下的玻璃。
     func card(_ tones: Tones, translucent: Bool = false) -> some View {
-        clipShape(tones.card)
-            .background(tones.card.fill(tones.surface.opacity(translucent && tones.glass ? 0.4 + 0.6 * tones.tint : 1)))
-            .overlay(tones.card.strokeBorder(tones.hairline))
+        let shape = translucent ? tones.panelCard : tones.card
+        return clipShape(shape)
+            .background(shape.fill(tones.surface.opacity(translucent && tones.glass ? 0.4 + 0.6 * tones.tint : 1)))
+            .overlay(shape.strokeBorder(tones.hairline))
     }
 
     /// 顶栏浮在滚动的内容之上，内容自其下经过时渐隐。
@@ -41,7 +43,7 @@ struct GlassGroup<Content: View>: View {
 
 // MARK: 按钮
 
-/// 普通按钮：浅色底的胶囊。危险操作的文字为红色。
+/// 普通按钮：浅色底的圆角矩形。危险操作的文字为红色。
 struct ThemedButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
 
@@ -58,11 +60,11 @@ struct ThemedButtonStyle: ButtonStyle {
                 .font(Layout.font(small ? 11 : 12, .medium))
                 .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(.red) : AnyShapeStyle(tones.text))
                 .lineLimit(1)
-                .padding(.horizontal, small ? 11 : 14)
+                .padding(.horizontal, 12)
                 .frame(minHeight: Layout.size(small ? 22 : 26))
-                .background { tones.pill.fill(tones.fill).overlay(tones.pill.fill(tones.fill).opacity(configuration.isPressed ? 1.4 : hovering ? 0.7 : 0)) }
+                .background { tones.inner.fill(tones.fill).overlay(tones.inner.fill(tones.fill).opacity(configuration.isPressed ? 1.4 : hovering ? 0.7 : 0)) }
                 .opacity(enabled ? 1 : 0.4)
-                .contentShape(tones.pill)
+                .contentShape(tones.inner)
                 .onHover { hovering = $0 }
         }
     }
@@ -84,7 +86,7 @@ struct GlassButtonStyle: ButtonStyle {
             configuration.label
                 .font(Layout.font(12, .medium)).lineLimit(1)
                 .foregroundStyle(tones.text)
-                .padding(.horizontal, icon ? 0 : 14)
+                .padding(.horizontal, icon ? 0 : 12)
                 .frame(width: icon ? height : nil, height: height)
                 .contentShape(tones.pill)
                 .glass(tones.pill, tones, interactive: true)
@@ -93,7 +95,7 @@ struct GlassButtonStyle: ButtonStyle {
     }
 }
 
-/// 对话框中的主要操作：实心的胶囊。
+/// 对话框中的主要操作：实心。
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
 
@@ -105,9 +107,9 @@ struct PrimaryButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(Layout.font(12, .semibold)).foregroundStyle(tones.surface).lineLimit(1)
-                .padding(.horizontal, 18).frame(minHeight: Layout.size(26))
-                .background(tones.pill.fill(tones.accentText).opacity(configuration.isPressed ? 0.8 : 1))
-                .opacity(enabled ? 1 : 0.4).contentShape(tones.pill)
+                .padding(.horizontal, 16).frame(minHeight: Layout.size(26))
+                .background(tones.inner.fill(tones.accentText).opacity(configuration.isPressed ? 0.8 : 1))
+                .opacity(enabled ? 1 : 0.4).contentShape(tones.inner)
         }
     }
 }
@@ -127,9 +129,9 @@ struct QuietButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .padding(.horizontal, padding).frame(minWidth: Layout.size(24), minHeight: Layout.size(24))
-                .background(tones.pill.fill(tones.fill).opacity(!enabled ? 0 : configuration.isPressed ? 1.5 : hovering ? 1 : 0))
+                .background(tones.inner.fill(tones.fill).opacity(!enabled ? 0 : configuration.isPressed ? 1.5 : hovering ? 1 : 0))
                 .opacity(enabled ? 1 : 0.35)
-                .contentShape(tones.pill)
+                .contentShape(tones.inner)
                 .onHover { hovering = $0 }
         }
     }
@@ -150,7 +152,7 @@ struct ChipStyle: ToggleStyle {
             Button { configuration.isOn.toggle() } label: {
                 configuration.label.font(Layout.font(12, .medium)).lineLimit(1).foregroundStyle(configuration.isOn ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted))
                     .padding(.horizontal, 12).frame(height: Layout.size(24))
-                    .background(tones.pill.fill(configuration.isOn ? tones.selection : tones.fill)).contentShape(tones.pill)
+                    .background(tones.inner.fill(configuration.isOn ? tones.selection : tones.fill)).contentShape(tones.inner)
             }
             .buttonStyle(.plain).opacity(enabled ? 1 : 0.4)
             .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
@@ -178,7 +180,7 @@ struct HelpTip<Content: View>: View {
                 if let title { Text(title).font(Layout.font(13, .semibold)) }
                 content().font(Layout.font(12)).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(14)
+            .padding(16)
             .frame(width: Layout.size(280), alignment: .leading)
         }
     }
@@ -186,7 +188,7 @@ struct HelpTip<Content: View>: View {
 
 // MARK: 选择
 
-/// 分段选择：胶囊形的浅槽与其中浮起的一块，切换时滑动。
+/// 分段选择：浅槽与其中浮起的一块，切换时滑动。
 struct Segments<Value: Hashable>: View {
     struct Item {
         var value: Value
@@ -203,6 +205,8 @@ struct Segments<Value: Hashable>: View {
         case raised
         /// 浮在内容之上：整条为玻璃，选中的一块为浅底，不以玻璃叠玻璃
         case floating
+        /// 卡片之内的次一级选择：没有槽，只有选中的一块带浅底
+        case plain
     }
 
     var label: String
@@ -228,7 +232,7 @@ struct Segments<Value: Hashable>: View {
                     .lineLimit(1)
                     .fontWeight(chosen ? .semibold : .medium)
                     .foregroundStyle(chosen ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted))
-                    .padding(.horizontal, item.showsTitle ? (compact ? 10 : 13) : 9)
+                    .padding(.horizontal, item.showsTitle ? 12 : 8)
                     .frame(maxWidth: fills ? .infinity : nil)
                     .frame(height: Layout.size(compact ? 20 : 24))
                     .slideAnchor(item.value, in: space)
@@ -242,10 +246,20 @@ struct Segments<Value: Hashable>: View {
         }
         .font(Layout.font(compact ? 11 : 12))
         .slide(selection, among: items.map(\.value), in: space) {
-            if look == .floating { tones.pill.fill(tones.fill) } else { tones.pill.fill(tones.raised).shadow(color: .black.opacity(0.10), radius: 3, y: 1) }
+            switch look {
+            case .floating: tones.pill.fill(tones.fill)
+            case .plain: tones.inner.fill(tones.fill)
+            case .raised: tones.thumb.fill(tones.raised).shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+            }
         }
-        .padding(2)
-        Group { if look == .floating { row.glass(tones.pill, tones) } else { row.background(tones.pill.fill(tones.fill)) } }
+        .padding(look == .plain ? 0 : 2)
+        Group {
+            switch look {
+            case .floating: row.glass(tones.pill, tones)
+            case .plain: row
+            case .raised: row.background(tones.inner.fill(tones.fill))
+            }
+        }
             .fixedSize(horizontal: !fills, vertical: true)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(label)
@@ -268,8 +282,8 @@ struct Badge: View {
         Text(text)
             .font(Layout.font(10, .medium)).monospacedDigit()
             .foregroundStyle(.muted)
-            .padding(.horizontal, 7).padding(.vertical, 1.5)
-            .background(tones.pill.fill(tones.fill))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(tones.tag.fill(tones.fill))
             .fixedSize()
     }
 }
@@ -294,7 +308,7 @@ struct Select<Value: Hashable>: View {
             }
             .font(Layout.font(12))
             .foregroundStyle(tones.text)
-            .padding(.leading, 12).padding(.trailing, 11)
+            .padding(.horizontal, 12)
             .frame(width: width.map { Layout.size($0) }, height: Layout.size(26))
             .contentShape(Rectangle())
         }
@@ -392,8 +406,8 @@ struct SearchField: View {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(Layout.font(11)).foregroundStyle(.faint) }.buttonStyle(.plain).help(L("清除")).accessibilityLabel(L("清除"))
             }
         }
-        .padding(.horizontal, 11).frame(width: width.map { Layout.size($0) }, height: Layout.size(floats ? 28 : 26))
-        if floats { box.glass(tones.pill, tones) } else { box.background(tones.pill.fill(tones.fill)) }
+        .padding(.horizontal, 12).frame(width: width.map { Layout.size($0) }, height: Layout.size(floats ? 28 : 26))
+        if floats { box.glass(tones.pill, tones) } else { box.background(tones.inner.fill(tones.fill)) }
     }
 }
 
@@ -475,7 +489,7 @@ private struct ThinScroller: ViewModifier {
     }
 
     @ViewBuilder private var thumb: some View {
-        let corner = max(4, tones.corner * 0.75), top = rounded.contains(.top) ? corner : 4
+        let corner = max(4, tones.corner * 0.5), top = rounded.contains(.top) ? corner : 4
         let track = extent.visible - top - (rounded.contains(.bottom) ? corner : 4)
         if let (start, length) = extent.thumb(in: track) {
             let shown = scrolling || inside || held != nil
@@ -507,11 +521,11 @@ struct Page<Bar: View, Content: View>: View {
         content().topBar {
             GlassGroup {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { heading; Spacer(minLength: 16); bar() }
-                    VStack(alignment: .leading, spacing: 10) { heading; Flow(spacing: 10) { bar() } }
+                    HStack(spacing: 8) { heading; Spacer(minLength: 16); bar() }
+                    VStack(alignment: .leading, spacing: 8) { heading; Flow(spacing: 8) { bar() } }
                 }
             }
-            .padding(.leading, 28).padding(.trailing, 20).padding(.top, 12).padding(.bottom, 12)
+            .padding(.horizontal, Layout.page).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
@@ -523,34 +537,57 @@ struct Page<Bar: View, Content: View>: View {
     }
 }
 
-/// 合计一格：名称、数值与一行小字。
-struct StatTile: View {
+/// 合计的一项：名称、数值与一行小字。几项并列于同一张卡片，不各占一张。
+struct Stat: View {
     var title: String
     var value: Text
     var detail: String?
     var warns = false
-    var detailWarns = false
+    /// 占全部的比例；给出时在数值之下画一条
+    var share: Double?
+    /// 小字需要警示时单独给出，例如内存压力
+    var note: (text: String, warns: Bool)?
+    /// 数值改变时各位数字滚动
+    private var rolls = ""
 
     init(title: String, value: Text, detail: String? = nil) { (self.title, self.value, self.detail) = (title, value, detail) }
-    init(title: String, value: String, detail: String? = nil, warns: Bool = false, detailWarns: Bool = false) {
-        (self.title, self.value, self.detail, self.warns, self.detailWarns) = (title, Text(value), detail, warns, detailWarns)
+    init(title: String, value: String, detail: String? = nil, warns: Bool = false, share: Double? = nil, note: (text: String, warns: Bool)? = nil) {
+        (self.title, self.value, self.detail, self.warns, self.share, self.note, self.rolls) = (title, Text(value), detail, warns, share, note, value)
     }
 
     @Environment(\.tones) private var tones
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Layout.font(11)).foregroundStyle(.muted)
-            value.font(Layout.figure()).monospacedDigit().minimumScaleFactor(0.6).foregroundStyle(warns ? tones.waiting : tones.text)
-            if let detail { Text(detail).font(Layout.font(10)).foregroundStyle(detailWarns ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).monospacedDigit().minimumScaleFactor(0.8) }
+            value.font(Layout.figure()).monospacedDigit().contentTransition(still ? .identity : .numericText()).animation(still ? nil : .snappy(duration: 0.3, extraBounce: 0), value: rolls).minimumScaleFactor(0.6).foregroundStyle(warns ? tones.waiting : tones.text)
+            if let share { ShareBar(share: share).padding(.vertical, 2) }
+            if let text = note?.text ?? detail {
+                Text(text).font(Layout.font(10)).foregroundStyle(note?.warns ?? warns ? AnyShapeStyle(tones.waiting) : AnyShapeStyle(.muted)).monospacedDigit().minimumScaleFactor(0.8)
+            }
         }
         .lineLimit(1)
         // 只在宽度不足时缩小；高度受挤压时保持原有字号
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, 14).padding(.vertical, 11)
-        .card(tones, translucent: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 表示比例的一条细线。
+struct ShareBar: View {
+    var share: Double
+    @Environment(\.tones) private var tones
+
+    var body: some View {
+        GeometryReader { box in
+            ZStack(alignment: .leading) {
+                Capsule().fill(tones.fill)
+                Capsule().fill(tones.accent).frame(width: max(4, box.size.width * min(max(share, 0), 1)))
+            }
+        }
+        .frame(height: 4)
     }
 }
 
@@ -564,10 +601,12 @@ struct DataColumn<Row> {
     var help: String?
     /// 能否以此列排序
     var sorts = false
+    /// 数值列右对齐，位数一目了然；文字列左对齐
+    var number = false
     var cell: (Row) -> AnyView
 
-    init(_ id: String, _ title: String, width: CGFloat, help: String? = nil, sorts: Bool = false, @ViewBuilder cell: @escaping (Row) -> some View) {
-        (self.id, self.title, self.width, self.help, self.sorts) = (id, title, width, help, sorts)
+    init(_ id: String, _ title: String, width: CGFloat, help: String? = nil, sorts: Bool = false, number: Bool = false, @ViewBuilder cell: @escaping (Row) -> some View) {
+        (self.id, self.title, self.width, self.help, self.sorts, self.number) = (id, title, width, help, sorts, number)
         self.cell = { AnyView(cell($0)) }
     }
 }
@@ -577,7 +616,7 @@ struct TableOrder: Equatable, Codable {
     var ascending = false
 }
 
-/// 数据表格：表头带浅底，行高一致，各列一律左对齐。放不下时可横向滚动。
+/// 数据表格：行高一致，文字左对齐，数值右对齐，表头与其下的内容同侧。只有名称与排序所依的一列加粗。放不下时可横向滚动。
 struct DataTable<Row: Identifiable, Below: View>: View {
     var columns: [DataColumn<Row>]
     var rows: [Row]
@@ -594,8 +633,8 @@ struct DataTable<Row: Identifiable, Below: View>: View {
     @State private var hovered: Row.ID?
     @Environment(\.tones) private var tones
 
-    private static var gap: CGFloat { 14 }
-    private static var edge: CGFloat { 18 }
+    private static var gap: CGFloat { 16 }
+    private static var edge: CGFloat { 16 }
 
     var body: some View {
         let ideal = columns.reduce(0) { $0 + Layout.size($1.width) } + Self.gap * CGFloat(max(columns.count - 1, 0)) + Self.edge * 2
@@ -618,10 +657,10 @@ struct DataTable<Row: Identifiable, Below: View>: View {
                         line(row, widths, child)
                         below(row)
                     }
-                    .padding(.bottom, row.id == rows.last?.id ? 6 : 0)
+                    .padding(.bottom, row.id == rows.last?.id ? 8 : 0)
                 }
             } header: {
-                HStack(spacing: Self.gap) { ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in head(column).frame(width: widths[index], alignment: .leading) } }
+                HStack(spacing: Self.gap) { ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in head(column).frame(width: widths[index], alignment: column.number ? .trailing : .leading) } }
                     .padding(.horizontal, Self.edge).frame(maxWidth: .infinity, minHeight: Layout.size(28), maxHeight: Layout.size(28), alignment: .leading)
                     .background { Rectangle().fill(tones.surface) }
             }
@@ -629,12 +668,12 @@ struct DataTable<Row: Identifiable, Below: View>: View {
     }
 
     @ViewBuilder private func line(_ row: Row, _ widths: [CGFloat], _ child: Bool) -> some View {
-        let cells = HStack(spacing: Self.gap) { ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in column.cell(row).lineLimit(1).frame(width: widths[index], alignment: .leading) } }
+        let cells = HStack(spacing: Self.gap) { ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in column.cell(row).lineLimit(1).fontWeight(!child && column.sorts && column.id == order.column ? .medium : .regular).frame(width: widths[index], alignment: column.number ? .trailing : .leading) } }
             .font(Layout.font(12)).monospacedDigit()
             .foregroundStyle(child ? AnyShapeStyle(.muted) : AnyShapeStyle(tones.text))
             .padding(.horizontal, Self.edge).frame(height: Layout.size(child ? 26 : 34))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tones.inner.fill(tones.fill).padding(.horizontal, 6).opacity(tap != nil && !child && hovered == row.id ? 0.8 : 0))
+            .background(tones.inner.fill(tones.fill).padding(.horizontal, 8).opacity(tap != nil && !child && hovered == row.id ? 0.8 : 0))
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         if let tap, !child {
@@ -652,18 +691,22 @@ struct DataTable<Row: Identifiable, Below: View>: View {
 
     @ViewBuilder private func head(_ column: DataColumn<Row>) -> some View {
         let active = column.sorts && order.column == column.id
+        let arrow = Image(systemName: order.ascending ? "arrow.up" : "arrow.down").font(Layout.font(8, .semibold))
+        // 数值列的箭头与问号在名称左侧，名称的右缘才能与数值对齐
         let label = HStack(spacing: 4) {
-            Text(column.title).fontWeight(.medium)
-            if active { Image(systemName: order.ascending ? "arrow.up" : "arrow.down").font(Layout.font(8, .semibold)) }
+            if active, column.number { arrow }
+            Text(column.title).fontWeight(active ? .medium : .regular)
+            if active, !column.number { arrow }
         }
         .font(Layout.font(11)).lineLimit(1).foregroundStyle(active ? AnyShapeStyle(tones.text) : AnyShapeStyle(.muted)).contentShape(Rectangle())
         HStack(spacing: 2) {
+            if column.number, let help = column.help { HelpTip(title: column.title) { Text(help) } }
             if column.sorts {
                 Button { order = active ? .init(column: column.id, ascending: !order.ascending) : .init(column: column.id) } label: { label }
                     .buttonStyle(.plain).help(L("按\(column.title)排序"))
                     .accessibilityValue(active ? order.ascending ? L("升序") : L("降序") : "")
             } else { label }
-            if let help = column.help { HelpTip(title: column.title) { Text(help) } }
+            if !column.number, let help = column.help { HelpTip(title: column.title) { Text(help) } }
         }
     }
 }
@@ -686,7 +729,7 @@ struct Pager: View {
     var body: some View {
         let pages = max(1, (total + size - 1) / size)
         VStack(spacing: 0) {
-            Rule().padding(.horizontal, 18)
+            Rule().padding(.horizontal, 16)
             HStack(spacing: 8) {
                 Text(L("共 \(UsageFormat.integer(total)) \(unitLabel(unit, total))")).foregroundStyle(.muted)
                 Spacer()
@@ -697,7 +740,7 @@ struct Pager: View {
             }
             .font(Layout.font(12)).monospacedDigit().lineLimit(1)
             .buttonStyle(QuietButtonStyle(padding: 4))
-            .padding(.leading, 18).padding(.trailing, 12).frame(height: Layout.size(42))
+            .padding(.leading, 16).padding(.trailing, 12).frame(height: Layout.size(42))
         }
         .onChange(of: size) { page = 0 }
     }
